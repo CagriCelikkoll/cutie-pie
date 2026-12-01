@@ -1,10 +1,12 @@
 using System;
+using CutiePie.Core.Data;
 using UnityEngine;
 
 namespace CutiePie.UI
 {
     /// <summary>
-    /// Bir tarifin tezgâh adımları (G23: malzemeler ve karıştırma). RecipeData'ya (Core) dokunmadan, tarif id'siyle eşleşir.
+    /// Bir tarifin tezgâh adımları (G23: malzemeler ve karıştırma; G25: pişmiş kekin tabanı). RecipeData'ya (Core) dokunmadan,
+    /// tarif id'siyle eşleşir.
     /// Asset'ler: Assets/_Project/Data/Tezgah/Steps_&lt;recipeId&gt;.asset.
     /// </summary>
     [CreateAssetMenu(fileName = "Steps_", menuName = "Cutie Pie/Counter/Recipe Steps")]
@@ -24,6 +26,10 @@ namespace CutiePie.UI
 
         [Tooltip("Karıştırma bitince hamurun rengi (çikolatalı kahve, çilekli pembe).")]
         public Color batterReadyColor = new Color(0.48f, 0.29f, 0.2f, 1f);
+
+        [Tooltip("G25 Süsle/Dilimle: pişmiş kekin görünümü (CakePartData, tür: Base; Data/Kitchen/Parts'tan, salt okunur). " +
+                 "Doğru krema ve süs burada değil, RecipeData.perfectFrosting / perfectTopping'tedir (Core).")]
+        public CakePartData cakeBase;
     }
 
     /// <summary>Tarifteki bir malzeme ve miktarı.</summary>

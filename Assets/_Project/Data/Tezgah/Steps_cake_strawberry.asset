@@ -29,3 +29,4 @@ MonoBehaviour:
   mixTurns: 3
   batterStartColor: {r: 0.96862745, g: 0.9019608, b: 0.85490197, a: 1}
   batterReadyColor: {r: 0.9490196, g: 0.54509807, b: 0.6431373, a: 1}
+  cakeBase: {fileID: 11400000, guid: 73bf34c0d4034ac49a10c96066b7b90d, type: 2}

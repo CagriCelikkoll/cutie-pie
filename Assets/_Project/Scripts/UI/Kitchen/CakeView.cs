@@ -50,6 +50,12 @@ namespace CutiePie.UI
         /// <summary>Süs yüzeyi; ekran noktasını pasta koordinatına çevirmek için kullanılır.</summary>
         public RectTransform Surface => surface;
 
+        /// <summary>
+        /// true ise seçilmemiş krema hiç çizilmez (G25 Süsle ekranı: çıplak kek). Varsayılan false: soluk yer tutucu (sipariş ekranı).
+        /// Sonraki Render'da uygulanır.
+        /// </summary>
+        public bool HideMissingCream { get; set; }
+
         /// <summary>Süs görselinin süs yüzeyine oranı (0–1).</summary>
         public float DecorationSizeRatio => settings != null ? settings.decorationSizeRatio : DefaultDecorationRatio;
 
@@ -143,7 +149,14 @@ namespace CutiePie.UI
             }
 
             ApplyPart(baseImage, kitchen, build.baseId, baseLook);
-            ApplyPart(creamImage, kitchen, build.creamId, creamLook);
+
+            // Süsle ekranı (G25): krema seçilmeden kekin üstü çıplak görünür (soluk yer tutucu çizilmez).
+            bool showCream = !HideMissingCream || Find(kitchen, build.creamId) != null;
+            KitchenUIUtil.SetActive(creamImage, showCream);
+            if (showCream)
+            {
+                ApplyPart(creamImage, kitchen, build.creamId, creamLook);
+            }
 
             RenderDecorations(build.decorations, kitchen);
         }

@@ -23,6 +23,8 @@ namespace CutiePie.UI.Editor
     /// Var olan Image'ların sprite'ına ve rengine dokunulmaz; sonradan takılan sprite'lar (Chef/Head, Counter, Bowl/Visual/BowlBack,
     /// Bowl/Visual/BowlFront, Bowl/Spoon) kalır. Panelin içinde iç içe Canvas yoktur.
     /// Buradaki sayılar yalnızca yerleşimdir (1920x1080 tasarım alanı, merkez 0,0); renkler CounterSettings'ten gelir.
+    /// G25: üst bar, adım çubuğu, aşçı, tezgâh, balon, ipucu çubuğu ve onay kutusu kurulumları internal'dır;
+    /// CakeFinishUIBuilder (Süsle/Dilimle ekranı) aynı görünümü bunlarla kurar. Tezgâh prefab'ının çıktısı değişmez.
     /// </summary>
     public static class CounterUIBuilder
     {
@@ -280,6 +282,15 @@ namespace CutiePie.UI.Editor
                 root => EnsurePanel(root, settings, library, sprites, card, ovenCard));
         }
 
+        /// <summary>Tezgâhın yer tutucu şekil sprite'ları (G25 Süsle/Dilimle ekranı da aynılarını kullanır).</summary>
+        internal static Sprites LoadSprites() =>
+            new Sprites(UIBuilderKit.GetOrCreateRoundedSprite(), UIBuilderKit.GetOrCreateCircleSprite(),
+                UIBuilderKit.GetOrCreateArrowSprite(), UIBuilderShapes.GetOrCreateCheckSprite(), UIBuilderShapes.GetOrCreateRingSprite(),
+                UIBuilderShapes.GetOrCreateSpoonSprite());
+
+        /// <summary>Tezgâh adımlarının kütüphanesi (Data/Tezgah/RecipeStepsLibrary.asset); yoksa veri asset'leriyle oluşturulur.</summary>
+        internal static RecipeStepsLibrary GetOrCreateLibrary() => EnsureDataAssets();
+
         public static CounterSettings GetOrCreateSettings()
         {
             var settings = AssetDatabase.LoadAssetAtPath<CounterSettings>(SettingsPath);
@@ -295,7 +306,7 @@ namespace CutiePie.UI.Editor
             return settings;
         }
 
-        private readonly struct Sprites
+        internal readonly struct Sprites
         {
             public readonly Sprite Rounded;
             public readonly Sprite Circle;
@@ -566,7 +577,7 @@ namespace CutiePie.UI.Editor
             return changed;
         }
 
-        private static RectTransform EnsureDesignArea(RectTransform screen, ref bool changed)
+        internal static RectTransform EnsureDesignArea(RectTransform screen, ref bool changed)
         {
             RectTransform content = UIBuilderKit.EnsureRectChild(screen, "Content", Vector2.zero, DesignSize, ref changed);
             DesignAreaFitter fitter = UIBuilderKit.EnsureComponent<DesignAreaFitter>(content.gameObject, ref changed);
@@ -577,7 +588,7 @@ namespace CutiePie.UI.Editor
         }
 
         // Geri butonu (yuvarlak, sola ok), ortada ikon + pastanın adı, sağda altın.
-        private static (Button, LocalizedText, Image) EnsureTopBar(RectTransform content, CounterSettings s, Sprites sp,
+        internal static (Button, LocalizedText, Image) EnsureTopBar(RectTransform content, CounterSettings s, Sprites sp,
             ref bool changed)
         {
             RectTransform bar = UIBuilderShapes.EnsureImage(content, "TopBar", TopBarPosition, TopBarSize, sp.Rounded, s.barColor,
@@ -638,7 +649,7 @@ namespace CutiePie.UI.Editor
         }
 
         // 5 adım + aralarındaki çizgiler; çizgiler dairelerin arkasında.
-        private static StepTracker EnsureStepTracker(RectTransform content, CounterSettings s, Sprites sp, ref bool changed)
+        internal static StepTracker EnsureStepTracker(RectTransform content, CounterSettings s, Sprites sp, ref bool changed)
         {
             RectTransform trackerTf = UIBuilderKit.EnsureRectChild(content, "StepTracker", TrackerPosition, TrackerSize, ref changed);
             StepTracker tracker = UIBuilderKit.EnsureComponent<StepTracker>(trackerTf.gameObject, ref changed);
@@ -711,7 +722,7 @@ namespace CutiePie.UI.Editor
         }
 
         // Yer tutucu aşçı: gövde (önlük), kafa, şapka, gözler, yanaklar. Gerçek sprite Chef/Head'e takılıp diğerleri kapatılabilir.
-        private static void EnsureChef(RectTransform content, CounterSettings s, Sprites sp, ref bool changed)
+        internal static void EnsureChef(RectTransform content, CounterSettings s, Sprites sp, ref bool changed)
         {
             RectTransform chef = UIBuilderKit.EnsureRectChild(content, "Chef", ChefPosition, ChefSize, ref changed);
             UIBuilderShapes.EnsureImage(chef, "Body", ChefBodyPosition, ChefBodySize, sp.Rounded, s.chefHatColor, true, true, ref changed);
@@ -730,7 +741,7 @@ namespace CutiePie.UI.Editor
         }
 
         // Tezgâh yüzeyi (sprite takılabilir) + üst kenar şeridi.
-        private static void EnsureCounter(RectTransform content, CounterSettings s, ref bool changed)
+        internal static void EnsureCounter(RectTransform content, CounterSettings s, ref bool changed)
         {
             RectTransform counter = UIBuilderShapes.EnsureImage(content, "Counter", CounterPosition, CounterSize, null, s.counterColor,
                 false, true, ref changed).rectTransform;
@@ -738,7 +749,7 @@ namespace CutiePie.UI.Editor
                 new Vector2(CounterSize.x, CounterEdgeHeight), null, s.counterEdgeColor, false, true, ref changed);
         }
 
-        private static LocalizedText EnsureBubble(RectTransform content, CounterSettings s, Sprites sp, ref bool changed)
+        internal static LocalizedText EnsureBubble(RectTransform content, CounterSettings s, Sprites sp, ref bool changed)
         {
             RectTransform inner = UIBuilderShapes.EnsureBorderedBox(content, "Bubble", BubblePosition, BubbleSize, BubbleBorder,
                 sp.Rounded, s.pinkBorderColor, s.bubbleColor, ref changed);
@@ -999,7 +1010,7 @@ namespace CutiePie.UI.Editor
             return fillTf;
         }
 
-        private readonly struct HintBarRefs
+        internal readonly struct HintBarRefs
         {
             public readonly LocalizedText Step;
             public readonly LocalizedText Do;
@@ -1015,7 +1026,7 @@ namespace CutiePie.UI.Editor
             }
         }
 
-        private static HintBarRefs EnsureHintBar(RectTransform content, CounterSettings s, Sprites sp, ref bool changed)
+        internal static HintBarRefs EnsureHintBar(RectTransform content, CounterSettings s, Sprites sp, ref bool changed)
         {
             RectTransform inner = UIBuilderShapes.EnsureBorderedBox(content, "HintBar", HintBarPosition, HintBarSize, HintBarBorder,
                 sp.Rounded, s.trayBorderColor, s.barColor, ref changed);
@@ -1059,14 +1070,15 @@ namespace CutiePie.UI.Editor
         }
 
         // Perde (tasarım alanının dışına da taşar) + kutu: soru, Evet, Hayır. Kapalı kaydedilir.
-        private static (GameObject, Button, Button) EnsureLeaveDialog(RectTransform content, CounterSettings s, Sprites sp,
-            ref bool changed)
+        // questionKey yalnızca ilk eklenişte yazılır (G25 Süsle/Dilimle ekranı kendi sorusunu verir).
+        internal static (GameObject, Button, Button) EnsureLeaveDialog(RectTransform content, CounterSettings s, Sprites sp,
+            ref bool changed, string questionKey = KeyLeaveQuestion)
         {
             RectTransform dialog = UIBuilderKit.EnsureStretchedChild(content, "LeaveDialog", ref changed);
             UIBuilderShapes.EnsureStretchedImage(dialog, "Dim", DimOutset, null, s.dimColor, false, true, ref changed);
             RectTransform inner = UIBuilderShapes.EnsureBorderedBox(dialog, "Box", Vector2.zero, DialogSize, DialogBorder, sp.Rounded,
                 s.pinkBorderColor, s.backgroundColor, ref changed);
-            UIBuilderKit.EnsureText(inner, "Question", KeyLeaveQuestion, QuestionPosition, QuestionSize, QuestionFontSize, s.textColor,
+            UIBuilderKit.EnsureText(inner, "Question", questionKey, QuestionPosition, QuestionSize, QuestionFontSize, s.textColor,
                 TextAlignmentOptions.Center, ref changed);
             Button yes = UIBuilderShapes.EnsureTextButton(inner, "YesButton", KeyLeaveYes, YesPosition, DialogButtonSize,
                 DialogButtonBorder, DialogButtonFontSize, sp.Rounded, s.pinkBorderColor, s.pinkColor, s.buttonTextColor, ref changed);

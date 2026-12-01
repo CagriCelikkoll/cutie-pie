@@ -13,9 +13,12 @@ namespace CutiePie.UI.Testing
     /// - Pasta Dolabı RecipeChosen → dolap gizlenir, CounterPanel.Begin(id).
     /// - CounterPanel BakingStarted / Cancelled → dolap yeniden açılır.
     /// - CounterPanel UnlockRequested → UpgradesPanel.Open(UpgradeIds.ExtraOven) (sahnede mağaza yoksa yalnızca log).
+    /// - G25: Pasta Dolabı "Çıkar" → DecorateAndSliceCollectHandler → CakeFinishPanel (Süsle/Dilimle);
+    ///   CakeFinishPanel Opened → dolap gizlenir, Closed → dolap yeniden açılır.
     /// Boot'un yaptığını taklit eder: kaydı yükler ve fırın servisini başlatır. Gerçek kayıt dosyası kullanılır
     /// (sıfırlamak için "Cutie Pie/Kaydı Sil"). Ekrandaki butonlar: pişirmeyi ×10 hızlandır (editörde saat kaydırma),
-    /// fırınları sıfırla, hepsini hemen pişir, ek fırın ±1, tarif başına stok ayarla, adım 1–2'yi otomatik bitir.
+    /// fırınları sıfırla, hepsini hemen pişir, ek fırın ±1, tarif başına stok ayarla, adım 1–2'yi otomatik bitir,
+    /// süslemeyi tarife uygun yap, kesimleri otomatik bitir, "Çıkar" davranışını değiştir (Süsle ↔ G24 doğrudan toplama).
     /// Geliştirici aracıdır; metinleri yerelleştirilmez.
     /// </summary>
     [DefaultExecutionOrder(-100)]
@@ -30,7 +33,11 @@ namespace CutiePie.UI.Testing
         [Tooltip("İsteğe bağlı: kilitli fırına dokununca açılacak geliştirme mağazası.")]
         [SerializeField] private UpgradesPanel upgrades;
 
+        [Tooltip("G25 Süsle/Dilimle ekranı; atanmazsa \"Çıkar\" G24'teki gibi doğrudan toplar.")]
+        [SerializeField] private CakeFinishPanel finish;
+
         private bool fast;
+        private bool decorateOnCollect = true;
         private string lastEvent;
         private Vector2 scroll;
         private GUIStyle eventStyle;
@@ -72,6 +79,14 @@ namespace CutiePie.UI.Testing
                 counter.Cancelled += HandleCancelled;
                 counter.UnlockRequested += HandleUnlockRequested;
             }
+
+            if (finish != null)
+            {
+                finish.Opened += HandleFinishOpened;
+                finish.Closed += HandleFinishClosed;
+            }
+
+            ApplyCollectHandler();
         }
 
         private void OnDestroy()
@@ -87,6 +102,12 @@ namespace CutiePie.UI.Testing
                 counter.BakingStarted -= HandleBakingStarted;
                 counter.Cancelled -= HandleCancelled;
                 counter.UnlockRequested -= HandleUnlockRequested;
+            }
+
+            if (finish != null)
+            {
+                finish.Opened -= HandleFinishOpened;
+                finish.Closed -= HandleFinishClosed;
             }
         }
 
@@ -141,6 +162,33 @@ namespace CutiePie.UI.Testing
             {
                 Log("UnlockRequested (sahnede UpgradesPanel yok)");
             }
+        }
+
+        // Süsle/Dilimle (G25) ya da G24'teki doğrudan toplama (null → DirectOvenCollectHandler).
+        private void ApplyCollectHandler()
+        {
+            if (cabinet != null)
+            {
+                cabinet.CollectHandler = decorateOnCollect && finish != null ? new DecorateAndSliceCollectHandler(finish) : null;
+            }
+        }
+
+        private void HandleFinishOpened(int ovenIndex)
+        {
+            Log($"Süsle açıldı: fırın {ovenIndex + 1}");
+            if (cabinet != null)
+            {
+                cabinet.Hide();
+            }
+        }
+
+        private void HandleFinishClosed(BatchCollectResult result)
+        {
+            Log(result == null
+                ? "Süsle kapandı: parti toplanamadı"
+                : $"Toplandı: {result.productId} +{result.addedSlices} (taban {result.baseSlices}, bonus {result.bonusSlices}, " +
+                  $"kusursuz {result.perfect}, kayıp {result.lostSlices})");
+            ShowCabinet();
         }
 
         private void ShowCabinet()
@@ -282,6 +330,8 @@ namespace CutiePie.UI.Testing
                 counter.AutoCompleteMixing();
             }
 
+            DrawFinishControls();
+
             DrawStockControls();
 
             GUILayout.EndScrollView();
@@ -292,6 +342,38 @@ namespace CutiePie.UI.Testing
                 eventStyle ??= new GUIStyle(GUI.skin.box) { fontSize = 24, alignment = TextAnchor.MiddleCenter };
                 GUI.Box(new Rect(Screen.width - 520f, Screen.height - 70f, 510f, 60f), lastEvent, eventStyle);
             }
+        }
+
+        // G25: Süsle/Dilimle durumu ve kısayolları.
+        private void DrawFinishControls()
+        {
+            if (finish == null)
+            {
+                GUILayout.Label("Süsle: sahnede CakeFinishPanel yok (\"Çıkar\" doğrudan toplar)");
+                return;
+            }
+
+            GUILayout.Label($"Süsle: {finish.StageName}  fırın {(finish.OvenIndex >= 0 ? (finish.OvenIndex + 1).ToString() : "-")}  " +
+                            $"krema {finish.SelectedCreamId ?? "-"}  süs {finish.SelectedToppingId ?? "-"}  kesim {finish.CutCount}");
+
+            if (GUILayout.Button(decorateOnCollect ? "\"Çıkar\": Süsle/Dilimle (G24 doğrudana geç)" : "\"Çıkar\": G24 doğrudan (Süsle'ye geç)"))
+            {
+                decorateOnCollect = !decorateOnCollect;
+                ApplyCollectHandler();
+            }
+
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("Süslemeyi tarife uygun yap"))
+            {
+                finish.AutoDecoratePerfect();
+            }
+
+            if (GUILayout.Button("Kesimleri otomatik bitir"))
+            {
+                finish.AutoCompleteCuts();
+            }
+
+            GUILayout.EndHorizontal();
         }
 
         private static void DrawStockControls()

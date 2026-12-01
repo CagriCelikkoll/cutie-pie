@@ -10,10 +10,10 @@ using UnityEngine.SceneManagement;
 namespace CutiePie.UI.Editor
 {
     /// <summary>
-    /// Yalnızca editörde: mutfak akışını (Pasta Dolabı → Tezgâh adım 1–3 → Dolap) Kitchen.unity'ye dokunmadan denemek için
-    /// Scenes/Test/KitchenFlowTest.unity'yi baştan kurar ("Cutie Pie/Test/Mutfak Akış Test Sahnesini Kur", tekrar
-    /// çalıştırılabilir; var olan test sahnesinin üzerine yazar).
-    /// Önce Pasta Dolabı ve Tezgâh prefab'larını yerinde günceller, sonra sahneye kamera, EventSystem, iki panel,
+    /// Yalnızca editörde: mutfak akışını (Pasta Dolabı → Tezgâh adım 1–3 → Dolap → "Çıkar" → Süsle/Dilimle adım 4–5 → Dolap)
+    /// Kitchen.unity'ye dokunmadan denemek için Scenes/Test/KitchenFlowTest.unity'yi baştan kurar ("Cutie Pie/Test/Mutfak Akış
+    /// Test Sahnesini Kur", tekrar çalıştırılabilir; var olan test sahnesinin üzerine yazar).
+    /// Önce Pasta Dolabı, Tezgâh ve Süsle/Dilimle prefab'larını yerinde günceller, sonra sahneye kamera, EventSystem, üç panel,
     /// (varsa) geliştirme mağazası ve Boot'taki yöneticilerin kopyası + KitchenFlowTestHarness'i koyar.
     /// Paneller kendi Canvas'larıyla doğrudan sahne köküne InstantiatePrefab ile konur. Mağaza prefab'ı yeniden kurulmaz,
     /// olduğu gibi kullanılır (yoksa kilitli fırın yalnızca log yazar).
@@ -56,6 +56,7 @@ namespace CutiePie.UI.Editor
 
             GameObject cabinetPrefab = CakeCabinetUIBuilder.BuildPrefabs();
             GameObject counterPrefab = CounterUIBuilder.BuildPrefabs();
+            GameObject finishPrefab = CakeFinishUIBuilder.BuildPrefabs();
             CounterSettings counterSettings = CounterUIBuilder.GetOrCreateSettings();
             var upgradesPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(UpgradesPrefabPath);
             AssetDatabase.SaveAssets();
@@ -67,6 +68,17 @@ namespace CutiePie.UI.Editor
 
             var cabinetInstance = (GameObject)PrefabUtility.InstantiatePrefab(cabinetPrefab, scene);
             var counterInstance = (GameObject)PrefabUtility.InstantiatePrefab(counterPrefab, scene);
+
+            CakeFinishPanel finish = null;
+            if (finishPrefab != null)
+            {
+                var finishInstance = (GameObject)PrefabUtility.InstantiatePrefab(finishPrefab, scene);
+                finish = finishInstance.GetComponent<CakeFinishPanel>();
+            }
+            else
+            {
+                Debug.LogWarning("[KitchenFlowTestSceneBuilder] CakeFinishPanel kurulamadı; \"Çıkar\" doğrudan toplayacak.");
+            }
 
             UpgradesPanel upgrades = null;
             if (upgradesPrefab != null)
@@ -80,7 +92,7 @@ namespace CutiePie.UI.Editor
             }
 
             CreateManagers(config, cabinetInstance.GetComponent<CakeCabinetPanel>(), counterInstance.GetComponent<CounterPanel>(),
-                upgrades);
+                finish, upgrades);
 
             UIBuilderKit.EnsureFolder(System.IO.Path.GetDirectoryName(ScenePath)?.Replace('\\', '/'));
             if (!EditorSceneManager.SaveScene(scene, ScenePath))
@@ -107,7 +119,8 @@ namespace CutiePie.UI.Editor
         }
 
         // Boot'taki Managers objesinin kopyası; üçü de aynı GameConfig'i kullanır.
-        private static void CreateManagers(GameConfig config, CakeCabinetPanel cabinet, CounterPanel counter, UpgradesPanel upgrades)
+        private static void CreateManagers(GameConfig config, CakeCabinetPanel cabinet, CounterPanel counter, CakeFinishPanel finish,
+            UpgradesPanel upgrades)
         {
             var go = new GameObject("TestManagers");
             SetConfig(go.AddComponent<GameManager>(), config);
@@ -119,6 +132,7 @@ namespace CutiePie.UI.Editor
             so.FindProperty("cabinet").objectReferenceValue = cabinet;
             so.FindProperty("counter").objectReferenceValue = counter;
             so.FindProperty("upgrades").objectReferenceValue = upgrades;
+            so.FindProperty("finish").objectReferenceValue = finish;
             so.ApplyModifiedPropertiesWithoutUndo();
         }
 
