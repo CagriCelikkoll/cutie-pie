@@ -5,8 +5,9 @@ namespace CutiePie.UI
 {
     /// <summary>
     /// Pasta Dolabı'ndaki fırın şeridinde "Çıkar"a basılınca ne olacağı (G24). CakeCabinetPanel.CollectHandler ile değiştirilir.
-    /// G24: DirectOvenCollectHandler (dilimler doğrudan stoğa). G25: süsleme/dilimleme ekranını açan bir handler takılacak;
-    /// o handler partiyi fırında Ready bırakıp akışın sonunda Ovens.CollectWithDecoration çağırmalıdır.
+    /// - DirectOvenCollectHandler (G24, varsayılan): dilimler doğrudan stoğa. Test ve yedek için durur.
+    /// - DecorateAndSliceCollectHandler (G25, oyunda kullanılacak olan): süsleme/dilimleme ekranını açar; parti fırında Ready
+    ///   kalır, akışın sonunda Ovens.CollectWithDecoration (süslemeden bırakılınca Ovens.Collect) çağrılır.
     /// </summary>
     public interface ICabinetCollectHandler
     {

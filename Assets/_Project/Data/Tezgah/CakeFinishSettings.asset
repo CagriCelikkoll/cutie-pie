@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 71b48527cd2a6f24fbb39e7098711492, type: 3}
+  m_Name: CakeFinishSettings
+  m_EditorClassIdentifier: 
+  dashColor: {r: 0.36, g: 0.23, b: 0.18, a: 0.7}
+  cutColor: {r: 0.36, g: 0.23, b: 0.18, a: 1}
+  knifeColor: {r: 0.62, g: 0.66, b: 0.72, a: 1}
+  knifeDuration: 0.35
+  targetPopScale: 1.12
+  targetPopDuration: 0.15
+  summaryDuration: 1.5
+  starPopScale: 1.35
+  starPopDuration: 0.35
+  failCloseDelay: 1.5

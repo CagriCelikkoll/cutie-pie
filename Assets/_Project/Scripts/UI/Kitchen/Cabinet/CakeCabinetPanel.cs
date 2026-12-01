@@ -18,7 +18,8 @@ namespace CutiePie.UI
     /// Kilit bilgisi projede henüz yoktur: LockLevelProvider atanmazsa tüm tarifler açık sayılır.
     /// G24:
     /// - Üstte fırın şeridi (CabinetOvenStrip): pişen ve hazır partiler; "Çıkar" her basışta en küçük indeksli hazır fırını
-    ///   CollectHandler ile toplar (varsayılan: DirectOvenCollectHandler, dilimler doğrudan stoğa; G25'te süsleme araya girer).
+    ///   CollectHandler ile toplar (varsayılan: DirectOvenCollectHandler, dilimler doğrudan stoğa; G25: bağlayan taraf
+    ///   DecorateAndSliceCollectHandler takar, süsleme/dilimleme ekranı araya girer).
     /// - Dolap kapasitesi: stok + fırındaki o üründen gelecek dilim ≥ kapasite (Core: StockManager.GetCapacity) ise
     ///   kartta "Dolu" etiketi görünür ve seçiliyse "… yap" butonu pasif olup "Dolap dolu" yazar.
     /// Fırın durumu GameManager.Instance.Ovens'tan okunur; OvenReady / BatchCollected / BakeStarted / StockChanged ile ve
@@ -89,7 +90,7 @@ namespace CutiePie.UI
 
         /// <summary>
         /// Fırın şeridindeki "Çıkar"ın yaptığı iş. null atanırsa varsayılana (DirectOvenCollectHandler) döner.
-        /// G25 süsleme/dilimleme akışını buraya takar; başka hiçbir yer değişmez.
+        /// G25: new DecorateAndSliceCollectHandler(CakeFinishPanel) atanır; başka hiçbir yer değişmez.
         /// </summary>
         public ICabinetCollectHandler CollectHandler
         {
