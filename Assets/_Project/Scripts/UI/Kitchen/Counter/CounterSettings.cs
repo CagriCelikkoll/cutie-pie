@@ -105,6 +105,41 @@ namespace CutiePie.UI
         [Tooltip("Kaşık görseli kase merkezinden en fazla bu kadar uzaklaşır.")]
         [Min(0f)] public float spoonMaxRadius = 140f;
 
+        [Header("Adım 3: kalıp ve fırın (G24)")]
+        [Tooltip("Hamur hazır olunca kasenin kayacağı yer (tasarım alanında, Content merkezine göre). Tepsi gizlenir.")]
+        public Vector2 bakeBowlPosition = new Vector2(-220f, -170f);
+
+        [Tooltip("Kasenin yeni yerine kayma süresi.")]
+        [Min(0.01f)] public float bowlMoveDuration = 0.4f;
+
+        [Tooltip("Kalıbın belirme (büyüyerek) süresi.")]
+        [Min(0.01f)] public float panAppearDuration = 0.25f;
+
+        [Tooltip("Hamurun kalıba dökülme animasyonunun süresi.")]
+        [Min(0.01f)] public float pourDuration = 0.7f;
+
+        [Tooltip("Dökerken kasenin en fazla eğilme açısı (derece).")]
+        [Range(0f, 90f)] public float pourTiltDegrees = 35f;
+
+        [Tooltip("Kalıp fırına girdikten sonra panelin kapanmasına kadar geçen süre (aşçı mesajı okunsun diye).")]
+        [Min(0f)] public float bakeCloseDelay = 1.5f;
+
+        public Color panColor = Hex(0xC9, 0xCF, 0xD6);
+        public Color panRimColor = Hex(0x9A, 0xA3, 0xAD);
+
+        [Tooltip("Kalıp veya kase sürüklenirken bırakılabilecek yerin parıltısı.")]
+        public Color dropHoverColor = new Color(0.96f, 0.78f, 0.31f, 0.55f);
+
+        [Header("Fırın kartları (tezgâh)")]
+        public Color ovenEmptyColor = Hex(0xFF, 0xFB, 0xF7);
+        public Color ovenBakingColor = Hex(0xFF, 0xE0, 0xB8);
+        public Color ovenReadyColor = Hex(0xD8, 0xF3, 0xE4);
+        public Color ovenLockedColor = Hex(0xE7, 0xDC, 0xD6);
+        public Color ovenBorderColor = Hex(0xC9, 0x9A, 0x72);
+
+        [Tooltip("Kilitli fırın kartının saydamlığı.")]
+        [Range(0f, 1f)] public float lockedOvenAlpha = 0.55f;
+
         private static Color Hex(byte r, byte g, byte b) => new Color32(r, g, b, 0xFF);
     }
 }

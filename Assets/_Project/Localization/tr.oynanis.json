@@ -118,6 +118,22 @@
     { "key": "kitchen.counter.amount.pieces_3", "value": "3 tane" },
     { "key": "kitchen.counter.amount.spoons_3", "value": "3 kaşık" },
     { "key": "kitchen.counter.amount.grams_100", "value": "100 gram" },
-    { "key": "kitchen.counter.amount.handful_1", "value": "1 avuç" }
+    { "key": "kitchen.counter.amount.handful_1", "value": "1 avuç" },
+    { "key": "kitchen.counter.bar.do.pour", "value": "Hamuru kalıba dök" },
+    { "key": "kitchen.counter.bar.do.oven", "value": "Kalıbı boş fırına sürükle" },
+    { "key": "kitchen.counter.hint.pour", "value": "Kaseyi kalıba sürükle ya da kaseye dokun!" },
+    { "key": "kitchen.counter.hint.oven", "value": "Kalıbı boş bir fırına koy!" },
+    { "key": "kitchen.counter.hint.ovens_full", "value": "Fırınlar dolu, biri boşalınca koyabilirsin" },
+    { "key": "kitchen.counter.hint.baking_started", "value": "Pişerken yeni bir pasta yapabilirsin!" },
+    { "key": "kitchen.counter.pan", "value": "Kalıp" },
+    { "key": "kitchen.counter.oven.name", "value": "Fırın {0}" },
+    { "key": "kitchen.counter.oven.empty", "value": "Boş" },
+    { "key": "kitchen.counter.oven.ready", "value": "Hazır!" },
+    { "key": "kitchen.counter.oven.locked", "value": "Kilitli" },
+    { "key": "kitchen.cabinet.oven.ready", "value": "Fırında {0} pasta hazır" },
+    { "key": "kitchen.cabinet.oven.baking", "value": "{0} pasta pişiyor · {1}" },
+    { "key": "kitchen.cabinet.oven.collect", "value": "Çıkar" },
+    { "key": "kitchen.cabinet.full", "value": "Dolap dolu" },
+    { "key": "kitchen.cabinet.full_tag", "value": "Dolu" }
   ]
 }
