@@ -33,6 +33,12 @@ namespace CutiePie.UI.Testing
             if (!save.IsLoaded)
             {
                 save.LoadAndApply();
+
+                // Adım 3 (G24) fırınları kullanır: Boot'un yaptığı gibi fırın servisi başlatılır (yalnızca test).
+                if (GameManager.Instance.Ovens is CutiePie.Kitchen.OvenService service)
+                {
+                    service.Initialize();
+                }
             }
 
             if (panel != null)

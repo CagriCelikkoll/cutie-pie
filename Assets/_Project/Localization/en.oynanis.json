@@ -118,6 +118,22 @@
     { "key": "kitchen.counter.amount.pieces_3", "value": "3 pieces" },
     { "key": "kitchen.counter.amount.spoons_3", "value": "3 spoons" },
     { "key": "kitchen.counter.amount.grams_100", "value": "100 g" },
-    { "key": "kitchen.counter.amount.handful_1", "value": "1 handful" }
+    { "key": "kitchen.counter.amount.handful_1", "value": "1 handful" },
+    { "key": "kitchen.counter.bar.do.pour", "value": "Pour the batter into the pan" },
+    { "key": "kitchen.counter.bar.do.oven", "value": "Drag the pan to an empty oven" },
+    { "key": "kitchen.counter.hint.pour", "value": "Drag the bowl to the pan, or tap the bowl!" },
+    { "key": "kitchen.counter.hint.oven", "value": "Put the pan in an empty oven!" },
+    { "key": "kitchen.counter.hint.ovens_full", "value": "All ovens are busy. You can bake when one is free." },
+    { "key": "kitchen.counter.hint.baking_started", "value": "You can make another cake while this one bakes!" },
+    { "key": "kitchen.counter.pan", "value": "Pan" },
+    { "key": "kitchen.counter.oven.name", "value": "Oven {0}" },
+    { "key": "kitchen.counter.oven.empty", "value": "Empty" },
+    { "key": "kitchen.counter.oven.ready", "value": "Ready!" },
+    { "key": "kitchen.counter.oven.locked", "value": "Locked" },
+    { "key": "kitchen.cabinet.oven.ready", "value": "Ready in oven: {0}" },
+    { "key": "kitchen.cabinet.oven.baking", "value": "Baking: {0} · {1}" },
+    { "key": "kitchen.cabinet.oven.collect", "value": "Take out" },
+    { "key": "kitchen.cabinet.full", "value": "Cabinet full" },
+    { "key": "kitchen.cabinet.full_tag", "value": "Full" }
   ]
 }

@@ -17,7 +17,12 @@ namespace CutiePie.UI
     /// kasedeki malzeme simgeleri karıştıkça kaybolur, kaşık parmağı izler.
     /// Animasyonlar gerçek zamanla akar (Time.unscaledDeltaTime).
     /// </summary>
-    public class MixingBowl : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler
+    /// <remarks>
+    /// Adım 3 (G24): karıştırma bittikten sonra kase sürüklenebilir (kalıba dökmek için) ve dokunulabilir.
+    /// Bu sürükleme/dokunma olaylarını kendisi işlemez, PourDrag* / Tapped ile CounterPanel'e bildirir.
+    /// Dökme animasyonu SetPour ile sürülür.
+    /// </remarks>
+    public class MixingBowl : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler, IPointerClickHandler
     {
         private const string KeyCount = "kitchen.counter.bowl";
         private const float FullTurnDegrees = 360f;
@@ -62,6 +67,17 @@ namespace CutiePie.UI
 
         /// <summary>Karıştırma %100 oldu.</summary>
         public event Action MixCompleted;
+
+        /// <summary>Karıştırma bittikten sonra kase sürüklenmeye başladı / sürükleniyor / bırakıldı (adım 3: kalıba dökme).</summary>
+        public event Action<PointerEventData> PourDragStarted;
+
+        public event Action<PointerEventData> PourDragMoved;
+        public event Action<PointerEventData> PourDragEnded;
+
+        /// <summary>Karıştırma bittikten sonra kaseye dokunuldu (sürüklemeden).</summary>
+        public event Action Tapped;
+
+        private bool pourDragging;
 
         private readonly List<Image> slots = new List<Image>();
         private int total;
@@ -132,6 +148,7 @@ namespace CutiePie.UI
             hasLastAngle = false;
             IsMixing = false;
             IsMixed = false;
+            pourDragging = false;
 
             foreach (Image slot in slots)
             {
@@ -146,6 +163,7 @@ namespace CutiePie.UI
             if (visual != null)
             {
                 visual.localScale = Vector3.one;
+                visual.localRotation = Quaternion.identity;
             }
 
             KitchenUIUtil.SetActive(batter, false);
@@ -253,6 +271,11 @@ namespace CutiePie.UI
             {
                 TrackPointer(eventData);
             }
+            else if (IsMixed)
+            {
+                pourDragging = true;
+                PourDragStarted?.Invoke(eventData);
+            }
         }
 
         public void OnDrag(PointerEventData eventData)
@@ -261,9 +284,64 @@ namespace CutiePie.UI
             {
                 TrackPointer(eventData);
             }
+            else if (pourDragging)
+            {
+                PourDragMoved?.Invoke(eventData);
+            }
         }
 
-        public void OnEndDrag(PointerEventData eventData) => hasLastAngle = false;
+        public void OnEndDrag(PointerEventData eventData)
+        {
+            hasLastAngle = false;
+            if (pourDragging)
+            {
+                pourDragging = false;
+                PourDragEnded?.Invoke(eventData);
+            }
+        }
+
+        // Sürükleme başlayınca uGUI tıklamayı iptal eder; bu yalnızca gerçek dokunmada gelir.
+        public void OnPointerClick(PointerEventData eventData)
+        {
+            if (IsMixed && !pourDragging)
+            {
+                Tapped?.Invoke();
+            }
+        }
+
+        // ------------------------------------------------------------------ Adım 3: kalıba dökme
+
+        /// <summary>Dökme başlıyor: karıştırma halkası gizlenir.</summary>
+        public void BeginPour()
+        {
+            KitchenUIUtil.SetActive(progressRing, false);
+            KitchenUIUtil.SetActive(progressTrack, false);
+            KitchenUIUtil.SetActive(spoon, false);
+            SetHover(false);
+        }
+
+        /// <summary>
+        /// Dökme animasyonu (0–1): kase tepeye kadar eğilip geri döner, hamur azalır; 1'de hamur kaybolur.
+        /// </summary>
+        public void SetPour(float progress, float tiltDegrees)
+        {
+            progress = Mathf.Clamp01(progress);
+            if (visual != null)
+            {
+                visual.localRotation = Quaternion.Euler(0f, 0f, -tiltDegrees * Mathf.Sin(progress * Mathf.PI));
+            }
+
+            if (batter != null && settings != null)
+            {
+                float scale = settings.batterMaxScale * (1f - progress);
+                batter.rectTransform.localScale = new Vector3(scale, scale, 1f);
+            }
+
+            KitchenUIUtil.SetActive(batter, progress < 1f);
+        }
+
+        /// <summary>Kasedeki hamurun şu anki rengi (kalıba dökülen hamur da bu renkte görünür).</summary>
+        public Color BatterColor => batter != null ? batter.color : readyColor;
 
         private void TrackPointer(PointerEventData eventData)
         {

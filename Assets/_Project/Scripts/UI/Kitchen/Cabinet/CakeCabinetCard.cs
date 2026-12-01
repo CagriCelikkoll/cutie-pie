@@ -12,6 +12,7 @@ namespace CutiePie.UI
     /// Durumlar: Normal ("{0} dilim"), Az kaldı (eşik ve altı), Bitti (0, görsel soluk),
     /// Kilitli (görsel soluk + kilit, "{0}. seviyede açılır"; seçilemez).
     /// Kartın tamamı butondur; dokununca Clicked yayınlanır, seçimi CakeCabinetPanel yönetir.
+    /// G24: dolap doluyken sol üstte küçük "Dolu" etiketi görünür (SetFull; hesabı panel yapar).
     /// </summary>
     public class CakeCabinetCard : MonoBehaviour
     {
@@ -48,6 +49,9 @@ namespace CutiePie.UI
         [Tooltip("Seçilince görünen yeşil ✓ rozeti.")]
         [SerializeField] private GameObject checkBadge;
 
+        [Tooltip("Dolap doluyken (stok + fırındaki dilim ≥ kapasite) görünen küçük 'Dolu' etiketi (G24).")]
+        [SerializeField] private GameObject fullTag;
+
         /// <summary>Karta dokunuldu (kilitliyse de yayınlanır; panel yok sayar).</summary>
         public event Action<CakeCabinetCard> Clicked;
 
@@ -66,6 +70,9 @@ namespace CutiePie.UI
         public bool IsLocked => CurrentState == State.Locked;
 
         public bool IsSelected { get; private set; }
+
+        /// <summary>Dolap dolu: bu tariften yeni pasta yapılamaz (kart yine seçilebilir).</summary>
+        public bool IsFull { get; private set; }
 
         private void Awake()
         {
@@ -133,7 +140,15 @@ namespace CutiePie.UI
             if (locked)
             {
                 SetSelected(false);
+                SetFull(false);
             }
+        }
+
+        /// <summary>"Dolu" etiketini gösterir/gizler. Kilitli kartta gösterilmez.</summary>
+        public void SetFull(bool full)
+        {
+            IsFull = full && !IsLocked;
+            KitchenUIUtil.SetActive(fullTag, IsFull);
         }
 
         public void SetSelected(bool selected)

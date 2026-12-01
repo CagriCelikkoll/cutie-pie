@@ -15,8 +15,10 @@ namespace CutiePie.UI.Editor
     /// - Prefabs/UI/Kitchen/IngredientCard.prefab: tepsideki malzeme kartı.
     /// - Prefabs/UI/Kitchen/CounterPanel.prefab: kendi Canvas'ı olan ekran. Hiyerarşi:
     ///   Screen (tam ekran; panel açıp kapatır) > Background (krem zemin) + Content (1920x1080, DesignAreaFitter).
-    ///   Content'te arkadan öne: üst bar → adım çubuğu → aşçı → tezgâh → konuşma balonu → malzeme tepsisi → kase
-    ///   → ipucu çubuğu → sürükleme katmanı → bırakma onayı.
+    ///   Content'te arkadan öne: üst bar → adım çubuğu → aşçı → tezgâh → konuşma balonu → malzeme tepsisi → kalıp → kase
+    ///   → fırın sütunu → ipucu çubuğu → sürükleme katmanı → bırakma onayı.
+    /// - G24: Prefabs/UI/Kitchen/CounterOvenCard.prefab (tezgâhtaki fırın kartı), Content/Pan (CakePan) ve Content/Ovens
+    ///   (VerticalLayoutGroup). Kalıp ve fırın sütunu adım 3'te görünür; kasenin adım 3'teki yeri CounterSettings'tedir.
     /// Prefab'lar silinip yeniden yaratılmaz (UIBuilderKit.UpdatePrefabInPlace): fileID'ler korunur; değişiklik yoksa kaydedilmez.
     /// Var olan Image'ların sprite'ına ve rengine dokunulmaz; sonradan takılan sprite'lar (Chef/Head, Counter, Bowl/Visual/BowlBack,
     /// Bowl/Visual/BowlFront, Bowl/Spoon) kalır. Panelin içinde iç içe Canvas yoktur.
@@ -27,6 +29,7 @@ namespace CutiePie.UI.Editor
         private const string MenuPath = "Cutie Pie/UI/Tezgâh Oluştur";
         private const string CardPrefabPath = UIBuilderKit.KitchenPrefabFolder + "/IngredientCard.prefab";
         private const string PanelPrefabPath = UIBuilderKit.KitchenPrefabFolder + "/CounterPanel.prefab";
+        private const string OvenCardPrefabPath = UIBuilderKit.KitchenPrefabFolder + "/CounterOvenCard.prefab";
 
         private const string DataFolder = "Assets/_Project/Data/Tezgah";
         private const string IngredientFolder = DataFolder + "/Ingredients";
@@ -40,8 +43,45 @@ namespace CutiePie.UI.Editor
 
         private static readonly string[] ContentChildren =
         {
-            "TopBar", "StepTracker", "Chef", "Counter", "Bubble", "Tray", "Bowl", "HintBar", "DragLayer", "LeaveDialog"
+            "TopBar", "StepTracker", "Chef", "Counter", "Bubble", "Tray", "Pan", "Bowl", "Ovens", "HintBar", "DragLayer",
+            "LeaveDialog"
         };
+
+        // ---- Adım 3 (G24): kalıp kasenin (adım 3'teki yeri: CounterSettings.bakeBowlPosition) sağında, fırınlar en sağda.
+        private static readonly Vector2 PanPosition = new Vector2(180f, -190f);
+        private static readonly Vector2 PanSize = new Vector2(300f, 240f);
+        private static readonly Vector2 PanRimPosition = new Vector2(0f, -20f);
+        private static readonly Vector2 PanRimSize = new Vector2(280f, 150f);
+        private const float PanRimBorder = 14f;
+        private static readonly Vector2 PanBatterSize = new Vector2(236f, 104f);
+        private const float PanLabelY = 100f;
+        private static readonly Vector2 PanLabelSize = new Vector2(280f, 44f);
+        private const float PanLabelFontSize = 32f;
+        private const float PanHoverOutset = 10f;
+
+        private static readonly Vector2 OvensPosition = new Vector2(690f, -150f);
+        private static readonly Vector2 OvensSize = new Vector2(400f, 450f);
+        private const float OvensSpacing = 15f;
+
+        // ---- Tezgâhtaki fırın kartı (kart merkezine göre).
+        private static readonly Vector2 OvenCardSize = new Vector2(400f, 130f);
+        private const float OvenIconX = -140f;
+        private const float OvenIconSize = 90f;
+        private static readonly Vector2 OvenTitlePosition = new Vector2(45f, 36f);
+        private static readonly Vector2 OvenTitleSize = new Vector2(270f, 36f);
+        private const float OvenTitleFontSize = 28f;
+        private static readonly Vector2 OvenStatusPosition = new Vector2(45f, 2f);
+        private static readonly Vector2 OvenStatusSize = new Vector2(270f, 32f);
+        private const float OvenStatusFontSize = 24f;
+        private static readonly Vector2 OvenBakingPosition = new Vector2(45f, -38f);
+        private static readonly Vector2 OvenBakingSize = new Vector2(270f, 30f);
+        private static readonly Vector2 OvenProgressPosition = new Vector2(-40f, 0f);
+        private static readonly Vector2 OvenProgressSize = new Vector2(190f, 16f);
+        private static readonly Vector2 OvenCountdownPosition = new Vector2(95f, 0f);
+        private static readonly Vector2 OvenCountdownSize = new Vector2(80f, 30f);
+        private const float OvenCountdownFontSize = 24f;
+
+        private const string KeyPan = "kitchen.counter.pan";
 
         // ---- Üst bar (440 … 524)
         private static readonly Vector2 TopBarPosition = new Vector2(0f, 482f);
@@ -231,9 +271,13 @@ namespace CutiePie.UI.Editor
                 root => EnsureCard(root, settings, rounded, circle, check));
             IngredientCard card = cardPrefab.GetComponent<IngredientCard>();
 
+            GameObject ovenCardPrefab = UIBuilderKit.UpdatePrefabInPlace(OvenCardPrefabPath, "CounterOvenCard",
+                root => EnsureOvenCard(root, settings, rounded));
+            CounterOvenCard ovenCard = ovenCardPrefab.GetComponent<CounterOvenCard>();
+
             var sprites = new Sprites(rounded, circle, arrow, check, ring, spoon);
             return UIBuilderKit.UpdatePrefabInPlace(PanelPrefabPath, "CounterPanel",
-                root => EnsurePanel(root, settings, library, sprites, card));
+                root => EnsurePanel(root, settings, library, sprites, card, ovenCard));
         }
 
         public static CounterSettings GetOrCreateSettings()
@@ -457,7 +501,7 @@ namespace CutiePie.UI.Editor
         // ------------------------------------------------------------------ Panel
 
         private static bool EnsurePanel(GameObject root, CounterSettings s, RecipeStepsLibrary library, Sprites sp,
-            IngredientCard cardPrefab)
+            IngredientCard cardPrefab, CounterOvenCard ovenCardPrefab)
         {
             bool changed = false;
             if (root.GetComponent<Canvas>() == null)
@@ -480,6 +524,8 @@ namespace CutiePie.UI.Editor
             LocalizedText bubbleText = EnsureBubble(content, s, sp, ref changed);
             RectTransform tray = EnsureTray(content, s, sp, ref changed);
             (MixingBowl bowl, GameObject readyBanner) = EnsureBowl(content, s, sp, ref changed);
+            CakePan pan = EnsurePan(content, s, sp, ref changed);
+            RectTransform ovens = EnsureOvenColumn(content, ref changed);
             HintBarRefs hint = EnsureHintBar(content, s, sp, ref changed);
             (RectTransform dragLayer, Image ghost) = EnsureDragLayer(content, sp, ref changed);
             (GameObject dialog, Button yes, Button no) = EnsureLeaveDialog(content, s, sp, ref changed);
@@ -495,10 +541,14 @@ namespace CutiePie.UI.Editor
             UIBuilderKit.EnsureReference(so, "titleIcon", titleIcon, ref changed);
             UIBuilderKit.EnsureReference(so, "stepTracker", tracker, ref changed);
             UIBuilderKit.EnsureReference(so, "chefBubbleText", bubbleText, ref changed);
+            UIBuilderKit.EnsureReference(so, "tray", UIBuilderKit.FindChild(content, "Tray").gameObject, ref changed);
             UIBuilderKit.EnsureReference(so, "trayContainer", tray, ref changed);
             UIBuilderKit.EnsureReference(so, "cardPrefab", cardPrefab, ref changed);
             UIBuilderKit.EnsureReference(so, "bowl", bowl, ref changed);
             UIBuilderKit.EnsureReference(so, "readyBanner", readyBanner, ref changed);
+            UIBuilderKit.EnsureReference(so, "pan", pan, ref changed);
+            UIBuilderKit.EnsureReference(so, "ovenContainer", ovens, ref changed);
+            UIBuilderKit.EnsureReference(so, "ovenCardPrefab", ovenCardPrefab, ref changed);
             UIBuilderKit.EnsureReference(so, "dragLayer", dragLayer, ref changed);
             UIBuilderKit.EnsureReference(so, "dragGhost", ghost, ref changed);
             UIBuilderKit.EnsureReference(so, "hintStepText", hint.Step, ref changed);
@@ -803,6 +853,150 @@ namespace CutiePie.UI.Editor
             so.ApplyModifiedPropertiesWithoutUndo();
 
             return (bowl, banner);
+        }
+
+        // ------------------------------------------------------------------ Adım 3 (G24): kalıp ve fırınlar
+
+        // Kalıp: kök bırakma/sürükleme alanıdır (görünmez Image). Arkadan öne: parıltı, görsel grup (kenar > iç > hamur, "Kalıp").
+        // Adım 3'e kadar panel kapatır; editörde görünsün diye açık kaydedilir.
+        private static CakePan EnsurePan(RectTransform content, CounterSettings s, Sprites sp, ref bool changed)
+        {
+            RectTransform panTf = UIBuilderKit.EnsureRectChild(content, "Pan", PanPosition, PanSize, ref changed);
+            if (panTf.GetComponent<Image>() == null)
+            {
+                Image hit = panTf.gameObject.AddComponent<Image>();
+                hit.color = Color.clear;
+                hit.raycastTarget = true;
+                changed = true;
+            }
+
+            CakePan pan = UIBuilderKit.EnsureComponent<CakePan>(panTf.gameObject, ref changed);
+
+            Image hover = UIBuilderShapes.EnsureStretchedImage(panTf, "HoverGlow", -PanHoverOutset, sp.Rounded, s.dropHoverColor,
+                true, false, ref changed);
+            UIBuilderKit.SetIfDifferent(ref changed, hover.enabled, false, v => hover.enabled = v);
+
+            RectTransform visual = UIBuilderKit.EnsureRectChild(panTf, "Visual", Vector2.zero, PanSize, ref changed);
+            CanvasGroup group = UIBuilderKit.EnsureComponent<CanvasGroup>(visual.gameObject, ref changed);
+            UIBuilderKit.SetIfDifferent(ref changed, group.blocksRaycasts, false, v => group.blocksRaycasts = v);
+
+            RectTransform rimInner = UIBuilderShapes.EnsureBorderedBox(visual, "Rim", PanRimPosition, PanRimSize, PanRimBorder,
+                sp.Rounded, s.panRimColor, s.panColor, ref changed);
+            Image batter = UIBuilderShapes.EnsureImage(rimInner, "Batter", Vector2.zero, PanBatterSize, sp.Rounded,
+                s.backgroundColor, true, false, ref changed);
+            UIBuilderKit.EnsureText(visual, "Label", KeyPan, new Vector2(0f, PanLabelY), PanLabelSize, PanLabelFontSize,
+                s.textColor, TextAlignmentOptions.Center, ref changed);
+
+            UIBuilderShapes.EnsureSiblingOrder(visual, ref changed, "Rim", "Label");
+            UIBuilderShapes.EnsureSiblingOrder(panTf, ref changed, "HoverGlow", "Visual");
+
+            var so = new SerializedObject(pan);
+            UIBuilderKit.EnsureReference(so, "settings", s, ref changed);
+            UIBuilderKit.EnsureReference(so, "dropArea", panTf, ref changed);
+            UIBuilderKit.EnsureReference(so, "visual", visual, ref changed);
+            UIBuilderKit.EnsureReference(so, "batter", batter, ref changed);
+            UIBuilderKit.EnsureReference(so, "hoverGlow", hover, ref changed);
+            UIBuilderKit.EnsureReference(so, "visualGroup", group, ref changed);
+            so.ApplyModifiedPropertiesWithoutUndo();
+            return pan;
+        }
+
+        // Fırın kartlarının dikey sütunu; kartları panel çalışma zamanında ekler (KitchenSettings.maxOvenCount kadar).
+        private static RectTransform EnsureOvenColumn(RectTransform content, ref bool changed)
+        {
+            RectTransform tf = UIBuilderKit.EnsureRectChild(content, "Ovens", OvensPosition, OvensSize, ref changed);
+            VerticalLayoutGroup layout = UIBuilderKit.EnsureComponent<VerticalLayoutGroup>(tf.gameObject, ref changed);
+            UIBuilderKit.SetIfDifferent(ref changed, layout.spacing, OvensSpacing, v => layout.spacing = v);
+            UIBuilderKit.SetIfDifferent(ref changed, layout.childAlignment, TextAnchor.MiddleCenter, v => layout.childAlignment = v);
+            UIBuilderKit.SetIfDifferent(ref changed, layout.childControlWidth, false, v => layout.childControlWidth = v);
+            UIBuilderKit.SetIfDifferent(ref changed, layout.childControlHeight, false, v => layout.childControlHeight = v);
+            UIBuilderKit.SetIfDifferent(ref changed, layout.childForceExpandWidth, false, v => layout.childForceExpandWidth = v);
+            UIBuilderKit.SetIfDifferent(ref changed, layout.childForceExpandHeight, false, v => layout.childForceExpandHeight = v);
+            return tf;
+        }
+
+        // Fırın kartı: zemin (durum rengi, tıklama), simge, başlık, durum, pişiyor grubu (ilerleme + geri sayım), parıltı çerçevesi.
+        private static bool EnsureOvenCard(GameObject root, CounterSettings s, Sprite rounded)
+        {
+            bool changed = false;
+            var tf = (RectTransform)root.transform;
+            UIBuilderKit.SetIfDifferent(ref changed, tf.sizeDelta, OvenCardSize, v => tf.sizeDelta = v);
+
+            Image background = root.GetComponent<Image>();
+            if (background == null)
+            {
+                background = UIBuilderKit.AddSlicedImage(root, rounded, s.ovenEmptyColor);
+                changed = true;
+            }
+
+            Button button = root.GetComponent<Button>();
+            if (button == null)
+            {
+                button = UIBuilderKit.AddButton(root, background);
+                changed = true;
+            }
+
+            CanvasGroup group = UIBuilderKit.EnsureComponent<CanvasGroup>(root, ref changed);
+            CounterOvenCard card = UIBuilderKit.EnsureComponent<CounterOvenCard>(root, ref changed);
+
+            Image icon = UIBuilderShapes.EnsureImage(tf, "Icon", new Vector2(OvenIconX, 0f), Vector2.one * OvenIconSize, rounded,
+                s.pinkColor, true, false, ref changed);
+            TMP_Text title = UIBuilderKit.EnsureText(tf, "Title", string.Empty, OvenTitlePosition, OvenTitleSize, OvenTitleFontSize,
+                s.textColor, TextAlignmentOptions.MidlineLeft, ref changed);
+            TMP_Text status = UIBuilderKit.EnsureText(tf, "Status", string.Empty, OvenStatusPosition, OvenStatusSize,
+                OvenStatusFontSize, s.textColor, TextAlignmentOptions.MidlineLeft, ref changed, bold: false);
+
+            RectTransform baking = UIBuilderKit.EnsureRectChild(tf, "Baking", OvenBakingPosition, OvenBakingSize, ref changed);
+            Image back = UIBuilderShapes.EnsureImage(baking, "Progress", OvenProgressPosition, OvenProgressSize, rounded,
+                s.progressBackColor, true, true, ref changed);
+            UIBuilderKit.SetIfDifferent(ref changed, back.pixelsPerUnitMultiplier, ProgressCornerMultiplier,
+                v => back.pixelsPerUnitMultiplier = v);
+            RectTransform fill = EnsureProgressFill(back.rectTransform, rounded, s.progressFillColor, ref changed);
+
+            TMP_Text countdown = UIBuilderKit.EnsureText(baking, "Countdown", null, OvenCountdownPosition, OvenCountdownSize,
+                OvenCountdownFontSize, s.textColor, TextAlignmentOptions.MidlineRight, ref changed);
+            if (string.IsNullOrEmpty(countdown.text))
+            {
+                countdown.text = "0:00";
+                changed = true;
+            }
+
+            Image hoverFrame = EnsureFrame(tf, "HoverFrame", rounded, s.goldColor, ref changed);
+
+            UIBuilderShapes.EnsureSiblingOrder(tf, ref changed, "Icon", "Title", "Status", "Baking", "HoverFrame");
+
+            var so = new SerializedObject(card);
+            UIBuilderKit.EnsureReference(so, "settings", s, ref changed);
+            UIBuilderKit.EnsureReference(so, "button", button, ref changed);
+            UIBuilderKit.EnsureReference(so, "background", background, ref changed);
+            UIBuilderKit.EnsureReference(so, "canvasGroup", group, ref changed);
+            UIBuilderKit.EnsureReference(so, "icon", icon, ref changed);
+            UIBuilderKit.EnsureReference(so, "titleText", title.GetComponent<LocalizedText>(), ref changed);
+            UIBuilderKit.EnsureReference(so, "statusText", status.GetComponent<LocalizedText>(), ref changed);
+            UIBuilderKit.EnsureReference(so, "bakingGroup", baking.gameObject, ref changed);
+            UIBuilderKit.EnsureReference(so, "countdownText", countdown, ref changed);
+            UIBuilderKit.EnsureReference(so, "progressFill", fill, ref changed);
+            UIBuilderKit.EnsureReference(so, "hoverFrame", hoverFrame, ref changed);
+            so.ApplyModifiedPropertiesWithoutUndo();
+            return changed;
+        }
+
+        // Soldan büyüyen dolgu: anchorMax.x'i çalışma zamanı sürer (0–1); burada yalnızca ilk eklenişte 0 verilir.
+        private static RectTransform EnsureProgressFill(RectTransform back, Sprite rounded, Color color, ref bool changed)
+        {
+            RectTransform fillTf = UIBuilderKit.EnsureChild(back, "Fill", () =>
+            {
+                RectTransform created = UIBuilderKit.CreateStretched(back, "Fill");
+                created.anchorMax = new Vector2(0f, 1f);
+                Image image = UIBuilderKit.AddSlicedImage(created.gameObject, rounded, color);
+                image.pixelsPerUnitMultiplier = ProgressCornerMultiplier;
+                image.raycastTarget = false;
+                return created;
+            }, ref changed);
+            UIBuilderKit.SetIfDifferent(ref changed, fillTf.anchorMin, Vector2.zero, v => fillTf.anchorMin = v);
+            UIBuilderKit.SetIfDifferent(ref changed, fillTf.offsetMin, Vector2.zero, v => fillTf.offsetMin = v);
+            UIBuilderKit.SetIfDifferent(ref changed, fillTf.offsetMax, Vector2.zero, v => fillTf.offsetMax = v);
+            return fillTf;
         }
 
         private readonly struct HintBarRefs

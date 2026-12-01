@@ -80,6 +80,20 @@ namespace CutiePie.UI
         [Tooltip("Bitti ve kilitli kartlarda pasta görselinin saydamlığı (soluk görünüm).")]
         [Range(0f, 1f)] public float dimmedAlpha = 0.4f;
 
+        [Header("Dolap dolu (G24)")]
+        [Tooltip("Kartta 'Dolu' etiketinin zemini. Kapasite Core'dan gelir (KitchenSettings.cabinetCapacityPerProduct).")]
+        public Color fullTagColor = Hex(0xE0, 0x5A, 0x80);
+
+        public Color fullTagTextColor = Color.white;
+
+        [Header("Fırın şeridi (G24)")]
+        public Color ovenStripColor = Color.white;
+
+        [Tooltip("'Çıkar' butonu (yeşil).")]
+        public Color collectButtonColor = Hex(0x7E, 0xD3, 0xA6);
+
+        public Color collectButtonBorderColor = Hex(0x4F, 0xA8, 0x7C);
+
         private static Color Hex(byte r, byte g, byte b) => new Color32(r, g, b, 0xFF);
     }
 }

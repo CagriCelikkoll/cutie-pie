@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using CutiePie.Core;
 using CutiePie.Core.Data;
 using CutiePie.Core.Localization;
+using CutiePie.Kitchen;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -15,11 +16,19 @@ namespace CutiePie.UI
     /// Tarifler varsayılan olarak GameConfig.kitchen.recipes'ten gelir (SetRecipes ile değiştirilebilir).
     /// Stok yalnızca GameManager.Instance.Stock'tan okunur; kartlar GameEvents.StockChanged ile canlı güncellenir.
     /// Kilit bilgisi projede henüz yoktur: LockLevelProvider atanmazsa tüm tarifler açık sayılır.
+    /// G24:
+    /// - Üstte fırın şeridi (CabinetOvenStrip): pişen ve hazır partiler; "Çıkar" her basışta en küçük indeksli hazır fırını
+    ///   CollectHandler ile toplar (varsayılan: DirectOvenCollectHandler, dilimler doğrudan stoğa; G25'te süsleme araya girer).
+    /// - Dolap kapasitesi: stok + fırındaki o üründen gelecek dilim ≥ kapasite (Core: StockManager.GetCapacity) ise
+    ///   kartta "Dolu" etiketi görünür ve seçiliyse "… yap" butonu pasif olup "Dolap dolu" yazar.
+    /// Fırın durumu GameManager.Instance.Ovens'tan okunur; OvenReady / BatchCollected / BakeStarted / StockChanged ile ve
+    /// olaysız değişimler (test aracıyla sıfırlama, saat) için her karede hafif bir kontrolle güncellenir.
     /// </summary>
     public class CakeCabinetPanel : MonoBehaviour
     {
         private const string KeyPick = "kitchen.cabinet.pick";
         private const string KeyMake = "kitchen.cabinet.make";
+        private const string KeyFull = "kitchen.cabinet.full";
 
         [SerializeField] private CakeCabinetSettings settings;
 
@@ -42,15 +51,22 @@ namespace CutiePie.UI
         [SerializeField] private Button makeButton;
         [SerializeField] private LocalizedText makeLabel;
 
+        [Header("Fırın şeridi (G24)")]
+        [SerializeField] private CabinetOvenStrip ovenStrip;
+
         /// <summary>"… yap"a basıldı: seçilen tarifin id'si.</summary>
         public event Action<string> RecipeChosen;
 
         private readonly List<CakeCabinetCard> cards = new List<CakeCabinetCard>();
         private IReadOnlyList<RecipeData> recipeOverride;
         private Func<RecipeData, int> lockLevelProvider;
+        private ICabinetCollectHandler collectHandler;
         private CakeCabinetCard selected;
         private bool cardsBuilt;
         private bool started;
+
+        // Dolu (pişen + hazır) fırın sayısı; değişince kapasite yeniden hesaplanır.
+        private int shownOccupiedOvens = -1;
 
         public bool IsVisible => content != null && content.activeSelf;
 
@@ -71,14 +87,28 @@ namespace CutiePie.UI
             }
         }
 
+        /// <summary>
+        /// Fırın şeridindeki "Çıkar"ın yaptığı iş. null atanırsa varsayılana (DirectOvenCollectHandler) döner.
+        /// G25 süsleme/dilimleme akışını buraya takar; başka hiçbir yer değişmez.
+        /// </summary>
+        public ICabinetCollectHandler CollectHandler
+        {
+            get => collectHandler ?? DirectOvenCollectHandler.Instance;
+            set => collectHandler = value;
+        }
+
         private static GameManager Game => GameManager.Instance;
+
+        private static IOvenService Ovens => Game != null ? Game.Ovens : null;
+
+        private static KitchenSettings Kitchen => Game != null && Game.Config != null ? Game.Config.kitchen : null;
 
         // ------------------------------------------------------------------ Yaşam döngüsü
 
         private void Awake()
         {
             if (settings == null || content == null || scrollRect == null || cardContainer == null || cardPrefab == null ||
-                makeButton == null || makeLabel == null)
+                makeButton == null || makeLabel == null || ovenStrip == null)
             {
                 Debug.LogError("[CakeCabinetPanel] Referanslar eksik; 'Cutie Pie/UI/Pasta Dolabı Oluştur' menüsünü çalıştırın.", this);
             }
@@ -86,6 +116,32 @@ namespace CutiePie.UI
             if (makeButton != null)
             {
                 makeButton.onClick.AddListener(HandleMakeClicked);
+            }
+
+            if (ovenStrip != null)
+            {
+                ovenStrip.CollectClicked += HandleCollectClicked;
+            }
+        }
+
+        // Şerit her karede güncellenir (geri sayım); fırın doluluğu değişince kapasite de yeniden hesaplanır.
+        private void Update()
+        {
+            if (!started || !IsVisible)
+            {
+                return;
+            }
+
+            CabinetOvenMath.Summary summary = CabinetOvenMath.Summarize(Ovens);
+            if (ovenStrip != null)
+            {
+                ovenStrip.Apply(summary);
+            }
+
+            int occupied = summary.Baking + summary.Ready;
+            if (occupied != shownOccupiedOvens && cardsBuilt)
+            {
+                RefreshFullState();
             }
         }
 
@@ -105,6 +161,9 @@ namespace CutiePie.UI
         private void OnEnable()
         {
             GameEvents.StockChanged += HandleStockChanged;
+            GameEvents.BakeStarted += HandleBakeStarted;
+            GameEvents.OvenReady += HandleOvenReady;
+            GameEvents.BatchCollected += HandleBatchCollected;
 
             // İlk yenileme Start'ta yapılır (sahne yüklenirken GameManager henüz Awake olmamış olabilir);
             // sonradan yeniden etkinleşince kapalıyken kaçırılan stok değişimleri burada telafi edilir.
@@ -117,6 +176,9 @@ namespace CutiePie.UI
         private void OnDisable()
         {
             GameEvents.StockChanged -= HandleStockChanged;
+            GameEvents.BakeStarted -= HandleBakeStarted;
+            GameEvents.OvenReady -= HandleOvenReady;
+            GameEvents.BatchCollected -= HandleBatchCollected;
         }
 
         private void OnDestroy()
@@ -124,6 +186,11 @@ namespace CutiePie.UI
             if (makeButton != null)
             {
                 makeButton.onClick.RemoveListener(HandleMakeClicked);
+            }
+
+            if (ovenStrip != null)
+            {
+                ovenStrip.CollectClicked -= HandleCollectClicked;
             }
 
             foreach (CakeCabinetCard card in cards)
@@ -184,12 +251,14 @@ namespace CutiePie.UI
 
         private void RefreshAll()
         {
+            RefreshStrip();
             if (!EnsureBuilt())
             {
                 UpdateMakeButton();
                 return;
             }
 
+            shownOccupiedOvens = OccupiedOvens();
             foreach (CakeCabinetCard card in cards)
             {
                 RefreshCard(card);
@@ -275,7 +344,54 @@ namespace CutiePie.UI
             }
 
             card.SetState(GetStock(card.ProductId), GetLockLevel(card.Recipe));
+            card.SetFull(IsCabinetFull(card.Recipe));
             card.SetSelected(card == selected);
+        }
+
+        // ------------------------------------------------------------------ Fırın şeridi ve kapasite
+
+        private static bool IsCabinetFull(RecipeData recipe) =>
+            CabinetOvenMath.IsFull(Game != null ? Game.Stock : null, Ovens, Kitchen, recipe);
+
+        private static int OccupiedOvens()
+        {
+            CabinetOvenMath.Summary summary = CabinetOvenMath.Summarize(Ovens);
+            return summary.Baking + summary.Ready;
+        }
+
+        private void RefreshStrip()
+        {
+            if (ovenStrip != null)
+            {
+                ovenStrip.Apply(CabinetOvenMath.Summarize(Ovens));
+            }
+        }
+
+        // Kartların "Dolu" etiketi ve yap butonu (stok ya da fırın doluluğu değişince).
+        private void RefreshFullState()
+        {
+            shownOccupiedOvens = OccupiedOvens();
+            foreach (CakeCabinetCard card in cards)
+            {
+                if (card != null && card.Recipe != null)
+                {
+                    card.SetFull(IsCabinetFull(card.Recipe));
+                }
+            }
+
+            UpdateMakeButton();
+        }
+
+        // "Çıkar": en küçük indeksli hazır fırın, değiştirilebilir handler ile toplanır.
+        private void HandleCollectClicked()
+        {
+            CabinetOvenMath.Summary summary = CabinetOvenMath.Summarize(Ovens);
+            if (summary.FirstReady >= 0)
+            {
+                CollectHandler.Collect(summary.FirstReady);
+            }
+
+            RefreshStrip();
         }
 
         private int GetLockLevel(RecipeData recipe)
@@ -321,14 +437,19 @@ namespace CutiePie.UI
         private void UpdateMakeButton()
         {
             bool hasSelection = selected != null && selected.Recipe != null;
-            KitchenUIUtil.SetInteractable(makeButton, hasSelection);
+            bool full = hasSelection && selected.IsFull;
+            KitchenUIUtil.SetInteractable(makeButton, hasSelection && !full);
 
             if (makeLabel == null)
             {
                 return;
             }
 
-            if (hasSelection)
+            if (full)
+            {
+                makeLabel.SetKey(KeyFull);
+            }
+            else if (hasSelection)
             {
                 // Ad, metin her yenilendiğinde (dil değişimi dahil) güncel dilden çözülür.
                 makeLabel.SetKey(KeyMake, new LocalizedKeyArg(selected.Recipe.nameKey));
@@ -342,7 +463,8 @@ namespace CutiePie.UI
         private void HandleMakeClicked()
         {
             string recipeId = SelectedRecipeId;
-            if (recipeId != null && !selected.IsLocked)
+            // Dolap doluysa (buton pasif olsa da) seçim yapılmaz; kapasiteye yeniden bakılır.
+            if (recipeId != null && !selected.IsLocked && !IsCabinetFull(selected.Recipe))
             {
                 RecipeChosen?.Invoke(recipeId);
             }
@@ -363,8 +485,32 @@ namespace CutiePie.UI
                 if (card != null && card.ProductId == productId)
                 {
                     card.SetState(amount, GetLockLevel(card.Recipe));
+                    card.SetFull(IsCabinetFull(card.Recipe));
                     card.SetSelected(card == selected);
                 }
+            }
+
+            UpdateMakeButton();
+        }
+
+        // Fırın olayları: şerit hemen, kapasite yeniden hesaplanır (Update de yakalar; olay gecikmesiz gösterir).
+        private void HandleBakeStarted(int ovenIndex, string recipeId) => RefreshOvenDependent();
+
+        private void HandleOvenReady(int ovenIndex) => RefreshOvenDependent();
+
+        private void HandleBatchCollected(string productId, int slices) => RefreshOvenDependent();
+
+        private void RefreshOvenDependent()
+        {
+            if (!started || !IsVisible)
+            {
+                return;
+            }
+
+            RefreshStrip();
+            if (cardsBuilt)
+            {
+                RefreshFullState();
             }
         }
 

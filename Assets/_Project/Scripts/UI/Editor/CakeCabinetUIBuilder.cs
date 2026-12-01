@@ -15,7 +15,8 @@ namespace CutiePie.UI.Editor
     ///   Screen (tam ekran; Show/Hide bunu açıp kapatır) > Background (tam ekran krem zemin) + Content (1920x1080 tasarım alanı,
     ///   DesignAreaFitter ile her en-boy oranında ekrana sığar ve ölçeklenir; uzun ekranlarda yanlarda zemin görünür).
     ///   Content'te çizim sırası (arkadan öne): aşçı (kafası kornişin arkasından taşar) → dolap (cam gövde, 2 raf,
-    ///   kaydırılan kartlar) → korniş ("PASTA DOLABI") → aşçının elleri (kornişin önünde) → konuşma balonu → "… yap" butonu (gölgeli).
+    ///   kaydırılan kartlar) → korniş ("PASTA DOLABI") → aşçının elleri (kornişin önünde) → konuşma balonu → fırın şeridi (G24,
+    ///   sol üst) → "… yap" butonu (gölgeli). Kartta G24 ile "Dolu" etiketi (FullTag, kapalı kaydedilir) vardır.
     ///   G22'nin ilk sürümüyle kurulmuş prefab'da tam ekran "Content" kutusu "Screen" olarak yeniden adlandırılır ve objeler
     ///   yeni Content'e taşınır (yeniden yaratılmaz).
     /// Prefab'lar silinip yeniden yaratılmaz (UIBuilderKit.UpdatePrefabInPlace): fileID'ler korunur; değişiklik yoksa kaydedilmez.
@@ -54,7 +55,30 @@ namespace CutiePie.UI.Editor
 
         // Content'e taşınan, Content'te arkadan öne çizilen objeler (aşçı dolaptan önce, eller kornişten sonra).
         private static readonly string[] ContentChildren =
-            { "Chef", "Cabinet", "Cornice", "HandLeft", "HandRight", "Bubble", "MakeButton" };
+            { "Chef", "Cabinet", "Cornice", "HandLeft", "HandRight", "Bubble", "OvenStrip", "MakeButton" };
+
+        // ---- Fırın şeridi (G24): aşçının solunda, konuşma balonuyla simetrik. Kök (OvenStrip) hep açık; Box gizlenip gösterilir.
+        private static readonly Vector2 StripPosition = new Vector2(-420f, 440f);
+        private static readonly Vector2 StripSize = new Vector2(560f, 110f);
+        private const float StripBorder = 5f;
+        private static readonly Vector2 StripReadyPosition = new Vector2(-75f, 22f);
+        private static readonly Vector2 StripReadySize = new Vector2(370f, 40f);
+        private const float StripReadyFontSize = 30f;
+        private static readonly Vector2 StripBakingPosition = new Vector2(-75f, -22f);
+        private static readonly Vector2 StripBakingSize = new Vector2(370f, 36f);
+        private const float StripBakingFontSize = 26f;
+        private static readonly Vector2 CollectPosition = new Vector2(190f, 0f);
+        private static readonly Vector2 CollectSize = new Vector2(150f, 76f);
+        private const float CollectBorder = 5f;
+        private const float CollectFontSize = 32f;
+
+        // ---- Kartta "Dolu" etiketi (sol üst, ✓ rozetinin karşısı).
+        private static readonly Vector2 FullTagPosition = new Vector2(-120f, 90f);
+        private static readonly Vector2 FullTagSize = new Vector2(110f, 40f);
+        private const float FullTagFontSize = 24f;
+
+        private const string KeyFullTag = "kitchen.cabinet.full_tag";
+        private const string KeyCollect = "kitchen.cabinet.oven.collect";
 
         // ---- Dolap: üst kenar 250 (korniş altında), alt kenar -360 (butonla arasında 34 px).
         private static readonly Vector2 CabinetPosition = new Vector2(0f, -55f);
@@ -258,10 +282,12 @@ namespace CutiePie.UI.Editor
             TMP_Text status = UIBuilderKit.EnsureText(tf, "Status", string.Empty, new Vector2(0f, StatusY), StatusSize,
                 StatusFontSize, s.textColor, TextAlignmentOptions.Center, ref changed);
 
+            GameObject fullTag = EnsureFullTag(tf, s, rounded, ref changed);
             Image frame = EnsureSelectionFrame(tf, rounded, s, ref changed);
             GameObject badge = EnsureCheckBadge(tf, circle, check, s, ref changed);
 
-            EnsureSiblingOrder(tf, ref changed, "CakeImage", "LockIcon", "Name", "Slices", "Status", "SelectionFrame", "CheckBadge");
+            EnsureSiblingOrder(tf, ref changed, "CakeImage", "LockIcon", "Name", "Slices", "Status", "FullTag", "SelectionFrame",
+                "CheckBadge");
 
             var so = new SerializedObject(card);
             UIBuilderKit.EnsureReference(so, "settings", s, ref changed);
@@ -274,9 +300,20 @@ namespace CutiePie.UI.Editor
             EnsureReferenceArray(so, "sliceTiles", tiles, ref changed);
             UIBuilderKit.EnsureReference(so, "selectionFrame", frame, ref changed);
             UIBuilderKit.EnsureReference(so, "checkBadge", badge, ref changed);
+            UIBuilderKit.EnsureReference(so, "fullTag", fullTag, ref changed);
             so.ApplyModifiedPropertiesWithoutUndo();
 
             return changed;
+        }
+
+        // Pembe hap üstünde beyaz "Dolu". Kapalı kaydedilir; kart dolap doluyken açar.
+        private static GameObject EnsureFullTag(RectTransform card, CakeCabinetSettings s, Sprite rounded, ref bool changed)
+        {
+            Image tag = EnsureImage(card, "FullTag", FullTagPosition, FullTagSize, rounded, s.fullTagColor, true, false,
+                ref changed);
+            UIBuilderKit.EnsureText(tag.rectTransform, "Label", KeyFullTag, Vector2.zero, FullTagSize - new Vector2(12f, 4f),
+                FullTagFontSize, s.fullTagTextColor, TextAlignmentOptions.Center, ref changed);
+            return tag.gameObject;
         }
 
         // CakeCabinetSettings.sliceTileCount kadar kutucuk; fazlası (sayı azaltıldıysa) silinmez, kapatılır.
@@ -409,6 +446,7 @@ namespace CutiePie.UI.Editor
             EnsureImage(content, "HandRight", new Vector2(HandOffsetX, HandY), Vector2.one * HandSize, circle, s.chefSkinColor,
                 false, true, ref changed);
             EnsureBubble(content, s, rounded, circle, ref changed);
+            CabinetOvenStrip strip = EnsureOvenStrip(content, s, rounded, ref changed);
             (Button make, LocalizedText makeLabel) = EnsureMakeButton(content, s, rounded, ref changed);
 
             // Aşçı dolaptan önce (arkada), eller kornişten sonra (önde) çizilir.
@@ -422,6 +460,7 @@ namespace CutiePie.UI.Editor
             UIBuilderKit.EnsureReference(so, "cardPrefab", cardPrefab, ref changed);
             UIBuilderKit.EnsureReference(so, "makeButton", make, ref changed);
             UIBuilderKit.EnsureReference(so, "makeLabel", makeLabel, ref changed);
+            UIBuilderKit.EnsureReference(so, "ovenStrip", strip, ref changed);
             so.ApplyModifiedPropertiesWithoutUndo();
 
             // Editörde görünsün diye içerik açık kaydedilir; panel Start'ta showOnStart'a göre açar/kapatır.
@@ -594,6 +633,37 @@ namespace CutiePie.UI.Editor
             Vector2 textSize = BubbleSize - Vector2.one * (BubbleBorder * 2f) - new Vector2(30f, 10f);
             UIBuilderKit.EnsureText(inner, "Text", KeyAsk, Vector2.zero, textSize, BubbleFontSize, s.textColor,
                 TextAlignmentOptions.Center, ref changed);
+        }
+
+        // Fırın şeridi (G24): OvenStrip (bileşen, hep açık) > Box (kenarlıklı kutu; şerit bunu gösterip gizler) > Inner:
+        // hazır satırı, pişiyor satırı, "Çıkar" butonu. Metinlerin anahtarını şerit çalışma zamanında verir.
+        private static CabinetOvenStrip EnsureOvenStrip(RectTransform content, CakeCabinetSettings s, Sprite rounded,
+            ref bool changed)
+        {
+            RectTransform root = UIBuilderKit.EnsureRectChild(content, "OvenStrip", StripPosition, StripSize, ref changed);
+            CabinetOvenStrip strip = UIBuilderKit.EnsureComponent<CabinetOvenStrip>(root.gameObject, ref changed);
+
+            RectTransform inner = EnsureBorderedBox(root, "Box", Vector2.zero, StripSize, StripBorder, rounded,
+                s.buttonBorderColor, s.ovenStripColor, ref changed);
+            GameObject box = inner.parent.gameObject;
+
+            TMP_Text ready = UIBuilderKit.EnsureText(inner, "ReadyText", string.Empty, StripReadyPosition, StripReadySize,
+                StripReadyFontSize, s.textColor, TextAlignmentOptions.MidlineLeft, ref changed);
+            TMP_Text baking = UIBuilderKit.EnsureText(inner, "BakingText", string.Empty, StripBakingPosition, StripBakingSize,
+                StripBakingFontSize, s.textColor, TextAlignmentOptions.MidlineLeft, ref changed, bold: false);
+            Button collect = UIBuilderShapes.EnsureTextButton(inner, "CollectButton", KeyCollect, CollectPosition, CollectSize,
+                CollectBorder, CollectFontSize, rounded, s.collectButtonBorderColor, s.collectButtonColor, s.buttonTextColor,
+                ref changed);
+            EnsureSiblingOrder(inner, ref changed, "ReadyText", "BakingText", "CollectButton");
+
+            var so = new SerializedObject(strip);
+            UIBuilderKit.EnsureReference(so, "visual", box, ref changed);
+            UIBuilderKit.EnsureReference(so, "readyText", ready.GetComponent<LocalizedText>(), ref changed);
+            UIBuilderKit.EnsureReference(so, "bakingText", baking.GetComponent<LocalizedText>(), ref changed);
+            UIBuilderKit.EnsureReference(so, "collectButton", collect, ref changed);
+            UIBuilderKit.EnsureFloat(so, "lineOffset", StripReadyPosition.y, ref changed);
+            so.ApplyModifiedPropertiesWithoutUndo();
+            return strip;
         }
 
         // Kenarlıklı büyük buton: dış Image kenar rengi (tıklamayı alır), Inner buton rengi (Button tonu buna uygulanır).
