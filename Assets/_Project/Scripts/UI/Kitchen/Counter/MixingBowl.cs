@@ -207,8 +207,10 @@ namespace CutiePie.UI
                 slot.type = iconType;
                 slot.preserveAspect = iconType == Image.Type.Simple;
                 slot.color = new Color(iconColor.r, iconColor.g, iconColor.b, 1f);
-                ((RectTransform)slot.transform).anchoredPosition =
+                Vector2 position =
                     slotPositions != null && slotPositions.Length > 0 ? slotPositions[slots.Count % slotPositions.Length] : Vector2.zero;
+                ((RectTransform)slot.transform).anchoredPosition =
+                    settings != null ? Vector2.Scale(position, settings.slotPositionScale) : position;
                 slot.gameObject.SetActive(true);
                 slots.Add(slot);
             }
@@ -245,7 +247,7 @@ namespace CutiePie.UI
             KitchenUIUtil.SetActive(spoon, true);
             if (spoon != null)
             {
-                spoon.anchoredPosition = Vector2.zero;
+                spoon.anchoredPosition = SpoonPosition(Vector2.zero);
             }
 
             ApplyMixProgress();
@@ -343,6 +345,21 @@ namespace CutiePie.UI
         /// <summary>Kasedeki hamurun şu anki rengi (kalıba dökülen hamur da bu renkte görünür).</summary>
         public Color BatterColor => batter != null ? batter.color : readyColor;
 
+        /// <summary>Kasenin görsel grubu (sürüklerken kopyalanır).</summary>
+        public RectTransform Visual => visual;
+
+        // Kase yandan göründüğü için parmağın dairesi, kase ağzındaki yassı elipse indirgenir (G26).
+        private Vector2 SpoonPosition(Vector2 offset)
+        {
+            if (settings == null)
+            {
+                return offset;
+            }
+
+            Vector2 clamped = Vector2.ClampMagnitude(offset, settings.spoonMaxRadius);
+            return settings.spoonCenter + Vector2.Scale(clamped, settings.spoonMotionScale);
+        }
+
         private void TrackPointer(PointerEventData eventData)
         {
             if (dropArea == null || settings == null ||
@@ -355,7 +372,7 @@ namespace CutiePie.UI
             Vector2 offset = local - dropArea.rect.center;
             if (spoon != null)
             {
-                spoon.anchoredPosition = Vector2.ClampMagnitude(offset, settings.spoonMaxRadius);
+                spoon.anchoredPosition = SpoonPosition(offset);
             }
 
             // Merkeze çok yakınken açı anlamsızdır; bir sonraki geçerli noktadan yeniden başlanır.
@@ -392,6 +409,8 @@ namespace CutiePie.UI
             IsMixing = false;
             IsMixed = true;
             hasLastAngle = false;
+            KitchenUIUtil.SetActive(progressRing, false);
+            KitchenUIUtil.SetActive(progressTrack, false);
             KitchenUIUtil.SetActive(spoon, false);
             MixCompleted?.Invoke();
         }

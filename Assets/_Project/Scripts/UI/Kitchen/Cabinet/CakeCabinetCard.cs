@@ -33,7 +33,10 @@ namespace CutiePie.UI
         [SerializeField] private Button button;
         [SerializeField] private Image background;
 
-        [Tooltip("Pasta görseli; RecipeData.icon (yoksa ürünün simgesi) boşsa yer tutucu kutu kalır.")]
+        [Tooltip("Zeminde kendi rengi olan çizim var (builder yazar); cardColor ile çarpılmaz, yalnızca kilitliyken tonlanır.")]
+        [SerializeField] private bool backgroundIsArt;
+
+        [Tooltip("Pasta görseli; CakeCabinetSettings.cakeSprites, RecipeData.icon ve ürün simgesi boşsa yer tutucu kutu kalır.")]
         [SerializeField] private Image cakeImage;
 
         [SerializeField] private Image lockIcon;
@@ -100,7 +103,7 @@ namespace CutiePie.UI
                 return;
             }
 
-            Sprite sprite = recipe.icon != null ? recipe.icon : recipe.product != null ? recipe.product.icon : null;
+            Sprite sprite = KitchenUIUtil.GetCakeSprite(recipe, settings);
             hasCakeSprite = sprite != null;
             if (settings != null)
             {
@@ -131,7 +134,7 @@ namespace CutiePie.UI
 
             if (background != null)
             {
-                background.color = locked ? settings.lockedColor : settings.cardColor;
+                background.color = locked ? settings.lockedColor : backgroundIsArt ? Color.white : settings.cardColor;
             }
 
             ApplyCakeAlpha(locked || state == State.Out);

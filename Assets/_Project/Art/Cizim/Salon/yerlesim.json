@@ -1,0 +1,101 @@
+{
+  "referans": [
+    1920,
+    1080
+  ],
+  "not": "Koordinatlar 1920x1080 referansında, sol-üst köşeden.",
+  "katmanlar": [
+    {
+      "dosya": "katmanlar/01_salon_arkaplan.png",
+      "yerlesim": "tam ekranı kapla (Envelope Parent)",
+      "icerik": "duvar kâğıdı, lambri, dama zemin, flamalar, pencere, saat, raf, giriş kapısı"
+    }
+  ],
+  "parcalar": {
+    "paneller/vitrin_cercevesi.png": {
+      "x": 30,
+      "y": 138,
+      "w": 690,
+      "h": 258,
+      "not": "çerçeve; içindekiler ayrı parça"
+    },
+    "paneller/icecek_tezgahi.png": {
+      "x": 30,
+      "y": 435,
+      "w": 690,
+      "h": 171,
+      "not": "çerçeve; içindekiler ayrı parça"
+    },
+    "paneller/hazirlik_tezgahi.png": {
+      "x": 30,
+      "y": 645,
+      "w": 690,
+      "h": 408,
+      "not": "çerçeve; içindekiler ayrı parça"
+    }
+  },
+  "masa_yerleri": [
+    {
+      "masa": 1,
+      "x": 765,
+      "y": 405,
+      "w": 260,
+      "h": 315
+    },
+    {
+      "masa": 5,
+      "x": 765,
+      "y": 747,
+      "w": 260,
+      "h": 315,
+      "not": "kilitli sıra"
+    },
+    {
+      "masa": 2,
+      "x": 1052,
+      "y": 405,
+      "w": 260,
+      "h": 315
+    },
+    {
+      "masa": 6,
+      "x": 1052,
+      "y": 747,
+      "w": 260,
+      "h": 315,
+      "not": "kilitli sıra"
+    },
+    {
+      "masa": 3,
+      "x": 1338,
+      "y": 405,
+      "w": 260,
+      "h": 315
+    },
+    {
+      "masa": 7,
+      "x": 1338,
+      "y": 747,
+      "w": 260,
+      "h": 315,
+      "not": "kilitli sıra"
+    },
+    {
+      "masa": 4,
+      "x": 1624,
+      "y": 405,
+      "w": 260,
+      "h": 315
+    },
+    {
+      "masa": 8,
+      "x": 1624,
+      "y": 747,
+      "w": 260,
+      "h": 315,
+      "not": "kilitli sıra"
+    }
+  ],
+  "masa_notu": "masa/*, musteri/* ve sandalye aynı 173x210 tuvalde çizildi: aynı noktaya üst üste koyunca hizalı durur. Sıra (arkadan öne): sandalye → müşteri → masa → masadaki servis parçaları.",
+  "ui_notu": "Butonlar, paneller ve ikonlar Giriş paketindeki ui/ klasöründe (ortak kullanım)."
+}

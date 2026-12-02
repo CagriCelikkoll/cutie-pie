@@ -1,0 +1,56 @@
+{
+  "referans": [
+    1920,
+    1080
+  ],
+  "not": "Koordinatlar 1920x1080 referansında, sol-üst köşeden.",
+  "katmanlar": [
+    {
+      "dosya": "katmanlar/01_dolap_arkaplan.png",
+      "ekran": "Pasta Dolabı",
+      "yerlesim": "tam ekranı kapla (Envelope Parent)"
+    },
+    {
+      "dosya": "katmanlar/02_tezgah_arkaplan.png",
+      "ekran": "Tezgâh ve Süsle/Dilimle",
+      "yerlesim": "tam ekranı kapla (Envelope Parent)",
+      "not": "mermer tezgâh üst kenarı y=639 (1920x1080)"
+    }
+  ],
+  "parcalar": {
+    "dolap/kornis.png": {
+      "x": 345,
+      "y": 309,
+      "w": 1230,
+      "h": 72
+    },
+    "dolap/dantel.png": {
+      "x": 366,
+      "y": 372,
+      "w": 1188,
+      "h": 33
+    },
+    "dolap/taban.png": {
+      "x": 354,
+      "y": 834,
+      "w": 1212,
+      "h": 120
+    },
+    "dolap/cam_govde.png": {
+      "x": 366,
+      "y": 375,
+      "w": 1188,
+      "h": 468
+    },
+    "asci/asci_govde_el_sallar.png": {
+      "x": 42,
+      "y": 414,
+      "w": 324,
+      "h": 231,
+      "not": "kafa (asci_kafa.png) bunun üstüne, x=78 y=279 w=234 h=199"
+    }
+  },
+  "tezgah_notu": "kase_arka, hamur ve kase_on aynı 290 genişlikte: kase_arka (en arka) → hamur (beyaz; tarif rengine boyanır, Image.color) → kase_on (öne). kalip_dolu_beyaz'ın içi beyaz: hamur rengine boyanabilir.",
+  "susleme_notu": "kek_ustten_*, krema_* aynı 200x200 tuvalde: üst üste ortalanır. Süsler ortaya konur. Krema/süs parçaları Core'daki CakePart verisine (Altyapı) bağlanırsa sipariş ekranında da görünür.",
+  "ui_notu": "Butonlar, paneller ve ikonlar Giriş paketindeki ui/ klasöründe (ortak kullanım)."
+}

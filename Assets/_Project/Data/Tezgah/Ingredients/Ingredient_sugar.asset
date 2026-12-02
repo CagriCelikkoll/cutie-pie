@@ -15,5 +15,5 @@ MonoBehaviour:
   id: sugar
   nameKey: kitchen.counter.ingredient.sugar.name
   hintKey: kitchen.counter.ingredient.sugar.hint
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 20fdcc10ead8d5a4eb3e04e059a54c79, type: 3}
   bowlTint: {r: 0.95686275, g: 0.9411765, b: 0.98039216, a: 1}

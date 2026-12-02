@@ -50,13 +50,16 @@ namespace CutiePie.UI.Editor
         };
 
         // ---- Adım 3 (G24): kalıp kasenin (adım 3'teki yeri: CounterSettings.bakeBowlPosition) sağında, fırınlar en sağda.
-        private static readonly Vector2 PanPosition = new Vector2(180f, -190f);
+        private static readonly Vector2 PanPosition = new Vector2(325f, -76f);
         private static readonly Vector2 PanSize = new Vector2(300f, 240f);
         private static readonly Vector2 PanRimPosition = new Vector2(0f, -20f);
-        private static readonly Vector2 PanRimSize = new Vector2(280f, 150f);
+        private static readonly Vector2 PanRimSize = new Vector2(300f, 105f);
         private const float PanRimBorder = 14f;
-        private static readonly Vector2 PanBatterSize = new Vector2(236f, 104f);
-        private const float PanLabelY = 100f;
+
+        // Hamur, kalıp çiziminin ağzındaki elipsi doldurur (480x168 çizimde x 42–438, y 18–66).
+        private static readonly Vector2 PanBatterPosition = new Vector2(0f, 26f);
+        private static readonly Vector2 PanBatterSize = new Vector2(248f, 30f);
+        private const float PanLabelY = 60f;
         private static readonly Vector2 PanLabelSize = new Vector2(280f, 44f);
         private const float PanLabelFontSize = 32f;
         private const float PanHoverOutset = 10f;
@@ -68,7 +71,12 @@ namespace CutiePie.UI.Editor
         // ---- Tezgâhtaki fırın kartı (kart merkezine göre).
         private static readonly Vector2 OvenCardSize = new Vector2(400f, 130f);
         private const float OvenIconX = -140f;
-        private const float OvenIconSize = 90f;
+        private const float OvenIconSize = 56f;
+
+        // Fırın çizimi (450x600) ve camındaki ışık (342x330).
+        private static readonly Vector2 OvenArtSize = new Vector2(90f, 120f);
+        private static readonly Vector2 OvenLightPosition = new Vector2(OvenIconX, 1.8f);
+        private static readonly Vector2 OvenLightSize = new Vector2(66f, 63.6f);
         private static readonly Vector2 OvenTitlePosition = new Vector2(45f, 36f);
         private static readonly Vector2 OvenTitleSize = new Vector2(270f, 36f);
         private const float OvenTitleFontSize = 28f;
@@ -134,10 +142,11 @@ namespace CutiePie.UI.Editor
         // ---- Aşçı: solda, tezgâhın arkasında (gövdesi tezgâhın altında kalır).
         private static readonly Vector2 ChefPosition = new Vector2(-760f, 120f);
         private static readonly Vector2 ChefSize = new Vector2(240f, 320f);
-        private static readonly Vector2 ChefBodyPosition = new Vector2(0f, -90f);
-        private static readonly Vector2 ChefBodySize = new Vector2(230f, 200f);
-        private static readonly Vector2 ChefHeadPosition = new Vector2(0f, 40f);
-        private const float ChefHeadSize = 170f;
+        // Gövde ve kafa yerlesim.json'dan: gövde 42,414 324x231; kafa 78,279 234x199.
+        private static readonly Vector2 ChefBodyPosition = new Vector2(4f, -109.5f);
+        private static readonly Vector2 ChefBodySize = new Vector2(324f, 231f);
+        private static readonly Vector2 ChefHeadPosition = new Vector2(-5f, 41.5f);
+        private static readonly Vector2 ChefHeadSize = new Vector2(234f, 199f);
         private static readonly Vector2 ChefHatPosition = new Vector2(0f, 140f);
         private static readonly Vector2 ChefHatSize = new Vector2(160f, 100f);
         private const float EyeOffsetX = 32f;
@@ -191,18 +200,24 @@ namespace CutiePie.UI.Editor
         private const float GlowOutset = 6f;
         private const float GlowBorderMultiplier = 2f;
 
-        // ---- Kase (-350 … 90 halkayla).
-        private static readonly Vector2 BowlPosition = new Vector2(560f, -130f);
+        // ---- Kase (-280 … 160 halkayla); çizimin altı mermere oturur.
+        private static readonly Vector2 BowlPosition = new Vector2(560f, -60f);
         private static readonly Vector2 BowlSize = new Vector2(420f, 420f);
         private const float RingSize = 440f;
         private const float HoverSize = 400f;
-        private const float BowlBackSize = 360f;
-        private static readonly Vector2 BatterPosition = new Vector2(0f, 10f);
-        private const float BatterSize = 300f;
-        private const float SlotIconSize = 56f;
-        private static readonly Vector2 BowlFrontPosition = new Vector2(0f, -140f);
-        private static readonly Vector2 BowlFrontSize = new Vector2(380f, 80f);
+        // Kase çizimleri (870 px geniş) 380 genişlikte: arka ve hamur 870x120, ön 870x372; üst kenarları hizalı.
+        private static readonly Vector2 BowlBackPosition = new Vector2(0f, 55f);
+        private static readonly Vector2 BowlBackSize = new Vector2(380f, 52.4f);
+        private static readonly Vector2 SlotsPosition = new Vector2(0f, 50f);
+        private static readonly Vector2 SlotsSize = new Vector2(300f, 100f);
+        private const float SlotIconSize = 30f;
+        private static readonly Vector2 BowlFrontPosition = Vector2.zero;
+        private static readonly Vector2 BowlFrontSize = new Vector2(380f, 162.5f);
         private const float SpoonSize = 150f;
+
+        // Kaşık çiziminin kepçesi (alt uç) kaşık noktasına gelir.
+        private static readonly Vector2 SpoonArtPosition = new Vector2(0f, 48f);
+        private static readonly Vector2 SpoonArtSize = new Vector2(112.5f, 150f);
         private const float BowlLabelY = 250f;
         private static readonly Vector2 BowlLabelSize = new Vector2(420f, 50f);
         private const float BowlLabelFontSize = 34f;
@@ -258,8 +273,11 @@ namespace CutiePie.UI.Editor
         /// <summary>Veri asset'lerini (yoksa) ve iki prefab'ı yerinde günceller; panel prefab asset'ini döndürür.</summary>
         public static GameObject BuildPrefabs()
         {
+            CizimArtPostprocessor.EnsureUpToDate();
             CounterSettings settings = GetOrCreateSettings();
             RecipeStepsLibrary library = EnsureDataAssets();
+            CakeCabinetSettings cabinet = CakeCabinetUIBuilder.GetOrCreateSettings();
+            CizimArt.EnsureCakeSprites(cabinet);
 
             Sprite rounded = UIBuilderKit.GetOrCreateRoundedSprite();
             Sprite circle = UIBuilderKit.GetOrCreateCircleSprite();
@@ -274,12 +292,12 @@ namespace CutiePie.UI.Editor
             IngredientCard card = cardPrefab.GetComponent<IngredientCard>();
 
             GameObject ovenCardPrefab = UIBuilderKit.UpdatePrefabInPlace(OvenCardPrefabPath, "CounterOvenCard",
-                root => EnsureOvenCard(root, settings, rounded));
+                root => EnsureOvenCard(root, settings, cabinet, rounded));
             CounterOvenCard ovenCard = ovenCardPrefab.GetComponent<CounterOvenCard>();
 
             var sprites = new Sprites(rounded, circle, arrow, check, ring, spoon);
             return UIBuilderKit.UpdatePrefabInPlace(PanelPrefabPath, "CounterPanel",
-                root => EnsurePanel(root, settings, library, sprites, card, ovenCard));
+                root => EnsurePanel(root, settings, cabinet, library, sprites, card, ovenCard));
         }
 
         /// <summary>Tezgâhın yer tutucu şekil sprite'ları (G25 Süsle/Dilimle ekranı da aynılarını kullanır).</summary>
@@ -328,16 +346,16 @@ namespace CutiePie.UI.Editor
 
         // ------------------------------------------------------------------ Veri
 
-        // Malzeme id'si ve kasedeki renk (yer tutucu ikonun rengi de budur).
-        private static readonly (string id, Color tint)[] IngredientDefaults =
+        // Malzeme id'si, çizim dosyası ve kasedeki renk (yer tutucu ikonun rengi de budur).
+        private static readonly (string id, string file, Color tint)[] IngredientDefaults =
         {
-            ("flour", Hex(0xF3, 0xEA, 0xDB)),
-            ("eggs", Hex(0xFF, 0xD8, 0x6B)),
-            ("sugar", Hex(0xF4, 0xF0, 0xFA)),
-            ("cocoa", Hex(0x7A, 0x4A, 0x33)),
-            ("milk", Hex(0xE8, 0xF3, 0xFB)),
-            ("butter", Hex(0xFF, 0xE5, 0x9A)),
-            ("strawberry", Hex(0xF0, 0x6A, 0x86))
+            ("flour", "un", Hex(0xF3, 0xEA, 0xDB)),
+            ("eggs", "yumurta", Hex(0xFF, 0xD8, 0x6B)),
+            ("sugar", "seker", Hex(0xF4, 0xF0, 0xFA)),
+            ("cocoa", "kakao", Hex(0x7A, 0x4A, 0x33)),
+            ("milk", "sut", Hex(0xE8, 0xF3, 0xFB)),
+            ("butter", "tereyagi", Hex(0xFF, 0xE5, 0x9A)),
+            ("strawberry", "cilek", Hex(0xF0, 0x6A, 0x86))
         };
 
         private static RecipeStepsLibrary EnsureDataAssets()
@@ -345,7 +363,7 @@ namespace CutiePie.UI.Editor
             UIBuilderKit.EnsureFolder(IngredientFolder);
 
             var ingredients = new Dictionary<string, IngredientData>();
-            foreach ((string id, Color tint) in IngredientDefaults)
+            foreach ((string id, string file, Color tint) in IngredientDefaults)
             {
                 string path = $"{IngredientFolder}/Ingredient_{id}.asset";
                 var data = AssetDatabase.LoadAssetAtPath<IngredientData>(path);
@@ -358,6 +376,18 @@ namespace CutiePie.UI.Editor
                     data.bowlTint = tint;
                     AssetDatabase.CreateAsset(data, path);
                     Debug.Log($"[CounterUIBuilder] '{path}' oluşturuldu.");
+                }
+
+                // Yalnızca boş ikon doldurulur; elle atanmış görsele dokunulmaz (G26).
+                if (data.icon == null)
+                {
+                    Sprite icon = CizimArt.Kitchen($"malzemeler/{file}");
+                    if (icon != null)
+                    {
+                        data.icon = icon;
+                        EditorUtility.SetDirty(data);
+                        Debug.Log($"[CounterUIBuilder] '{path}' ikonu dolduruldu.");
+                    }
                 }
 
                 ingredients[id] = data;
@@ -511,8 +541,8 @@ namespace CutiePie.UI.Editor
 
         // ------------------------------------------------------------------ Panel
 
-        private static bool EnsurePanel(GameObject root, CounterSettings s, RecipeStepsLibrary library, Sprites sp,
-            IngredientCard cardPrefab, CounterOvenCard ovenCardPrefab)
+        private static bool EnsurePanel(GameObject root, CounterSettings s, CakeCabinetSettings cabinet, RecipeStepsLibrary library,
+            Sprites sp, IngredientCard cardPrefab, CounterOvenCard ovenCardPrefab)
         {
             bool changed = false;
             if (root.GetComponent<Canvas>() == null)
@@ -524,14 +554,14 @@ namespace CutiePie.UI.Editor
             CounterPanel panel = UIBuilderKit.EnsureComponent<CounterPanel>(root, ref changed);
 
             RectTransform screen = UIBuilderKit.EnsureStretchedChild(root.transform, "Screen", ref changed);
-            UIBuilderShapes.EnsureStretchedImage(screen, "Background", 0f, null, s.backgroundColor, false, true, ref changed);
+            bool artBackground = EnsureBackground(screen, s, ref changed);
             RectTransform content = EnsureDesignArea(screen, ref changed);
             UIBuilderShapes.EnsureSiblingOrder(screen, ref changed, "Background", "Content");
 
             (Button back, LocalizedText title, Image titleIcon) = EnsureTopBar(content, s, sp, ref changed);
             StepTracker tracker = EnsureStepTracker(content, s, sp, ref changed);
             EnsureChef(content, s, sp, ref changed);
-            EnsureCounter(content, s, ref changed);
+            EnsureCounter(content, s, artBackground, ref changed);
             LocalizedText bubbleText = EnsureBubble(content, s, sp, ref changed);
             RectTransform tray = EnsureTray(content, s, sp, ref changed);
             (MixingBowl bowl, GameObject readyBanner) = EnsureBowl(content, s, sp, ref changed);
@@ -545,6 +575,7 @@ namespace CutiePie.UI.Editor
 
             var so = new SerializedObject(panel);
             UIBuilderKit.EnsureReference(so, "settings", s, ref changed);
+            UIBuilderKit.EnsureReference(so, "cabinetSettings", cabinet, ref changed);
             UIBuilderKit.EnsureReference(so, "library", library, ref changed);
             UIBuilderKit.EnsureReference(so, "screen", screen.gameObject, ref changed);
             UIBuilderKit.EnsureReference(so, "backButton", back, ref changed);
@@ -575,6 +606,15 @@ namespace CutiePie.UI.Editor
             UIBuilderKit.EnsureActive(screen.gameObject, true, ref changed);
             UIBuilderKit.EnsureActive(content.gameObject, true, ref changed);
             return changed;
+        }
+
+        // Tam ekran zemin; tezgâh çizimi takılıysa true (mermer kenarı içerikle hizalı kalır).
+        internal static bool EnsureBackground(RectTransform screen, CounterSettings s, ref bool changed)
+        {
+            Image background = UIBuilderShapes.EnsureStretchedImage(screen, "Background", 0f, null, s.backgroundColor, false, true,
+                ref changed);
+            return CizimArt.EnsureBackground(background, CizimArt.Kitchen("katmanlar/02_tezgah_arkaplan"), CizimArt.CounterFocus,
+                ref changed);
         }
 
         internal static RectTransform EnsureDesignArea(RectTransform screen, ref bool changed)
@@ -725,9 +765,11 @@ namespace CutiePie.UI.Editor
         internal static void EnsureChef(RectTransform content, CounterSettings s, Sprites sp, ref bool changed)
         {
             RectTransform chef = UIBuilderKit.EnsureRectChild(content, "Chef", ChefPosition, ChefSize, ref changed);
-            UIBuilderShapes.EnsureImage(chef, "Body", ChefBodyPosition, ChefBodySize, sp.Rounded, s.chefHatColor, true, true, ref changed);
-            UIBuilderShapes.EnsureImage(chef, "Head", ChefHeadPosition, Vector2.one * ChefHeadSize, sp.Circle, s.chefSkinColor, false,
+            Image body = UIBuilderShapes.EnsureImage(chef, "Body", ChefBodyPosition, ChefBodySize, sp.Rounded, s.chefHatColor, true, true,
+                ref changed);
+            Image head = UIBuilderShapes.EnsureImage(chef, "Head", ChefHeadPosition, ChefHeadSize, sp.Circle, s.chefSkinColor, false,
                 true, ref changed);
+            CizimArt.Ensure(body, CizimArt.Kitchen("asci/asci_govde_el_sallar"), ref changed);
             UIBuilderShapes.EnsureImage(chef, "Hat", ChefHatPosition, ChefHatSize, sp.Rounded, s.chefHatColor, true, true, ref changed);
             UIBuilderShapes.EnsureImage(chef, "EyeLeft", new Vector2(-EyeOffsetX, EyeY), Vector2.one * EyeSize, sp.Circle, s.textColor,
                 false, true, ref changed);
@@ -738,15 +780,25 @@ namespace CutiePie.UI.Editor
             UIBuilderShapes.EnsureImage(chef, "CheekRight", new Vector2(CheekOffsetX, CheekY), Vector2.one * CheekSize, sp.Circle,
                 s.chefCheekColor, false, true, ref changed);
             UIBuilderShapes.EnsureSiblingOrder(chef, ref changed, "Body", "Head", "Hat", "EyeLeft", "EyeRight", "CheekLeft", "CheekRight");
+
+            // Çizim kafada şapka ve yüz de var.
+            if (CizimArt.Ensure(head, CizimArt.Kitchen("asci/asci_kafa"), ref changed))
+            {
+                CizimArt.HidePlaceholders(chef, ref changed, "Hat", "EyeLeft", "EyeRight", "CheekLeft", "CheekRight");
+            }
         }
 
-        // Tezgâh yüzeyi (sprite takılabilir) + üst kenar şeridi.
-        internal static void EnsureCounter(RectTransform content, CounterSettings s, ref bool changed)
+        // Tezgâh yüzeyi (sprite takılabilir) + üst kenar şeridi. Arka plan çiziminde tezgâh varsa yer tutucu kapanır.
+        internal static void EnsureCounter(RectTransform content, CounterSettings s, bool artBackground, ref bool changed)
         {
             RectTransform counter = UIBuilderShapes.EnsureImage(content, "Counter", CounterPosition, CounterSize, null, s.counterColor,
                 false, true, ref changed).rectTransform;
             UIBuilderShapes.EnsureImage(counter, "Edge", new Vector2(0f, (CounterSize.y - CounterEdgeHeight) * 0.5f),
                 new Vector2(CounterSize.x, CounterEdgeHeight), null, s.counterEdgeColor, false, true, ref changed);
+            if (artBackground)
+            {
+                CizimArt.HidePlaceholders(content, ref changed, "Counter");
+            }
         }
 
         internal static LocalizedText EnsureBubble(RectTransform content, CounterSettings s, Sprites sp, ref bool changed)
@@ -822,19 +874,23 @@ namespace CutiePie.UI.Editor
             UIBuilderKit.SetIfDifferent(ref changed, hover.enabled, false, v => hover.enabled = v);
 
             RectTransform visual = UIBuilderKit.EnsureRectChild(bowlTf, "Visual", Vector2.zero, BowlSize, ref changed);
-            UIBuilderShapes.EnsureImage(visual, "BowlBack", Vector2.zero, Vector2.one * BowlBackSize, sp.Circle, s.bowlColor, false, true,
-                ref changed);
-            Image batter = UIBuilderShapes.EnsureImage(visual, "Batter", BatterPosition, Vector2.one * BatterSize, sp.Circle,
-                s.backgroundColor, false, false, ref changed);
-            RectTransform slots = UIBuilderKit.EnsureRectChild(visual, "Slots", BatterPosition, Vector2.one * BatterSize, ref changed);
+            Image bowlBack = UIBuilderShapes.EnsureImage(visual, "BowlBack", BowlBackPosition, BowlBackSize, sp.Circle, s.bowlColor, false,
+                true, ref changed);
+            Image batter = UIBuilderShapes.EnsureImage(visual, "Batter", BowlBackPosition, BowlBackSize, sp.Circle, s.backgroundColor,
+                false, false, ref changed);
+            CizimArt.Ensure(bowlBack, CizimArt.Kitchen("tezgah/kase_arka"), ref changed);
+            CizimArt.Ensure(batter, CizimArt.Kitchen("tezgah/hamur"), ref changed);
+            RectTransform slots = UIBuilderKit.EnsureRectChild(visual, "Slots", SlotsPosition, SlotsSize, ref changed);
             Image template = UIBuilderShapes.EnsureImage(slots, "SlotTemplate", Vector2.zero, Vector2.one * SlotIconSize, sp.Rounded,
                 s.grayColor, true, false, ref changed);
-            UIBuilderShapes.EnsureImage(visual, "BowlFront", BowlFrontPosition, BowlFrontSize, sp.Rounded, s.bowlRimColor, true, true,
-                ref changed);
+            Image bowlFront = UIBuilderShapes.EnsureImage(visual, "BowlFront", BowlFrontPosition, BowlFrontSize, sp.Rounded,
+                s.bowlRimColor, true, true, ref changed);
+            CizimArt.Ensure(bowlFront, CizimArt.Kitchen("tezgah/kase_on"), ref changed);
             UIBuilderShapes.EnsureSiblingOrder(visual, ref changed, "BowlBack", "Batter", "Slots", "BowlFront");
 
             Image spoon = UIBuilderShapes.EnsureImage(bowlTf, "Spoon", Vector2.zero, Vector2.one * SpoonSize, sp.Spoon,
                 s.counterEdgeColor, false, false, ref changed);
+            EnsureSpoonArt(spoon, ref changed);
 
             TMP_Text label = UIBuilderKit.EnsureText(bowlTf, "Label", KeyBowl, new Vector2(0f, BowlLabelY), BowlLabelSize,
                 BowlLabelFontSize, s.textColor, TextAlignmentOptions.Center, ref changed);
@@ -866,6 +922,22 @@ namespace CutiePie.UI.Editor
             return (bowl, banner);
         }
 
+        // Çizim kaşık ayrı çocukta durur (kepçe ucu kaşık noktasında); elle sprite takılmış kaşığa dokunulmaz.
+        private static void EnsureSpoonArt(Image spoon, ref bool changed)
+        {
+            Sprite art = CizimArt.Kitchen("tezgah/kasik");
+            if (art == null || (spoon.sprite != null &&
+                                !AssetDatabase.GetAssetPath(spoon.sprite).StartsWith(UIBuilderShapes.PlaceholderFolder + "/")))
+            {
+                return;
+            }
+
+            Image image = UIBuilderShapes.EnsureImage(spoon.rectTransform, "Art", SpoonArtPosition, SpoonArtSize, null, Color.white,
+                false, true, ref changed);
+            CizimArt.Ensure(image, art, ref changed);
+            CizimArt.DisablePlaceholder(spoon.transform, ref changed);
+        }
+
         // ------------------------------------------------------------------ Adım 3 (G24): kalıp ve fırınlar
 
         // Kalıp: kök bırakma/sürükleme alanıdır (görünmez Image). Arkadan öne: parıltı, görsel grup (kenar > iç > hamur, "Kalıp").
@@ -893,8 +965,17 @@ namespace CutiePie.UI.Editor
 
             RectTransform rimInner = UIBuilderShapes.EnsureBorderedBox(visual, "Rim", PanRimPosition, PanRimSize, PanRimBorder,
                 sp.Rounded, s.panRimColor, s.panColor, ref changed);
-            Image batter = UIBuilderShapes.EnsureImage(rimInner, "Batter", Vector2.zero, PanBatterSize, sp.Rounded,
+            Image batter = UIBuilderShapes.EnsureImage(rimInner, "Batter", PanBatterPosition, PanBatterSize, sp.Rounded,
                 s.backgroundColor, true, false, ref changed);
+
+            // Dolu kalıp çizimi boyanmaz (kenarları da boyanırdı); hamur, ağızdaki boyanan elipstir.
+            Sprite emptyPan = CizimArt.Kitchen("tezgah/kalip_bos");
+            bool panArt = CizimArt.EnsureBox(rimInner.parent, emptyPan, false, PanRimSize, ref changed);
+            if (panArt)
+            {
+                CizimArt.Ensure(batter, sp.Circle, ref changed, false);
+            }
+
             UIBuilderKit.EnsureText(visual, "Label", KeyPan, new Vector2(0f, PanLabelY), PanLabelSize, PanLabelFontSize,
                 s.textColor, TextAlignmentOptions.Center, ref changed);
 
@@ -908,6 +989,13 @@ namespace CutiePie.UI.Editor
             UIBuilderKit.EnsureReference(so, "batter", batter, ref changed);
             UIBuilderKit.EnsureReference(so, "hoverGlow", hover, ref changed);
             UIBuilderKit.EnsureReference(so, "visualGroup", group, ref changed);
+            UIBuilderKit.EnsureReference(so, "body", rimInner.parent.GetComponent<Image>(), ref changed);
+            if (panArt)
+            {
+                UIBuilderKit.EnsureReference(so, "emptySprite", emptyPan, ref changed);
+                UIBuilderKit.EnsureReference(so, "filledSprite", CizimArt.Kitchen("tezgah/kalip_dolu_beyaz"), ref changed);
+            }
+
             so.ApplyModifiedPropertiesWithoutUndo();
             return pan;
         }
@@ -927,7 +1015,7 @@ namespace CutiePie.UI.Editor
         }
 
         // Fırın kartı: zemin (durum rengi, tıklama), simge, başlık, durum, pişiyor grubu (ilerleme + geri sayım), parıltı çerçevesi.
-        private static bool EnsureOvenCard(GameObject root, CounterSettings s, Sprite rounded)
+        private static bool EnsureOvenCard(GameObject root, CounterSettings s, CakeCabinetSettings cabinet, Sprite rounded)
         {
             bool changed = false;
             var tf = (RectTransform)root.transform;
@@ -952,6 +1040,10 @@ namespace CutiePie.UI.Editor
 
             Image icon = UIBuilderShapes.EnsureImage(tf, "Icon", new Vector2(OvenIconX, 0f), Vector2.one * OvenIconSize, rounded,
                 s.pinkColor, true, false, ref changed);
+            Image oven = EnsureOvenArt(tf, "Oven", new Vector2(OvenIconX, 0f), OvenArtSize, "tezgah/firin", true, ref changed);
+            Image light = oven != null
+                ?EnsureOvenArt(tf, "OvenLight", OvenLightPosition, OvenLightSize, "tezgah/firin_isik", false, ref changed)
+                : null;
             TMP_Text title = UIBuilderKit.EnsureText(tf, "Title", string.Empty, OvenTitlePosition, OvenTitleSize, OvenTitleFontSize,
                 s.textColor, TextAlignmentOptions.MidlineLeft, ref changed);
             TMP_Text status = UIBuilderKit.EnsureText(tf, "Status", string.Empty, OvenStatusPosition, OvenStatusSize,
@@ -974,7 +1066,8 @@ namespace CutiePie.UI.Editor
 
             Image hoverFrame = EnsureFrame(tf, "HoverFrame", rounded, s.goldColor, ref changed);
 
-            UIBuilderShapes.EnsureSiblingOrder(tf, ref changed, "Icon", "Title", "Status", "Baking", "HoverFrame");
+            UIBuilderShapes.EnsureSiblingOrder(tf, ref changed, "Oven", "OvenLight", "Icon", "Title", "Status", "Baking",
+                "HoverFrame");
 
             var so = new SerializedObject(card);
             UIBuilderKit.EnsureReference(so, "settings", s, ref changed);
@@ -988,8 +1081,41 @@ namespace CutiePie.UI.Editor
             UIBuilderKit.EnsureReference(so, "countdownText", countdown, ref changed);
             UIBuilderKit.EnsureReference(so, "progressFill", fill, ref changed);
             UIBuilderKit.EnsureReference(so, "hoverFrame", hoverFrame, ref changed);
+            UIBuilderKit.EnsureReference(so, "cabinetSettings", cabinet, ref changed);
+            if (oven != null)
+            {
+                UIBuilderKit.EnsureReference(so, "ovenImage", oven, ref changed);
+
+                // Elle atanmış kilitli görsele dokunulmaz.
+                Sprite locked = CizimArt.Kitchen("tezgah/firin_kilitli");
+                if (locked != null && so.FindProperty("lockedOvenSprite").objectReferenceValue == null)
+                {
+                    UIBuilderKit.EnsureReference(so, "lockedOvenSprite", locked, ref changed);
+                }
+            }
+
+            if (light != null)
+            {
+                UIBuilderKit.EnsureReference(so, "ovenLight", light.gameObject, ref changed);
+            }
+
             so.ApplyModifiedPropertiesWithoutUndo();
             return changed;
+        }
+
+        // Yalnızca çizimi olan parça; çizim bulunamazsa null.
+        private static Image EnsureOvenArt(RectTransform parent, string name, Vector2 position, Vector2 size, string file, bool active,
+            ref bool changed)
+        {
+            Sprite art = CizimArt.Kitchen(file);
+            if (art == null)
+            {
+                return null;
+            }
+
+            Image image = UIBuilderShapes.EnsureImage(parent, name, position, size, null, Color.white, false, active, ref changed);
+            CizimArt.Ensure(image, art, ref changed, false);
+            return image;
         }
 
         // Soldan büyüyen dolgu: anchorMax.x'i çalışma zamanı sürer (0–1); burada yalnızca ilk eklenişte 0 verilir.

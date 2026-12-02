@@ -156,6 +156,7 @@
     { "key": "kitchen.finish.cabinet", "value": "Pasta Dolabı" },
     { "key": "kitchen.finish.leave.question", "value": "Pastayı süslemeden dolaba koyalım mı?" },
     { "key": "kitchen.finish.summary.slices", "value": "+{0} dilim" },
-    { "key": "kitchen.finish.summary.bonus", "value": "+{0} bonus!" }
+    { "key": "kitchen.finish.summary.bonus", "value": "+{0} bonus!" },
+    { "key": "kitchen.finish.hint.swipe", "value": "Parmağını pastanın üstünden kaydırarak kes!" }
   ]
 }

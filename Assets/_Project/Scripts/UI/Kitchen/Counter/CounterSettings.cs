@@ -102,12 +102,21 @@ namespace CutiePie.UI
         [Tooltip("Tek sürükleme olayında bundan büyük açı değişimi 'sıçrama' sayılır ve eklenmez.")]
         [Range(1f, 180f)] public float maxMixStepDegrees = 60f;
 
-        [Tooltip("Kaşık görseli kase merkezinden en fazla bu kadar uzaklaşır.")]
+        [Tooltip("Kaşığı süren parmak uzaklığı en fazla bu kadar sayılır.")]
         [Min(0f)] public float spoonMaxRadius = 140f;
+
+        [Tooltip("Kaşığın kase ağzındaki orta noktası (kase merkezine göre).")]
+        public Vector2 spoonCenter = new Vector2(0f, 60f);
+
+        [Tooltip("Parmak hareketinin kaşığa yansıma oranı (kase yandan göründüğü için y küçüktür).")]
+        public Vector2 spoonMotionScale = new Vector2(0.75f, 0.1f);
+
+        [Tooltip("Kasedeki malzeme simgelerinin yer çarpanı (y küçük: simgeler hamur yüzeyinde kalır, kenarı aşmaz).")]
+        public Vector2 slotPositionScale = new Vector2(1.2f, 0.06f);
 
         [Header("Adım 3: kalıp ve fırın (G24)")]
         [Tooltip("Hamur hazır olunca kasenin kayacağı yer (tasarım alanında, Content merkezine göre). Tepsi gizlenir.")]
-        public Vector2 bakeBowlPosition = new Vector2(-220f, -170f);
+        public Vector2 bakeBowlPosition = new Vector2(-50f, -60f);
 
         [Tooltip("Kasenin yeni yerine kayma süresi.")]
         [Min(0.01f)] public float bowlMoveDuration = 0.4f;
@@ -124,6 +133,9 @@ namespace CutiePie.UI
         [Tooltip("Kalıp fırına girdikten sonra panelin kapanmasına kadar geçen süre (aşçı mesajı okunsun diye).")]
         [Min(0f)] public float bakeCloseDelay = 1.5f;
 
+        [Tooltip("Sürüklenen kase/kalıp kopyasının ölçeği.")]
+        [Min(0.1f)] public float ghostCopyScale = 0.7f;
+
         public Color panColor = Hex(0xC9, 0xCF, 0xD6);
         public Color panRimColor = Hex(0x9A, 0xA3, 0xAD);
 
@@ -137,8 +149,8 @@ namespace CutiePie.UI
         public Color ovenLockedColor = Hex(0xE7, 0xDC, 0xD6);
         public Color ovenBorderColor = Hex(0xC9, 0x9A, 0x72);
 
-        [Tooltip("Kilitli fırın kartının saydamlığı.")]
-        [Range(0f, 1f)] public float lockedOvenAlpha = 0.55f;
+        [Tooltip("Kilitli fırın kartının yazı rengi (gri).")]
+        public Color ovenLockedTextColor = Hex(0x7D, 0x7D, 0x7D);
 
         private static Color Hex(byte r, byte g, byte b) => new Color32(r, g, b, 0xFF);
     }

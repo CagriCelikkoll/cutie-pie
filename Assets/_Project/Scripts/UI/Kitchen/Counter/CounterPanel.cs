@@ -88,6 +88,9 @@ namespace CutiePie.UI
         [SerializeField] private CounterSettings settings;
         [SerializeField] private RecipeStepsLibrary library;
 
+        [Tooltip("Pasta görsellerinin eşlemesi (cakeSprites).")]
+        [SerializeField] private CakeCabinetSettings cabinetSettings;
+
         [Tooltip("Gösterilip gizlenen tam ekran kutu (Screen: zemin + tasarım alanı).")]
         [SerializeField] private GameObject screen;
 
@@ -169,6 +172,7 @@ namespace CutiePie.UI
         private Sprite titlePlaceholder;
         private Color titlePlaceholderColor;
         private Sprite ghostPlaceholder;
+        private GameObject ghostCopy;
         private IngredientCard draggedCard;
         private bool draggingBowl;
         private bool draggingPan;
@@ -416,8 +420,7 @@ namespace CutiePie.UI
 
             KitchenUIUtil.SetKey(titleText, recipe != null ? recipe.nameKey : recipeId);
 
-            Sprite sprite = recipe == null ? null : recipe.icon != null ? recipe.icon : recipe.product != null ? recipe.product.icon : null;
-            KitchenUIUtil.SetIcon(titleIcon, sprite, titlePlaceholder, titlePlaceholderColor);
+            KitchenUIUtil.SetIcon(titleIcon, KitchenUIUtil.GetCakeSprite(recipe, cabinetSettings), titlePlaceholder, titlePlaceholderColor);
         }
 
         private void BuildCards()
@@ -576,6 +579,7 @@ namespace CutiePie.UI
                 return;
             }
 
+            ClearGhostCopy();
             if (source != null)
             {
                 dragGhost.sprite = source.sprite;
@@ -595,6 +599,48 @@ namespace CutiePie.UI
             dragGhost.gameObject.SetActive(true);
             dragGhost.transform.SetAsLastSibling();
             MoveGhost(eventData);
+        }
+
+        // Çok parçalı görsel (kase, kalıp) bütün olarak kopyalanır; sürükleme görselinin kendisi görünmez, yalnızca taşır.
+        private void ShowGhostCopy(RectTransform source, PointerEventData eventData)
+        {
+            if (dragGhost == null)
+            {
+                return;
+            }
+
+            ShowGhost(null, eventData);
+            if (source == null)
+            {
+                return;
+            }
+
+            ClearGhostCopy();
+            dragGhost.enabled = false;
+            ghostCopy = Instantiate(source.gameObject, dragGhost.transform, false);
+            ghostCopy.name = "GhostCopy";
+            var copy = (RectTransform)ghostCopy.transform;
+            copy.anchoredPosition = Vector2.zero;
+            copy.localRotation = Quaternion.identity;
+            copy.localScale = Vector3.one * (settings != null ? settings.ghostCopyScale : 1f);
+            foreach (Graphic graphic in ghostCopy.GetComponentsInChildren<Graphic>(true))
+            {
+                graphic.raycastTarget = false;
+            }
+        }
+
+        private void ClearGhostCopy()
+        {
+            if (ghostCopy != null)
+            {
+                Destroy(ghostCopy);
+                ghostCopy = null;
+            }
+
+            if (dragGhost != null)
+            {
+                dragGhost.enabled = true;
+            }
         }
 
         private void MoveGhost(PointerEventData eventData)
@@ -706,6 +752,7 @@ namespace CutiePie.UI
 
         private void HideDragGhost()
         {
+            ClearGhostCopy();
             if (dragGhost != null)
             {
                 dragGhost.gameObject.SetActive(false);
@@ -919,7 +966,7 @@ namespace CutiePie.UI
 
             StopReturn();
             draggingBowl = true;
-            ShowGhost(null, eventData, bowl != null ? bowl.BatterColor : Color.white);
+            ShowGhostCopy(bowl != null ? bowl.Visual : null, eventData);
         }
 
         private void HandleBowlDragMoved(PointerEventData eventData)
@@ -1022,7 +1069,7 @@ namespace CutiePie.UI
             StopReturn();
             draggingPan = true;
             source.SetDragging(true);
-            ShowGhost(source.Batter, eventData);
+            ShowGhostCopy(source.Body, eventData);
         }
 
         private void HandlePanDragMoved(CakePan source, PointerEventData eventData)

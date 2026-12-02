@@ -1,3 +1,4 @@
+using CutiePie.Core.Data;
 using CutiePie.Core.Localization;
 using UnityEngine;
 using UnityEngine.UI;
@@ -69,6 +70,20 @@ namespace CutiePie.UI
                 image.preserveAspect = false;
                 image.color = placeholderColor;
             }
+        }
+
+        /// <summary>Tarifin pasta görseli: önce dolap eşlemesi (G26), yoksa RecipeData.icon, o da yoksa ürünün simgesi.</summary>
+        public static Sprite GetCakeSprite(RecipeData recipe, CakeCabinetSettings cabinet)
+        {
+            if (recipe == null)
+            {
+                return null;
+            }
+
+            Sprite mapped = cabinet != null ? RecipeSpriteEntry.Find(cabinet.cakeSprites, recipe.id) : null;
+            return mapped != null ? mapped
+                : recipe.icon != null ? recipe.icon
+                : recipe.product != null ? recipe.product.icon : null;
         }
 
         public static void SetKey(LocalizedText text, string key, params object[] args)

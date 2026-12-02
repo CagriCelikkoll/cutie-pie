@@ -25,6 +25,15 @@ namespace CutiePie.UI
         [Tooltip("Kalıptaki hamur; ölçeği ve rengi SetFill ile sürülür.")]
         [SerializeField] private Image batter;
 
+        [Tooltip("Kalıbın gövdesi (hamur bunun çocuğudur); sürüklerken bütün olarak kopyalanır (G26).")]
+        [SerializeField] private Image body;
+
+        [Tooltip("Boş kalıp görseli; boşsa gövdenin sprite'ı değişmez.")]
+        [SerializeField] private Sprite emptySprite;
+
+        [Tooltip("Dolu kalıp görseli; boşsa gövdenin sprite'ı değişmez. Rengi boyanmaz, ağzındaki hamur boyanır.")]
+        [SerializeField] private Sprite filledSprite;
+
         [Tooltip("Kase kalıbın üstüne gelince görünen parıltı.")]
         [SerializeField] private Image hoverGlow;
 
@@ -40,8 +49,11 @@ namespace CutiePie.UI
         /// <summary>Hamur dökülmüş, fırına konmayı bekliyor.</summary>
         public bool IsFilled { get; private set; }
 
-        /// <summary>Sürüklenen görselin kopyalanacağı ve geri döneceği görsel (hamur).</summary>
+        /// <summary>Sürüklenen görselin geri döneceği görsel (hamur).</summary>
         public Image Batter => batter;
+
+        /// <summary>Sürüklerken kopyalanacak kalıp (gövde + hamur); atanmamışsa null.</summary>
+        public RectTransform Body => body != null ? body.rectTransform : null;
 
         public RectTransform Visual => visual;
 
@@ -71,6 +83,13 @@ namespace CutiePie.UI
         {
             amount = Mathf.Clamp01(amount);
             IsFilled = amount >= 1f;
+
+            Sprite bodySprite = IsFilled ? filledSprite : emptySprite;
+            if (body != null && bodySprite != null)
+            {
+                body.sprite = bodySprite;
+            }
+
             if (batter == null)
             {
                 return;
