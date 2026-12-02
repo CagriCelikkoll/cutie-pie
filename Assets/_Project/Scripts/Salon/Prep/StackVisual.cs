@@ -4,7 +4,8 @@ using UnityEngine.Rendering;
 namespace CutiePie.Salon
 {
     /// <summary>
-    /// Tepsi / tabak yığınının görünümü: SalonSettings'teki görselden birkaç kopyayı kaydırarak üst üste çizer.
+    /// Tepsi / tabak yığınının görünümü: SalonSettings'te hazır yığın çizimi varsa onu tek parça, yoksa tek ürün
+    /// görselinden birkaç kopyayı kaydırarak üst üste çizer.
     /// Yalnızca görseldir; sürükleme ve collider yığın nesnesinde (TrayStack / PlateStack) kalır.
     /// Görsel atanmamışsa hiçbir şey çizmez; yığının renkli yer tutucu kutusu görünmeye devam eder, görsel varsa gizlenir.
     /// </summary>
@@ -34,7 +35,9 @@ namespace CutiePie.Salon
 
         private void Build()
         {
-            Sprite sprite = GetSprite();
+            // Hazır yığın çizimi varsa tek parça; yoksa tek ürünün kopyaları üst üste.
+            Sprite stackArt = GetStackSprite();
+            Sprite sprite = stackArt != null ? stackArt : GetSprite();
             if (sprite == null)
             {
                 return;
@@ -45,7 +48,7 @@ namespace CutiePie.Salon
                 placeholderBox.enabled = false;
             }
 
-            int count = Mathf.Max(1, settings.stackVisualCount);
+            int count = stackArt != null ? 1 : Mathf.Max(1, settings.stackVisualCount);
             Vector2 step = settings.stackVisualStep;
 
             // Yığın kendi merkezinde durur; en üstteki kopya en son çizilir.
@@ -63,6 +66,16 @@ namespace CutiePie.Salon
                 fitter.BoxSize = itemBoxSize;
                 fitter.Set(sprite, Color.white, true);
             }
+        }
+
+        private Sprite GetStackSprite()
+        {
+            if (settings == null)
+            {
+                return null;
+            }
+
+            return kind == StackKind.Tray ? settings.trayStackSprite : settings.plateStackSprite;
         }
 
         private Sprite GetSprite()

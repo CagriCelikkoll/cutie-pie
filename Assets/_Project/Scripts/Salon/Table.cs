@@ -10,8 +10,8 @@ namespace CutiePie.Salon
     /// Müşteri yiyip kalkınca masa kirlenir (boş tabak kalır); kirli masaya dokununca temizlenir.
     /// Dokunma alanı prefab'taki BoxCollider2D'dir; masadaki tepsiye dokunulsa da tıklama masaya çıkar.
     /// Kilitli masa geliştirmeyle açılınca kısa bir "açılma" animasyonu oynar (gövde büyüyüp küçülür, parıltı söner).
-    /// Görünüm: SalonSettings'te masa görselleri varsa boş/dolu/kilitli temiz görsel (kilitli soluk), kirli görsel;
-    /// yoksa duruma göre renkli kutu.
+    /// Görünüm: SalonSettings'te masa görselleri varsa sırasına göre renkli masa + sandalye, boşken vazo, kirliyken kirli
+    /// tabak, teslimde tepsi yerine servis çizimleri, kilitliyken kilitli masa; yoksa duruma göre renkli kutu.
     /// </summary>
     public class Table : MonoBehaviour, IDropTarget, IPointerClickHandler
     {
@@ -29,6 +29,13 @@ namespace CutiePie.Salon
 
         [Tooltip("Temizlikte büyüyüp sönen parıltı görseli (normalde kapalı).")]
         [SerializeField] private SpriteRenderer sparkle;
+
+        [Header("Çizim parçaları (builder kurar; yalnızca görsel)")]
+        [SerializeField] private SpriteRenderer chair;
+        [SerializeField] private SpriteRenderer vase;
+        [SerializeField] private SpriteRenderer dirtyOverlay;
+        [SerializeField] private SpriteRenderer servedPlate;
+        [SerializeField] private SpriteRenderer servedDrink;
 
         private SalonSettings settings;
         private DropTargetRegistry registry;
@@ -191,13 +198,16 @@ namespace CutiePie.Salon
 
             Occupant = null;
 
-            // Kirli masa görselinde tabak ve bardak zaten çizili; tepsi kaldırılır (iki tabak görünmesin).
-            if (HasArt && settings.tableDirtySprite != null)
+            // Kirli tabak ayrıca çizilir; tepsi ve servis parçaları kaldırılır (iki tabak görünmesin).
+            if (HasArt && dirtyOverlay != null && settings.tableDirtyOverlaySprite != null)
             {
                 ClearServedTray();
             }
             else if (ServedTray != null)
             {
+                // Servis çizimi tepsiyi gizlemiş olabilir; kirli görsel yoksa boş tabaklı tepsi görünür.
+                HideServed();
+                ServedTray.SetVisible(true);
                 ServedTray.ClearFood();
             }
 
@@ -239,9 +249,18 @@ namespace CutiePie.Salon
             return true;
         }
 
-        /// <summary>Oyuncu masaya dokundu: kirliyse temizlenir (round bittiyse yok sayılır).</summary>
+        /// <summary>
+        /// Oyuncu masaya dokundu: kirliyse temizlenir (round bittiyse yok sayılır), doluysa dokunuş oturan müşteriye iletilir
+        /// (müşteri masanın arkasında çizildiği için; oturma ve kilit denetimi müşteridedir).
+        /// </summary>
         public void OnPointerClick(PointerEventData eventData)
         {
+            if (Occupant != null)
+            {
+                Occupant.OnPointerClick(eventData);
+                return;
+            }
+
             if (!SalonInput.IsLocked && State == TableState.Dirty)
             {
                 Clean();
@@ -262,10 +281,66 @@ namespace CutiePie.Salon
             // Görselli masada tepsi masanın üst yüzeyine oturur; yer tutucu kutuda merkezde kalır.
             Vector2 offset = HasArt ? settings.trayOnTableOffset : Vector2.zero;
             tray.PlaceOnTable(transform, settings != null ? settings.trayOnTableScale : 1f, SalonSortOrder.TrayOnTable, offset);
+
+            if (TryShowServed(tray))
+            {
+                tray.SetVisible(false);
+            }
+        }
+
+        // Tepsideki her ürünün servis çizimi varsa tepsi yerine onları gösterir; biri eksikse tepsi görünür kalır.
+        private bool TryShowServed(Tray tray)
+        {
+            if (!HasArt || servedPlate == null || servedDrink == null)
+            {
+                return false;
+            }
+
+            Sprite plateArt = tray.Slice != null ? settings.GetServedSprite(tray.Slice.Product) : null;
+            Sprite drinkArt = tray.Drink != null ? settings.GetServedSprite(tray.Drink.Product) : null;
+            if ((tray.Slice != null && plateArt == null) || (tray.Drink != null && drinkArt == null))
+            {
+                return false;
+            }
+
+            ShowItem(servedPlate, plateArt, settings.servedPlateOffset, plateArt != null);
+            ShowItem(servedDrink, drinkArt, settings.servedDrinkOffset, drinkArt != null);
+            return true;
+        }
+
+        private void HideServed()
+        {
+            if (servedPlate != null)
+            {
+                servedPlate.enabled = false;
+            }
+
+            if (servedDrink != null)
+            {
+                servedDrink.enabled = false;
+            }
+        }
+
+        // Masa üstü çizimleri masa çizimiyle aynı piksel ölçeğindedir.
+        private void ShowItem(SpriteRenderer target, Sprite sprite, Vector2 offset, bool visible)
+        {
+            if (target == null)
+            {
+                return;
+            }
+
+            target.enabled = visible && sprite != null;
+            if (target.enabled)
+            {
+                target.sprite = sprite;
+                target.transform.localScale = bodyBaseScale;
+                target.transform.localPosition = offset;
+            }
         }
 
         private void ClearServedTray()
         {
+            HideServed();
             if (ServedTray != null)
             {
                 Destroy(ServedTray.gameObject);
@@ -395,13 +470,14 @@ namespace CutiePie.Salon
         }
 
         /// <summary>SalonSettings'te masa görseli atanmış mı? Değilse renkli kutu yer tutucusu kullanılır.</summary>
-        private bool HasArt => settings != null && settings.tableCleanSprite != null;
+        private bool HasArt => settings != null && settings.GetTableSprite(index) != null;
 
         private void RefreshVisual()
         {
             bool art = HasArt;
+            bool locked = State == TableState.Locked;
 
-            // Görselli masada kilit, koyu kapak yerine soluk renkle gösterilir.
+            // Görselli masada kilit, koyu kapak yerine kilitli masa çizimiyle gösterilir.
             if (lockVisual != null)
             {
                 lockVisual.SetActive(State == TableState.Locked && !art);
@@ -418,19 +494,36 @@ namespace CutiePie.Salon
                 return;
             }
 
-            Sprite sprite = State == TableState.Dirty && settings.tableDirtySprite != null
-                ? settings.tableDirtySprite
-                : settings.tableCleanSprite;
-            Color color = State == TableState.Locked ? settings.tableLockedTint : Color.white;
+            Sprite open = settings.GetTableSprite(index);
+            bool lockedArt = locked && settings.tableLockedSprite != null;
+            Sprite sprite = lockedArt ? settings.tableLockedSprite : open;
+            Color color = locked && !lockedArt ? settings.tableLockedTint : Color.white;
 
-            // Kirli ve temiz görsel aynı ölçekle çizilir; taban aynı yerde kalır. Collider değişmez.
-            SpriteFitter fitter = SpriteFitter.GetOrAdd(body);
-            Vector2 size = settings.tableVisualSize;
-            fitter.Configure(size, new Vector2(0f, settings.tableVisualBottomY + size.y * 0.5f), FitAlignment.Bottom);
-            fitter.Set(sprite, color, true, settings.tableCleanSprite);
+            // Tüm masa görselleri aynı tuvalde, aynı ölçekle çizilir. Collider değişmez.
+            FitToTable(body, sprite, color, open);
 
             // Açılma animasyonu bu ölçeği temel alır (görsel değişince ölçek de değişebilir).
             bodyBaseScale = body.transform.localScale;
+
+            if (chair != null)
+            {
+                chair.enabled = !locked && settings.chairSprite != null;
+                if (chair.enabled)
+                {
+                    FitToTable(chair, settings.chairSprite, Color.white, open);
+                }
+            }
+
+            ShowItem(vase, settings.tableVaseSprite, settings.tableVaseOffset, State == TableState.Empty);
+            ShowItem(dirtyOverlay, settings.tableDirtyOverlaySprite, settings.tableDirtyOffset, State == TableState.Dirty);
+        }
+
+        private void FitToTable(SpriteRenderer target, Sprite sprite, Color color, Sprite scaleReference)
+        {
+            SpriteFitter fitter = SpriteFitter.GetOrAdd(target);
+            Vector2 size = settings.tableVisualSize;
+            fitter.Configure(size, new Vector2(0f, settings.tableVisualBottomY + size.y * 0.5f), FitAlignment.Bottom);
+            fitter.Set(sprite, color, true, scaleReference);
         }
     }
 }

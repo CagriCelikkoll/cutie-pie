@@ -34,7 +34,7 @@ namespace CutiePie.Salon.Editor
         // Yerleşim: 1920x1080 referans, orto boyutu 5.4 → 19.2 x 10.8 birim görünür alan.
         private const float CameraOrthoSize = 5.4f;
         private static readonly float[] TableColumnX = { 0.6f, 2.9f, 5.2f, 7.5f };
-        private static readonly float[] TableRowY = { 1.2f, -2.6f }; // 0: üst sıra, 1: alt sıra
+        private static readonly float[] TableRowY = { -0.2f, -4f }; // 0: üst sıra, 1: alt sıra
         private static readonly Vector2 TableSize = new Vector2(1.8f, 1.1f);
         private const float SeatPointOffsetY = 0.95f;
         private static readonly Color LockColor = new Color(0.15f, 0.15f, 0.2f, 0.65f);
@@ -51,16 +51,16 @@ namespace CutiePie.Salon.Editor
         private static readonly Color BubbleColor = Color.white;
         private static readonly Color PatienceFillDefaultColor = new Color(0.35f, 0.8f, 0.4f, 1f);
 
-        // Giriş (sağ üst) ve kapı kutusu.
-        private static readonly Vector3 EntrancePosition = new Vector3(8.8f, 4.4f, 0f);
+        // Giriş (sağ üst, arka planda çizili kapının önü) ve kapı kutusu (çizim varken gizli).
+        private static readonly Vector3 EntrancePosition = new Vector3(8.1f, 2.2f, 0f);
         private static readonly Vector2 DoorSize = new Vector2(1.2f, 1.4f);
         private static readonly Color DoorColor = new Color(0.55f, 0.4f, 0.3f, 1f);
 
         // Hazırlama alanı yer tutucuları (sol taraf, x ≈ -9.1…-2.3). G3 servisi için şimdilik işlevsiz.
         private static readonly PrepBox[] PrepBoxes =
         {
-            new PrepBox(BoxCakeShowcase, new Vector2(-5.7f, 3.6f), new Vector2(6.8f, 2.6f), new Color(0.98f, 0.85f, 0.88f, 1f)),
-            new PrepBox(BoxDrinks, new Vector2(-5.7f, 0.7f), new Vector2(6.8f, 2.4f), new Color(0.8f, 0.9f, 0.98f, 1f)),
+            new PrepBox(BoxCakeShowcase, new Vector2(-5.7f, 3.2f), new Vector2(6.8f, 2.6f), new Color(0.98f, 0.85f, 0.88f, 1f)),
+            new PrepBox(BoxDrinks, new Vector2(-5.7f, 0.4f), new Vector2(6.8f, 2.4f), new Color(0.8f, 0.9f, 0.98f, 1f)),
             new PrepBox(BoxTrayStack, new Vector2(-8.6f, -3.0f), new Vector2(1f, 3.4f), new Color(0.85f, 0.75f, 0.6f, 1f)),
             new PrepBox(BoxPlateStack, new Vector2(-7.4f, -3.0f), new Vector2(1f, 3.4f), new Color(0.95f, 0.95f, 0.95f, 1f)),
             new PrepBox(BoxPrepCounter, new Vector2(-5.1f, -3.0f), new Vector2(3.2f, 3.4f), new Color(0.9f, 0.8f, 0.65f, 1f)),
@@ -239,6 +239,8 @@ namespace CutiePie.Salon.Editor
             GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, CustomerPrefabPath);
             Object.DestroyImmediate(root);
 
+            ApplyCizimAssets();
+
             Selection.activeObject = prefab;
             EditorGUIUtility.PingObject(prefab);
             Debug.Log("[SalonSceneBuilder] Customer.prefab oluşturuldu.");
@@ -310,6 +312,7 @@ namespace CutiePie.Salon.Editor
             // Round bağlantısına spawner bağlanır.
             SetObjectField(GetOrCreateSalonRound(root), "customerSpawner", spawner);
 
+            ApplyCizimScene(root);
             EditorSceneManager.MarkSceneDirty(root.gameObject.scene);
             Selection.activeGameObject = spawnerTf.gameObject;
             Debug.Log("[SalonSceneBuilder] Giriş, spawner ve hazırlık alanı kuruldu. Sahneyi kaydetmeyi unutmayın (Ctrl+S).");

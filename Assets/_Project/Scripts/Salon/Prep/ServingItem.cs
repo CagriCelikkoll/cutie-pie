@@ -91,7 +91,7 @@ namespace CutiePie.Salon
             {
                 case ServingItemKind.Tray: return settings != null ? settings.traySprite : null;
                 case ServingItemKind.Plate: return settings != null ? settings.plateSprite : null;
-                default: return Product != null ? Product.icon : null;
+                default: return settings != null ? settings.GetProductIcon(Product) : (Product != null ? Product.icon : null);
             }
         }
 

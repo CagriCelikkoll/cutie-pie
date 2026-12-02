@@ -27,13 +27,13 @@ namespace CutiePie.Salon
             gameObject.SetActive(true);
             ProductData cake = order?.Cake;
             ProductData drink = order?.Drink;
-            ApplyIcon(cakeIcon, cake, cakePlaceholder, settings != null ? settings.GetProductPlaceholderColor(cake) : Color.white);
-            ApplyIcon(drinkIcon, drink, drinkPlaceholder, settings != null ? settings.GetProductPlaceholderColor(drink) : Color.white);
+            ApplyIcon(cakeIcon, cake, cakePlaceholder, settings);
+            ApplyIcon(drinkIcon, drink, drinkPlaceholder, settings);
         }
 
         public void Hide() => gameObject.SetActive(false);
 
-        private static void ApplyIcon(SpriteRenderer target, ProductData product, Sprite placeholder, Color placeholderColor)
+        private static void ApplyIcon(SpriteRenderer target, ProductData product, Sprite placeholder, SalonSettings settings)
         {
             if (target == null)
             {
@@ -47,12 +47,14 @@ namespace CutiePie.Salon
             }
 
             // Gerçek görsel ikon kutusuna oranı korunarak sığar; yer tutucu kutuyu doldurur.
-            if (product.icon != null)
+            Sprite art = settings != null ? settings.GetProductIcon(product) : product.icon;
+            if (art != null)
             {
-                SpriteFitter.Apply(target, product.icon, Color.white, true);
+                SpriteFitter.Apply(target, art, Color.white, true);
             }
             else
             {
+                Color placeholderColor = settings != null ? settings.GetProductPlaceholderColor(product) : Color.white;
                 SpriteFitter.Apply(target, placeholder, placeholderColor, false);
             }
         }
