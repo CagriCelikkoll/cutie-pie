@@ -14,13 +14,14 @@ namespace CutiePie.UI.Editor
     /// - Prefabs/UI/Kitchen/CakeCabinetPanel.prefab: kendi Canvas'ı olan ekran (eski yol Prefabs/UI/'daysa oraya taşınır). Hiyerarşi:
     ///   Screen (tam ekran; Show/Hide bunu açıp kapatır) > Background (tam ekran krem zemin) + Content (1920x1080 tasarım alanı,
     ///   DesignAreaFitter ile her en-boy oranında ekrana sığar ve ölçeklenir; uzun ekranlarda yanlarda zemin görünür).
-    ///   Content'te çizim sırası (arkadan öne): aşçı (kafası kornişin arkasından taşar) → dolap (cam gövde, 2 raf,
-    ///   kaydırılan kartlar) → korniş ("PASTA DOLABI") → aşçının elleri (kornişin önünde) → konuşma balonu → fırın şeridi (G24,
-    ///   sol üst) → "… yap" butonu (gölgeli). Kartta G24 ile "Dolu" etiketi (FullTag, kapalı kaydedilir) vardır.
+    ///   Content'te çizim sırası (arkadan öne): aşçı (kafası kornişin arkasından taşar) → dolap (cam gövde, raflar,
+    ///   kaydırılan kartlar) → taban → dantel → aşçının elleri → korniş ("PASTA DOLABI") → konuşma balonu → fırın şeridi (G24,
+    ///   sol üst) → "… yap" butonu. Kartta G24 ile "Dolu" etiketi (FullTag, kapalı kaydedilir) vardır.
     ///   G22'nin ilk sürümüyle kurulmuş prefab'da tam ekran "Content" kutusu "Screen" olarak yeniden adlandırılır ve objeler
     ///   yeni Content'e taşınır (yeniden yaratılmaz).
     /// Prefab'lar silinip yeniden yaratılmaz (UIBuilderKit.UpdatePrefabInPlace): fileID'ler korunur; değişiklik yoksa kaydedilmez.
-    /// Var olan Image'ların sprite'ına ve rengine dokunulmaz; sonradan takılan sprite'lar (Chef/Head, Cabinet, Cornice, HandLeft/Right) kalır.
+    /// G26: boş ya da yer tutucu sprite'lar Art/Cizim çizimleriyle değiştirilir (CizimArt); elle takılmış sprite'lara dokunulmaz.
+    /// Dolap parçaları (cam gövde, taban, dantel, korniş) Mutfak/yerlesim.json konumlarındadır; eller kornişin hemen arkasındadır.
     /// Panelin içinde iç içe Canvas yoktur; sahneye doğrudan InstantiatePrefab ile konur (CabinetTestSceneBuilder).
     /// Buradaki sayılar yalnızca yerleşimdir (1920x1080 referans); renkler CakeCabinetSettings'ten gelir.
     /// </summary>
@@ -46,16 +47,17 @@ namespace CutiePie.UI.Editor
 
         // ---- Tasarım alanı: Screen > Content (DesignAreaFitter ile ekrana sığar ve ölçeklenir).
         // Aşağıdaki tüm konumlar Content merkezine göredir (y: -540 … 540).
-        // Boşluklar: şapkanın üstü 510 (üstte 30 px), buton gölgesinin altı -506 (altta 34 px).
         private static readonly Vector2 DesignSize = new Vector2(1920f, 1080f);
 
         // Eski sürümde (G22 ilk hali) tam ekran kutunun adı "Content" idi; "Screen" olarak yeniden adlandırılır.
         private const string ScreenName = "Screen";
         private const string ContentName = "Content";
 
-        // Content'e taşınan, Content'te arkadan öne çizilen objeler (aşçı dolaptan önce, eller kornişten sonra).
+        // Content'e taşınan, Content'te arkadan öne çizilen objeler (aşçı dolabın, eller kornişin arkasında).
         private static readonly string[] ContentChildren =
-            { "Chef", "Cabinet", "Cornice", "HandLeft", "HandRight", "Bubble", "OvenStrip", "MakeButton" };
+        {
+            "Chef", "Cabinet", "Base", "Lace", "HandLeft", "HandRight", "Cornice", "Bubble", "OvenStrip", "MakeButton"
+        };
 
         // ---- Fırın şeridi (G24): aşçının solunda, konuşma balonuyla simetrik. Kök (OvenStrip) hep açık; Box gizlenip gösterilir.
         private static readonly Vector2 StripPosition = new Vector2(-420f, 440f);
@@ -68,47 +70,56 @@ namespace CutiePie.UI.Editor
         private static readonly Vector2 StripBakingSize = new Vector2(370f, 36f);
         private const float StripBakingFontSize = 26f;
         private static readonly Vector2 CollectPosition = new Vector2(190f, 0f);
-        private static readonly Vector2 CollectSize = new Vector2(150f, 76f);
+        private static readonly Vector2 CollectSize = new Vector2(150f, 84f);
         private const float CollectBorder = 5f;
         private const float CollectFontSize = 32f;
 
         // ---- Kartta "Dolu" etiketi (sol üst, ✓ rozetinin karşısı).
-        private static readonly Vector2 FullTagPosition = new Vector2(-120f, 90f);
-        private static readonly Vector2 FullTagSize = new Vector2(110f, 40f);
+        private static readonly Vector2 FullTagPosition = new Vector2(-114f, 62f);
+        private static readonly Vector2 FullTagSize = new Vector2(92f, 32f);
         private const float FullTagFontSize = 24f;
 
         private const string KeyFullTag = "kitchen.cabinet.full_tag";
         private const string KeyCollect = "kitchen.cabinet.oven.collect";
 
-        // ---- Dolap: üst kenar 250 (korniş altında), alt kenar -360 (butonla arasında 34 px).
-        private static readonly Vector2 CabinetPosition = new Vector2(0f, -55f);
-        private static readonly Vector2 CabinetSize = new Vector2(1280f, 610f);
-        private const float CabinetBorder = 14f;
-        private const float GlassInset = 26f;
-        private static readonly Vector2 GlassSize = CabinetSize - Vector2.one * ((CabinetBorder + GlassInset) * 2f);
+        // ---- Dolap (yerlesim.json): cam gövde 366,375 1188x468; dantel 366,372 1188x33; taban 354,834 1212x120.
+        private static readonly Vector2 CabinetPosition = new Vector2(0f, -69f);
+        private static readonly Vector2 CabinetSize = new Vector2(1188f, 468f);
+        private const float CabinetBorder = 10f;
+        private static readonly Vector2 LacePosition = new Vector2(0f, 151.5f);
+        private static readonly Vector2 LaceSize = new Vector2(1188f, 33f);
+        private static readonly Vector2 BasePosition = new Vector2(0f, -354f);
+        private static readonly Vector2 BaseSize = new Vector2(1212f, 120f);
 
-        // Raflar (cam merkezine göre): üst raf iki kart sırası arasında, alt raf ikinci sıranın altında.
-        private const float ShelfTopY = 0f;
+        // Çizimdeki camın içi (kartların maskesi).
+        private static readonly Vector2 GlassPosition = new Vector2(0f, 1f);
+        private static readonly Vector2 GlassSize = new Vector2(1116f, 412f);
+
+        // Yer tutucu raflar (cam merkezine göre); çizim takılınca kapanır, raflar çizimin içindedir.
+        private const float ShelfTopY = -7f;
         private const float ShelfBottomInset = 8f;
         private static readonly float ShelfBottomY = -GlassSize.y * 0.5f + ShelfBottomInset;
         private const float ShelfHeight = 12f;
 
         // Kart ızgarası: 2 raf (satır) x 3 kart tam sığar; fazlası sütun olarak sağa eklenir ve yatay kaydırılır.
         private const int GridRows = 2;
-        private const int GridPaddingX = 20;
-        private const int GridPaddingY = 15;
-        private static readonly Vector2 GridSpacing = new Vector2(40f, 30f);
+        private const int GridPaddingX = 18;
 
-        // ---- Korniş
-        private static readonly Vector2 CornicePosition = new Vector2(0f, 290f);
-        private static readonly Vector2 CorniceSize = new Vector2(1380f, 100f);
+        // Kart altları çizimdeki raflara oturur: 24 + 175 + 23 + 175 + 15 = cam içi (412).
+        private const int GridPaddingTop = 24;
+        private const int GridPaddingBottom = 15;
+        private static readonly Vector2 GridSpacing = new Vector2(30f, 23f);
+
+        // ---- Korniş (yerlesim.json: 345,309 1230x72)
+        private static readonly Vector2 CornicePosition = new Vector2(0f, 195f);
+        private static readonly Vector2 CorniceSize = new Vector2(1230f, 72f);
         private const float CorniceBorder = 8f;
-        private const float TitleFontSize = 58f;
+        private const float TitleFontSize = 44f;
 
-        // ---- Aşçı: dolabın üst ortasında, kafası kornişin arkasından yukarı taşar.
-        private static readonly Vector2 ChefPosition = new Vector2(0f, 370f);
-        private static readonly Vector2 ChefSize = new Vector2(200f, 240f);
-        private const float ChefHeadSize = 160f;
+        // ---- Aşçı: dolabın üst ortasında, kafası kornişin (üst kenar 231) arkasından yukarı taşar.
+        private static readonly Vector2 ChefPosition = new Vector2(0f, 320f);
+        private static readonly Vector2 ChefSize = new Vector2(270f, 230f);
+        private static readonly Vector2 ChefHeadSize = new Vector2(270f, 229.5f);
         private static readonly Vector2 ChefHatPosition = new Vector2(0f, 92f);
         private static readonly Vector2 ChefHatSize = new Vector2(150f, 96f);
         private const float EyeOffsetX = 30f;
@@ -118,10 +129,10 @@ namespace CutiePie.UI.Editor
         private const float CheekY = -18f;
         private const float CheekSize = 26f;
 
-        // Eller kornişin üst kenarına tutunur (ortadan ±HandOffsetX).
-        private const float HandOffsetX = 60f;
-        private const float HandY = 340f;
-        private const float HandSize = 58f;
+        // Eller kornişin üst kenarından görünür (ortadan ±HandOffsetX); açık alt kenarları kornişin arkasında kalır.
+        private const float HandOffsetX = 110f;
+        private const float HandY = 244f;
+        private static readonly Vector2 HandSize = new Vector2(66f, 51f);
 
         // ---- Konuşma balonu: aşçının sağında; sol alttaki iki nokta aşçıya doğru iner.
         private static readonly Vector2 BubblePosition = new Vector2(340f, 440f);
@@ -134,35 +145,40 @@ namespace CutiePie.UI.Editor
         private const float TailSmallSize = 18f;
         private const float TailBorder = 4f;
 
-        // ---- Yap butonu: -498 … -394; gölge 8 px aşağıda (alt kenarı -506).
-        private static readonly Vector2 MakeButtonPosition = new Vector2(0f, -446f);
-        private static readonly Vector2 MakeButtonSize = new Vector2(660f, 104f);
+        // ---- Yap butonu: tabanın (-414) altında, -518 … -422.
+        private static readonly Vector2 MakeButtonPosition = new Vector2(0f, -470f);
+        private static readonly Vector2 MakeButtonSize = new Vector2(660f, 96f);
         private const float MakeButtonBorder = 8f;
-        private const float MakeFontSize = 48f;
+        private const float MakeFontSize = 46f;
         private const float MakeShadowOffset = 8f;
 
-        // ---- Kart (kart merkezine göre). Izgara: 2 x 235 + 30 aralık + 2 x 15 kenar = cam yüksekliği (530).
-        private static readonly Vector2 CardSize = new Vector2(350f, 235f);
-        private const float CakeImageY = 48f;
-        private const float CakeImageSize = 110f;
-        private const float LockIconSize = 68f;
-        private const float NameY = -28f;
-        private static readonly Vector2 NameSize = new Vector2(320f, 42f);
-        private const float NameFontSize = 32f;
-        private const float SlicesY = -64f;
-        private const float SliceTileSize = 24f;
-        private const float SliceTileGap = 6f;
+        // Çizim butonunun alt kalınlığı yüzünden yazı biraz yukarıda durur.
+        private const float MakeLabelY = 8f;
+        private const float CollectLabelY = 7f;
 
-        // Yuvarlak kutu sprite'ının 9-slice kenarı (28) küçük kutucukta 7'ye iner.
-        private const float SliceCornerMultiplier = 4f;
-        private const float StatusY = -96f;
-        private static readonly Vector2 StatusSize = new Vector2(320f, 36f);
-        private const float StatusFontSize = 28f;
+        // ---- Kart (kart merkezine göre; solda pasta (yaklaşık yarısı), sağda yazılar).
+        private static readonly Vector2 CardSize = new Vector2(340f, 175f);
+        private static readonly Vector2 CakeImagePosition = new Vector2(-82f, 6f);
+        private static readonly Vector2 CakeImageSize = new Vector2(156f, 106f);
+        private const float LockIconSize = 56f;
+        private const float TextX = 76f;
+        private const float NameY = 30f;
+        private static readonly Vector2 NameSize = new Vector2(150f, 48f);
+        private const float NameFontSize = 24f;
+        private const float SlicesY = -8f;
+        private const float SliceTileSize = 14f;
+        private const float SliceTileGap = 4f;
+
+        // Yuvarlak kutu sprite'ının 9-slice kenarı (28) küçük kutucukta 4,7'ye iner.
+        private const float SliceCornerMultiplier = 6f;
+        private const float StatusY = -42f;
+        private static readonly Vector2 StatusSize = new Vector2(150f, 44f);
+        private const float StatusFontSize = 20f;
         private const float SelectionOutset = 6f;
         private const float SelectionBorderMultiplier = 2f;
-        private static readonly Vector2 CheckBadgePosition = new Vector2(150f, 90f);
-        private const float CheckBadgeSize = 54f;
-        private const float CheckGlyphSize = 34f;
+        private static readonly Vector2 CheckBadgePosition = new Vector2(150f, 70f);
+        private const float CheckBadgeSize = 36f;
+        private const float CheckGlyphSize = 22f;
 
         private const string KeyTitle = "kitchen.cabinet.title";
         private const string KeyAsk = "kitchen.cabinet.ask";
@@ -178,7 +194,9 @@ namespace CutiePie.UI.Editor
         /// <summary>Kart ve panel prefab'larını yerinde günceller (yoksa oluşturur); panel prefab asset'ini döndürür.</summary>
         public static GameObject BuildPrefabs()
         {
+            CizimArtPostprocessor.EnsureUpToDate();
             CakeCabinetSettings settings = GetOrCreateSettings();
+            CizimArt.EnsureCakeSprites(settings);
             Sprite rounded = UIBuilderKit.GetOrCreateRoundedSprite();
             Sprite circle = UIBuilderKit.GetOrCreateCircleSprite();
             Sprite lockSprite = GetOrCreateLockSprite();
@@ -267,20 +285,24 @@ namespace CutiePie.UI.Editor
                 changed = true;
             }
 
+            bool backgroundIsArt = CizimArt.EnsureSliced(background, CizimArt.UiSprite("panel_krem"), CardSize, ref changed);
             CakeCabinetCard card = UIBuilderKit.EnsureComponent<CakeCabinetCard>(root, ref changed);
 
-            var cakePosition = new Vector2(0f, CakeImageY);
-            Image cake = EnsureImage(tf, "CakeImage", cakePosition, Vector2.one * CakeImageSize, rounded, s.cakePlaceholderColor,
+            Vector2 cakePosition = CakeImagePosition;
+            Image cake = EnsureImage(tf, "CakeImage", cakePosition, CakeImageSize, rounded, s.cakePlaceholderColor,
                 true, true, ref changed);
             Image lockIcon = EnsureImage(tf, "LockIcon", cakePosition, Vector2.one * LockIconSize, lockSprite, s.textColor,
                 false, false, ref changed);
+            CizimArt.Ensure(lockIcon, CizimArt.Kitchen("tezgah/kilit"), ref changed);
 
             // Ad anahtarını kart, bağlandığı tariften alır; durum anahtarını kart durumuna göre yazar.
-            TMP_Text nameText = UIBuilderKit.EnsureText(tf, "Name", string.Empty, new Vector2(0f, NameY), NameSize, NameFontSize,
+            TMP_Text nameText = UIBuilderKit.EnsureText(tf, "Name", string.Empty, new Vector2(TextX, NameY), NameSize, NameFontSize,
                 s.textColor, TextAlignmentOptions.Center, ref changed);
             Image[] tiles = EnsureSliceTiles(tf, s, rounded, ref changed);
-            TMP_Text status = UIBuilderKit.EnsureText(tf, "Status", string.Empty, new Vector2(0f, StatusY), StatusSize,
+            TMP_Text status = UIBuilderKit.EnsureText(tf, "Status", string.Empty, new Vector2(TextX, StatusY), StatusSize,
                 StatusFontSize, s.textColor, TextAlignmentOptions.Center, ref changed);
+            CizimArt.EnsureFontSize(nameText, NameFontSize, ref changed);
+            CizimArt.EnsureFontSize(status, StatusFontSize, ref changed);
 
             GameObject fullTag = EnsureFullTag(tf, s, rounded, ref changed);
             Image frame = EnsureSelectionFrame(tf, rounded, s, ref changed);
@@ -301,6 +323,8 @@ namespace CutiePie.UI.Editor
             UIBuilderKit.EnsureReference(so, "selectionFrame", frame, ref changed);
             UIBuilderKit.EnsureReference(so, "checkBadge", badge, ref changed);
             UIBuilderKit.EnsureReference(so, "fullTag", fullTag, ref changed);
+            SerializedProperty artFlag = so.FindProperty("backgroundIsArt");
+            UIBuilderKit.SetIfDifferent(ref changed, artFlag.boolValue, backgroundIsArt, v => artFlag.boolValue = v);
             so.ApplyModifiedPropertiesWithoutUndo();
 
             return changed;
@@ -322,7 +346,7 @@ namespace CutiePie.UI.Editor
             int count = Mathf.Max(1, s.sliceTileCount);
             float step = SliceTileSize + SliceTileGap;
             var rowSize = new Vector2(count * step - SliceTileGap, SliceTileSize);
-            RectTransform row = UIBuilderKit.EnsureRectChild(card, "Slices", new Vector2(0f, SlicesY), rowSize, ref changed);
+            RectTransform row = UIBuilderKit.EnsureRectChild(card, "Slices", new Vector2(TextX, SlicesY), rowSize, ref changed);
 
             var tiles = new List<Image>();
             for (int i = 0; i < count; i++)
@@ -422,7 +446,13 @@ namespace CutiePie.UI.Editor
                 image.raycastTarget = true;
                 return created;
             }, ref changed);
-            UIBuilderKit.EnsureStretchedRect(background, 0f, ref changed);
+            if (background.GetComponent<BackgroundCoverFitter>() == null)
+            {
+                UIBuilderKit.EnsureStretchedRect(background, 0f, ref changed);
+            }
+
+            CizimArt.EnsureBackground(background.GetComponent<Image>(), CizimArt.Kitchen("katmanlar/01_dolap_arkaplan"),
+                Vector2.zero, ref changed);
 
             RectTransform content = EnsureDesignArea(screen, ref changed);
             EnsureSiblingOrder(screen, ref changed, "Background", ContentName);
@@ -441,15 +471,21 @@ namespace CutiePie.UI.Editor
             EnsureChef(content, s, rounded, circle, ref changed);
             (ScrollRect scroll, RectTransform list) = EnsureCabinet(content, s, rounded, ref changed);
             EnsureCornice(content, s, rounded, ref changed);
-            EnsureImage(content, "HandLeft", new Vector2(-HandOffsetX, HandY), Vector2.one * HandSize, circle, s.chefSkinColor,
+            Image handLeft = EnsureImage(content, "HandLeft", new Vector2(-HandOffsetX, HandY), HandSize, circle, s.chefSkinColor,
                 false, true, ref changed);
-            EnsureImage(content, "HandRight", new Vector2(HandOffsetX, HandY), Vector2.one * HandSize, circle, s.chefSkinColor,
+            Image handRight = EnsureImage(content, "HandRight", new Vector2(HandOffsetX, HandY), HandSize, circle, s.chefSkinColor,
                 false, true, ref changed);
+            Sprite hand = CizimArt.Kitchen("asci/asci_el");
+            CizimArt.Ensure(handLeft, hand, ref changed);
+            CizimArt.Ensure(handRight, hand, ref changed);
+
+            EnsureArtPiece(content, "Base", BasePosition, BaseSize, CizimArt.Kitchen("dolap/taban"), ref changed);
+            EnsureArtPiece(content, "Lace", LacePosition, LaceSize, CizimArt.Kitchen("dolap/dantel"), ref changed);
             EnsureBubble(content, s, rounded, circle, ref changed);
             CabinetOvenStrip strip = EnsureOvenStrip(content, s, rounded, ref changed);
             (Button make, LocalizedText makeLabel) = EnsureMakeButton(content, s, rounded, ref changed);
 
-            // Aşçı dolaptan önce (arkada), eller kornişten sonra (önde) çizilir.
+            // Aşçı dolabın, eller kornişin arkasında çizilir.
             EnsureSiblingOrder(content, ref changed, ContentChildren);
 
             var so = new SerializedObject(panel);
@@ -509,7 +545,7 @@ namespace CutiePie.UI.Editor
         private static void EnsureChef(RectTransform content, CakeCabinetSettings s, Sprite rounded, Sprite circle, ref bool changed)
         {
             RectTransform chef = UIBuilderKit.EnsureRectChild(content, "Chef", ChefPosition, ChefSize, ref changed);
-            EnsureImage(chef, "Head", Vector2.zero, Vector2.one * ChefHeadSize, circle, s.chefSkinColor, false, true, ref changed);
+            Image head = EnsureImage(chef, "Head", Vector2.zero, ChefHeadSize, circle, s.chefSkinColor, false, true, ref changed);
             EnsureImage(chef, "Hat", ChefHatPosition, ChefHatSize, rounded, s.chefHatColor, true, true, ref changed);
             EnsureImage(chef, "EyeLeft", new Vector2(-EyeOffsetX, EyeY), Vector2.one * EyeSize, circle, s.textColor, false, true,
                 ref changed);
@@ -520,6 +556,25 @@ namespace CutiePie.UI.Editor
             EnsureImage(chef, "CheekRight", new Vector2(CheekOffsetX, CheekY), Vector2.one * CheekSize, circle, s.chefCheekColor,
                 false, true, ref changed);
             EnsureSiblingOrder(chef, ref changed, "Head", "Hat", "EyeLeft", "EyeRight", "CheekLeft", "CheekRight");
+
+            // Çizim kafada şapka ve yüz de var.
+            if (CizimArt.Ensure(head, CizimArt.Kitchen("asci/asci_kafa"), ref changed))
+            {
+                CizimArt.HidePlaceholders(chef, ref changed, "Hat", "EyeLeft", "EyeRight", "CheekLeft", "CheekRight");
+            }
+        }
+
+        // Yalnızca çizimi olan parça (yer tutucusu yok): çizim bulunamazsa eklenmez.
+        private static void EnsureArtPiece(RectTransform content, string name, Vector2 position, Vector2 size, Sprite art,
+            ref bool changed)
+        {
+            if (art == null && UIBuilderKit.FindChild(content, name) == null)
+            {
+                return;
+            }
+
+            Image image = EnsureImage(content, name, position, size, null, Color.white, false, true, ref changed);
+            CizimArt.Ensure(image, art, ref changed, false);
         }
 
         // Pembe gövde (Cabinet > Inner) > cam (Glass) > raflar + kaydırılan kart ızgarası.
@@ -528,13 +583,19 @@ namespace CutiePie.UI.Editor
         {
             RectTransform inner = EnsureBorderedBox(content, "Cabinet", CabinetPosition, CabinetSize, CabinetBorder, rounded,
                 s.cabinetBorderColor, s.cabinetColor, ref changed);
-            RectTransform glass = EnsureImage(inner, "Glass", Vector2.zero, GlassSize, rounded, s.glassColor, true, true,
+            RectTransform glass = EnsureImage(inner, "Glass", GlassPosition, GlassSize, rounded, s.glassColor, true, true,
                 ref changed).rectTransform;
 
             EnsureImage(glass, "ShelfTop", new Vector2(0f, ShelfTopY), new Vector2(GlassSize.x, ShelfHeight), null, s.shelfColor,
                 false, true, ref changed);
             EnsureImage(glass, "ShelfBottom", new Vector2(0f, ShelfBottomY), new Vector2(GlassSize.x, ShelfHeight), null,
                 s.shelfColor, false, true, ref changed);
+
+            if (CizimArt.EnsureBox(inner.parent, CizimArt.Kitchen("dolap/cam_govde"), false, CabinetSize, ref changed))
+            {
+                CizimArt.DisablePlaceholder(glass, ref changed);
+                CizimArt.HidePlaceholders(glass, ref changed, "ShelfTop", "ShelfBottom");
+            }
 
             (ScrollRect scroll, RectTransform list) = EnsureCardScroll(glass, ref changed);
             EnsureSiblingOrder(glass, ref changed, "ShelfTop", "ShelfBottom", "CardScroll");
@@ -561,10 +622,10 @@ namespace CutiePie.UI.Editor
             UIBuilderKit.SetIfDifferent(ref changed, grid.childAlignment, TextAnchor.UpperCenter, v => grid.childAlignment = v);
 
             RectOffset padding = grid.padding;
-            if (padding.left != GridPaddingX || padding.right != GridPaddingX || padding.top != GridPaddingY ||
-                padding.bottom != GridPaddingY)
+            if (padding.left != GridPaddingX || padding.right != GridPaddingX || padding.top != GridPaddingTop ||
+                padding.bottom != GridPaddingBottom)
             {
-                grid.padding = new RectOffset(GridPaddingX, GridPaddingX, GridPaddingY, GridPaddingY);
+                grid.padding = new RectOffset(GridPaddingX, GridPaddingX, GridPaddingTop, GridPaddingBottom);
                 changed = true;
             }
 
@@ -612,8 +673,10 @@ namespace CutiePie.UI.Editor
             RectTransform inner = EnsureBorderedBox(content, "Cornice", CornicePosition, CorniceSize, CorniceBorder, rounded,
                 s.buttonBorderColor, s.corniceColor, ref changed);
             Vector2 titleSize = CorniceSize - Vector2.one * (CorniceBorder * 2f) - new Vector2(40f, 10f);
-            UIBuilderKit.EnsureText(inner, "Title", KeyTitle, Vector2.zero, titleSize, TitleFontSize, s.corniceTextColor,
-                TextAlignmentOptions.Center, ref changed);
+            TMP_Text title = UIBuilderKit.EnsureText(inner, "Title", KeyTitle, Vector2.zero, titleSize, TitleFontSize,
+                s.corniceTextColor, TextAlignmentOptions.Center, ref changed);
+            CizimArt.EnsureFontSize(title, TitleFontSize, ref changed);
+            CizimArt.EnsureBox(inner.parent, CizimArt.Kitchen("dolap/kornis"), false, CorniceSize, ref changed);
         }
 
         private static void EnsureBubble(RectTransform content, CakeCabinetSettings s, Sprite rounded, Sprite circle,
@@ -655,6 +718,18 @@ namespace CutiePie.UI.Editor
                 CollectBorder, CollectFontSize, rounded, s.collectButtonBorderColor, s.collectButtonColor, s.buttonTextColor,
                 ref changed);
             EnsureSiblingOrder(inner, ref changed, "ReadyText", "BakingText", "CollectButton");
+
+            CizimArt.EnsureBox(inner.parent, CizimArt.UiSprite("panel_krem"), true, StripSize, ref changed);
+            if (CizimArt.EnsureButton(collect, CizimArt.UiSprite("buton_yesil"), CollectSize, ref changed))
+            {
+                // EnsureTextButton yazıyı ortalar; butonun alt kalınlığı kadar yukarı kaydırma alt boşlukla verilir.
+                TMP_Text collectLabel = collect.GetComponentInChildren<TMP_Text>(true);
+                if (collectLabel != null)
+                {
+                    var margin = new Vector4(0f, 0f, 0f, CollectLabelY * 2f);
+                    UIBuilderKit.SetIfDifferent(ref changed, collectLabel.margin, margin, v => collectLabel.margin = v);
+                }
+            }
 
             var so = new SerializedObject(strip);
             UIBuilderKit.EnsureReference(so, "visual", box, ref changed);
@@ -698,7 +773,14 @@ namespace CutiePie.UI.Editor
             RectTransform inner = (RectTransform)UIBuilderKit.FindChild(tf, "Inner");
             UIBuilderKit.EnsureRect(inner, Vector2.zero, innerSize, ref changed);
             RectTransform label = (RectTransform)UIBuilderKit.FindChild(inner, "Label");
-            UIBuilderKit.EnsureRect(label, Vector2.zero, labelSize, ref changed);
+            bool art = CizimArt.EnsureButton(tf.GetComponent<Button>(), CizimArt.UiSprite("buton_pembe"), MakeButtonSize, ref changed);
+            if (art)
+            {
+                CizimArt.HidePlaceholders(tf, ref changed, "Shadow");
+            }
+
+            UIBuilderKit.EnsureRect(label, new Vector2(0f, art ? MakeLabelY : 0f), labelSize, ref changed);
+            CizimArt.EnsureFontSize(label.GetComponent<TMP_Text>(), MakeFontSize, ref changed);
             EnsureSiblingOrder(tf, ref changed, "Shadow", "Inner");
 
             // Pasif buton yarı saydam olmasın (kenar rengi içinden görünürdü); yalnızca hafif koyulaşır.

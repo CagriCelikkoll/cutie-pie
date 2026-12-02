@@ -59,7 +59,13 @@ namespace CutiePie.UI.Editor
                 image.raycastTarget = raycast;
                 return created;
             }, ref changed);
-            UIBuilderKit.EnsureStretchedRect(tf, inset, ref changed);
+
+            // Çizim arka planının yerleşimini BackgroundCoverFitter sürer (G26).
+            if (tf.GetComponent<BackgroundCoverFitter>() == null)
+            {
+                UIBuilderKit.EnsureStretchedRect(tf, inset, ref changed);
+            }
+
             return tf.GetComponent<Image>();
         }
 

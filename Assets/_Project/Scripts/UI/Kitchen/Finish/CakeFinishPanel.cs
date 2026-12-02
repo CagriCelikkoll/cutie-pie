@@ -58,13 +58,12 @@ namespace CutiePie.UI
         private const string KeyProgressDecorate = "kitchen.finish.progress.decorate";
         private const string KeyProgressSlice = "kitchen.finish.progress.slice";
         private const string KeyBarDoDecorate = "kitchen.finish.bar.do.decorate";
-        private const string KeyBarDoSlice = "kitchen.finish.bar.do.slice";
         private const string KeyHintPickCream = "kitchen.finish.hint.pick_cream";
         private const string KeyHintPickTopping = "kitchen.finish.hint.pick_topping";
         private const string KeyHintPerfect = "kitchen.finish.hint.perfect";
         private const string KeyHintNotPerfect = "kitchen.finish.hint.not_perfect";
         private const string KeyHintReady = "kitchen.finish.hint.ready";
-        private const string KeyHintSlice = "kitchen.finish.hint.slice";
+        private const string KeyHintSwipe = "kitchen.finish.hint.swipe";
         private const string KeyHintCollected = "kitchen.finish.hint.collected";
         private const string KeyHintCollectedPerfect = "kitchen.finish.hint.collected_perfect";
         private const string KeyHintOverflow = "kitchen.finish.hint.overflow";
@@ -74,6 +73,9 @@ namespace CutiePie.UI
 
         [SerializeField] private CakeFinishSettings settings;
         [SerializeField] private RecipeStepsLibrary library;
+
+        [Tooltip("Pasta görsellerinin eşlemesi (cakeSprites).")]
+        [SerializeField] private CakeCabinetSettings cabinetSettings;
 
         [Tooltip("Gösterilip gizlenen tam ekran kutu (Screen: zemin + tasarım alanı).")]
         [SerializeField] private GameObject screen;
@@ -123,6 +125,12 @@ namespace CutiePie.UI
         [Tooltip("Dilimlerin uçtuğu \"Pasta Dolabı\" hedefi.")]
         [SerializeField] private RectTransform cabinetTarget;
 
+        [Tooltip("Hedef kutusundaki pasta görseli (cakeSprites; yoksa ürün simgesi, o da yoksa yer tutucu).")]
+        [SerializeField] private Image targetIcon;
+
+        [Tooltip("Kekin üstündeki kaydırma alanı (sürükle-kes).")]
+        [SerializeField] private CakeSwipeArea swipeArea;
+
         [SerializeField] private SliceFlyAnimator flyAnimator;
 
         [Header("Özet")]
@@ -170,6 +178,9 @@ namespace CutiePie.UI
         private Coroutine closeRoutine;
         private Coroutine targetPopRoutine;
         private Coroutine starRoutine;
+        private Coroutine shakeRoutine;
+        private Sprite targetPlaceholder;
+        private Color targetPlaceholderColor;
 
         public bool IsVisible => screen != null && screen.activeSelf;
 
@@ -223,7 +234,7 @@ namespace CutiePie.UI
             if (settings == null || library == null || screen == null || backButton == null || stepTracker == null ||
                 cakeView == null || decorateGroup == null || creamContainer == null || toppingContainer == null ||
                 optionPrefab == null || doneButton == null || sliceGroup == null || cutLines == null || cutLines.Length == 0 ||
-                cabinetTarget == null || flyAnimator == null || summaryGroup == null || leaveDialog == null ||
+                cabinetTarget == null || targetIcon == null || swipeArea == null || flyAnimator == null || summaryGroup == null || leaveDialog == null ||
                 leaveYesButton == null || leaveNoButton == null)
             {
                 Debug.LogError("[CakeFinishPanel] Referanslar eksik; 'Cutie Pie/UI/Süsle-Dilimle Oluştur' menüsünü çalıştırın.", this);
@@ -245,15 +256,16 @@ namespace CutiePie.UI
             AddListener(leaveYesButton, HandleLeaveYes);
             AddListener(leaveNoButton, HandleLeaveNo);
 
-            if (cutLines != null)
+            if (targetIcon != null)
             {
-                foreach (CutLine line in cutLines)
-                {
-                    if (line != null)
-                    {
-                        line.Tapped += HandleCutTapped;
-                    }
-                }
+                targetPlaceholder = targetIcon.sprite;
+                targetPlaceholderColor = targetIcon.color;
+            }
+
+            if (swipeArea != null)
+            {
+                swipeArea.CanSwipe = () => CanCut;
+                swipeArea.Swiped += HandleSwiped;
             }
 
             // Parti gelene kadar ekran kapalı.
@@ -262,6 +274,12 @@ namespace CutiePie.UI
             KitchenUIUtil.SetActive(screen, false);
         }
 
+        // Son kesimin sallanması kapanma yüzünden yarıda kaldıysa, yeniden açılınca toplama yapılır.
+        private void OnEnable() => HandleCutDone();
+
+        // Coroutine kapanınca durur; kek eğik kalmasın. Kapanırken toplama yapılmaz (parti fırında Ready kalır).
+        private void OnDisable() => StopShake();
+
         private void OnDestroy()
         {
             RemoveListener(backButton, HandleBackClicked);
@@ -269,15 +287,10 @@ namespace CutiePie.UI
             RemoveListener(leaveYesButton, HandleLeaveYes);
             RemoveListener(leaveNoButton, HandleLeaveNo);
 
-            if (cutLines != null)
+            if (swipeArea != null)
             {
-                foreach (CutLine line in cutLines)
-                {
-                    if (line != null)
-                    {
-                        line.Tapped -= HandleCutTapped;
-                    }
-                }
+                swipeArea.CanSwipe = null;
+                swipeArea.Swiped -= HandleSwiped;
             }
 
             foreach (PartOption option in creamOptions)
@@ -391,6 +404,8 @@ namespace CutiePie.UI
                 return;
             }
 
+            CancelSwipe();
+            StopShake();
             KitchenUIUtil.SetActive(leaveDialog, false);
             foreach (CutLine line in cutLines)
             {
@@ -408,8 +423,9 @@ namespace CutiePie.UI
         private void ApplyTitle()
         {
             KitchenUIUtil.SetKey(titleText, recipe != null ? recipe.nameKey : string.Empty);
-            Sprite sprite = recipe == null ? null : recipe.icon != null ? recipe.icon : recipe.product != null ? recipe.product.icon : null;
+            Sprite sprite = KitchenUIUtil.GetCakeSprite(recipe, cabinetSettings);
             KitchenUIUtil.SetIcon(titleIcon, sprite, titlePlaceholder, titlePlaceholderColor);
+            KitchenUIUtil.SetIcon(targetIcon, sprite, targetPlaceholder, targetPlaceholderColor);
         }
 
         // "Tarifte:" kartı doğrudan Core'daki doğru değerleri gösterir (bonusu da Core bunlara göre verir).
@@ -568,35 +584,100 @@ namespace CutiePie.UI
 
         // ------------------------------------------------------------------ Adım 5: dilimleme
 
-        private bool AnyCutting
-        {
-            get
-            {
-                if (cutLines != null)
-                {
-                    foreach (CutLine line in cutLines)
-                    {
-                        if (line != null && line.IsCutting)
-                        {
-                            return true;
-                        }
-                    }
-                }
+        // Pasta sallanırken yeni kesim beklenir (her kaydırma tek kesim).
+        private bool CanCut => stage == Stage.Slice && !IsDialogOpen && shakeRoutine == null;
 
-                return false;
-            }
-        }
-
-        // Bıçak bir çizgideyken diğer çizgiler bekler (her dokunuş tek kesim).
-        private void HandleCutTapped(CutLine line)
+        // Kaydırma geçerliyse açısı en yakın kesilmemiş çizgi kesilir; eşleşme yoksa hiçbir şey olmaz.
+        private void HandleSwiped(Vector2 from, Vector2 to)
         {
-            if (stage != Stage.Slice || IsDialogOpen || AnyCutting || line == null)
+            CutLine line = CanCut ? FindLine(from, to) : null;
+            if (line == null)
             {
                 return;
             }
 
-            line.PlayCut(HandleCutDone);
+            line.CutNow(null);
             RefreshAll();
+            shakeRoutine = StartCoroutine(ShakeThenContinue());
+        }
+
+        private CutLine FindLine(Vector2 from, Vector2 to)
+        {
+            if (settings == null || cutLines == null)
+            {
+                return null;
+            }
+
+            float angle = Mathf.Atan2(to.y - from.y, to.x - from.x) * Mathf.Rad2Deg;
+            CutLine best = null;
+            float bestDifference = settings.maxSwipeAngle;
+            foreach (CutLine line in cutLines)
+            {
+                if (line == null || line.IsCut || !CakeSwipeArea.IsValidSwipe(from, to, line.Length * settings.minSwipeRatio,
+                        line.Length * 0.5f * settings.maxCenterDistanceRatio))
+                {
+                    continue;
+                }
+
+                float difference = CakeSwipeArea.LineAngleDifference(angle, line.Angle);
+                if (difference <= bestDifference)
+                {
+                    best = line;
+                    bestDifference = difference;
+                }
+            }
+
+            return best;
+        }
+
+        // Sönümlenen kısa sallanma; bitince kesim sayılır (son kesimse toplama başlar).
+        private IEnumerator ShakeThenContinue()
+        {
+            const float swings = 3f;
+            float duration = settings != null ? settings.shakeDuration : 0.3f;
+            float degrees = settings != null ? settings.shakeDegrees : 4f;
+            for (float t = 0f; t < duration; t += Time.unscaledDeltaTime)
+            {
+                float k = t / duration;
+                SetCakeTilt(degrees * (1f - k) * Mathf.Sin(k * swings * Mathf.PI * 2f));
+                yield return null;
+            }
+
+            shakeRoutine = null;
+            SetCakeTilt(0f);
+            HandleCutDone();
+        }
+
+        // Kek ve üstündeki çizgiler birlikte eğilir.
+        private void SetCakeTilt(float degrees)
+        {
+            Quaternion rotation = Quaternion.Euler(0f, 0f, degrees);
+            if (cakeView != null)
+            {
+                cakeView.transform.localRotation = rotation;
+            }
+
+            if (cutLines != null && cutLines.Length > 0 && cutLines[0] != null)
+            {
+                cutLines[0].transform.parent.localRotation = rotation;
+            }
+        }
+
+        private void StopShake()
+        {
+            if (shakeRoutine != null)
+            {
+                StopRoutine(ref shakeRoutine);
+                SetCakeTilt(0f);
+            }
+        }
+
+        private void CancelSwipe()
+        {
+            if (swipeArea != null)
+            {
+                swipeArea.Cancel();
+            }
         }
 
         private void HandleCutDone()
@@ -710,9 +791,14 @@ namespace CutiePie.UI
                 : collected.perfect && collected.bonusSlices > 0 ? KeyHintCollectedPerfect
                 : KeyHintCollected;
             KitchenUIUtil.SetKey(chefBubbleText, chefKey);
-            ShowHintBar(StepSlice, KeyBarDoSlice, 1f);
+            ShowHintBar(StepSlice, KeyHintSwipe, 1f);
 
-            Sprite slice = recipe != null && recipe.product != null ? recipe.product.icon : null;
+            Sprite slice = settings != null && recipe != null ? RecipeSpriteEntry.Find(settings.sliceSprites, recipe.id) : null;
+            if (slice == null && recipe != null && recipe.product != null)
+            {
+                slice = recipe.product.icon;
+            }
+
             RectTransform from = cakeView != null ? (RectTransform)cakeView.transform : null;
             if (flyAnimator != null)
             {
@@ -835,6 +921,8 @@ namespace CutiePie.UI
             StopRoutine(ref closeRoutine);
             StopRoutine(ref targetPopRoutine);
             StopRoutine(ref starRoutine);
+            StopShake();
+            CancelSwipe();
         }
 
         private void StopRoutine(ref Coroutine routine)
@@ -850,12 +938,13 @@ namespace CutiePie.UI
 
         private void HandleBackClicked()
         {
-            // Toplama başladıktan sonra geri yok; bıçak çizgideyken de beklenir (kesim yarıda kalmasın).
-            if ((stage != Stage.Decorate && stage != Stage.Slice) || AnyCutting)
+            // Toplama başladıktan sonra geri yok; pasta sallanırken de beklenir (kesim yarıda kalmasın).
+            if ((stage != Stage.Decorate && stage != Stage.Slice) || shakeRoutine != null)
             {
                 return;
             }
 
+            CancelSwipe();
             KitchenUIUtil.SetActive(leaveDialog, true);
         }
 
@@ -885,8 +974,8 @@ namespace CutiePie.UI
                     int cuts = CutCount;
                     int total = TotalCuts;
                     ShowSteps(StepSlice, KeyProgressSlice, cuts, total);
-                    KitchenUIUtil.SetKey(chefBubbleText, KeyHintSlice);
-                    ShowHintBar(StepSlice, KeyBarDoSlice, total > 0 ? (float)cuts / total : 0f);
+                    KitchenUIUtil.SetKey(chefBubbleText, KeyHintSwipe);
+                    ShowHintBar(StepSlice, KeyHintSwipe, total > 0 ? (float)cuts / total : 0f);
                     break;
             }
         }

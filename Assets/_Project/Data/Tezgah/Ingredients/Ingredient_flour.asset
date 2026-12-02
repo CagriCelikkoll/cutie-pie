@@ -15,5 +15,5 @@ MonoBehaviour:
   id: flour
   nameKey: kitchen.counter.ingredient.flour.name
   hintKey: kitchen.counter.ingredient.flour.hint
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: ca1bf95c623f61741b34a44f033c0f78, type: 3}
   bowlTint: {r: 0.9529412, g: 0.91764706, b: 0.85882354, a: 1}

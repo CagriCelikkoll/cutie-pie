@@ -83,21 +83,25 @@ namespace CutiePie.UI.Editor
 
         // ---- Kesik çizgiler: kekin merkezinden geçen 4 çizgi (0°, 45°, 90°, 135°) → 8 dilim.
         private static readonly float[] CutAngles = { 0f, 45f, 90f, 135f };
-        private const float LineLength = 460f;
+
+        // Kek çapı: kutu (420) x taban oranı (0,88) x çizimdeki daire (570/600) = 351; çizgi pastanın dışına taşmaz.
+        private const float LineLength = 350f;
         private const float LineHitHeight = 64f;
         private const int DashCount = 9;
         private const float DashFill = 0.6f;
         private const float DashThickness = 8f;
         private const float CutThickness = 8f;
-        private const float KnifeSize = 90f;
-        private const float KnifeOffsetY = 40f;
+        private static readonly Vector2 KnifeSize = new Vector2(180f, 60f);
+        
+        // Kaydırma alanı: kekin biraz dışından başlanabilsin.
+        private static readonly Vector2 SwipeAreaSize = new Vector2(580f, 580f);
 
         // ---- Dolap hedefi: sağda, dilimler buraya uçar.
         private static readonly Vector2 TargetPosition = new Vector2(700f, -170f);
         private static readonly Vector2 TargetSize = new Vector2(260f, 200f);
         private const float TargetBorder = 6f;
-        private static readonly Vector2 TargetIconPosition = new Vector2(0f, 22f);
-        private static readonly Vector2 TargetIconSize = new Vector2(110f, 90f);
+        private static readonly Vector2 TargetIconPosition = new Vector2(0f, 26f);
+        private static readonly Vector2 TargetIconSize = new Vector2(150f, 102f);
         private static readonly Vector2 TargetLabelPosition = new Vector2(0f, -62f);
         private static readonly Vector2 TargetLabelSize = new Vector2(230f, 44f);
         private const float TargetLabelFontSize = 30f;
@@ -147,10 +151,14 @@ namespace CutiePie.UI.Editor
                 return null;
             }
 
+            CizimArtPostprocessor.EnsureUpToDate();
             CounterSettings counter = CounterUIBuilder.GetOrCreateSettings();
             RecipeStepsLibrary library = CounterUIBuilder.GetOrCreateLibrary();
             EnsureCakeBases(library);
             CakeFinishSettings settings = GetOrCreateSettings();
+            CizimArt.EnsureSliceSprites(settings);
+            CakeCabinetSettings cabinet = CakeCabinetUIBuilder.GetOrCreateSettings();
+            CizimArt.EnsureCakeSprites(cabinet);
             OvenPanelSettings oven = OvenPanelUIBuilder.GetOrCreateOvenSettings();
 
             CounterUIBuilder.Sprites sprites = CounterUIBuilder.LoadSprites();
@@ -158,7 +166,7 @@ namespace CutiePie.UI.Editor
             UIBuilderKit.EnsureFolder(UIBuilderKit.KitchenPrefabFolder);
 
             return UIBuilderKit.UpdatePrefabInPlace(PanelPrefabPath, "CakeFinishPanel",
-                root => EnsurePanel(root, counter, settings, library, oven, sprites, extra, cakeViewPrefab, optionPrefab));
+                root => EnsurePanel(root, counter, settings, cabinet, library, oven, sprites, extra, cakeViewPrefab, optionPrefab));
         }
 
         public static CakeFinishSettings GetOrCreateSettings()
@@ -248,8 +256,8 @@ namespace CutiePie.UI.Editor
 
         // ------------------------------------------------------------------ Panel
 
-        private static bool EnsurePanel(GameObject root, CounterSettings s, CakeFinishSettings fs, RecipeStepsLibrary library,
-            OvenPanelSettings oven, CounterUIBuilder.Sprites sp, ExtraSprites extra, GameObject cakeViewPrefab, PartOption optionPrefab)
+        private static bool EnsurePanel(GameObject root, CounterSettings s, CakeFinishSettings fs, CakeCabinetSettings cabinet,
+            RecipeStepsLibrary library, OvenPanelSettings oven, CounterUIBuilder.Sprites sp, ExtraSprites extra, GameObject cakeViewPrefab, PartOption optionPrefab)
         {
             bool changed = false;
             if (root.GetComponent<Canvas>() == null)
@@ -261,14 +269,14 @@ namespace CutiePie.UI.Editor
             CakeFinishPanel panel = UIBuilderKit.EnsureComponent<CakeFinishPanel>(root, ref changed);
 
             RectTransform screen = UIBuilderKit.EnsureStretchedChild(root.transform, "Screen", ref changed);
-            UIBuilderShapes.EnsureStretchedImage(screen, "Background", 0f, null, s.backgroundColor, false, true, ref changed);
+            bool artBackground = CounterUIBuilder.EnsureBackground(screen, s, ref changed);
             RectTransform content = CounterUIBuilder.EnsureDesignArea(screen, ref changed);
             UIBuilderShapes.EnsureSiblingOrder(screen, ref changed, "Background", "Content");
 
             (Button back, LocalizedText title, Image titleIcon) = CounterUIBuilder.EnsureTopBar(content, s, sp, ref changed);
             StepTracker tracker = CounterUIBuilder.EnsureStepTracker(content, s, sp, ref changed);
             CounterUIBuilder.EnsureChef(content, s, sp, ref changed);
-            CounterUIBuilder.EnsureCounter(content, s, ref changed);
+            CounterUIBuilder.EnsureCounter(content, s, artBackground, ref changed);
             LocalizedText bubble = CounterUIBuilder.EnsureBubble(content, s, sp, ref changed);
             CakeView cake = EnsureCake(content, cakeViewPrefab, ref changed);
             DecorateRefs decorate = EnsureDecorate(content, s, sp, ref changed);
@@ -283,6 +291,7 @@ namespace CutiePie.UI.Editor
             var so = new SerializedObject(panel);
             UIBuilderKit.EnsureReference(so, "settings", fs, ref changed);
             UIBuilderKit.EnsureReference(so, "library", library, ref changed);
+            UIBuilderKit.EnsureReference(so, "cabinetSettings", cabinet, ref changed);
             UIBuilderKit.EnsureReference(so, "screen", screen.gameObject, ref changed);
             UIBuilderKit.EnsureReference(so, "backButton", back, ref changed);
             UIBuilderKit.EnsureReference(so, "titleText", title, ref changed);
@@ -303,6 +312,8 @@ namespace CutiePie.UI.Editor
             UIBuilderKit.EnsureReference(so, "sliceGroup", slice.Group, ref changed);
             UIBuilderShapes.EnsureReferenceArray(so, "cutLines", slice.Lines, ref changed);
             UIBuilderKit.EnsureReference(so, "cabinetTarget", slice.Target, ref changed);
+            UIBuilderKit.EnsureReference(so, "targetIcon", slice.TargetIcon, ref changed);
+            UIBuilderKit.EnsureReference(so, "swipeArea", slice.SwipeArea, ref changed);
             UIBuilderKit.EnsureReference(so, "flyAnimator", fly, ref changed);
             UIBuilderKit.EnsureReference(so, "summaryGroup", summary.Group, ref changed);
             UIBuilderKit.EnsureReference(so, "summarySlicesText", summary.Slices, ref changed);
@@ -431,9 +442,13 @@ namespace CutiePie.UI.Editor
             public readonly GameObject Group;
             public readonly CutLine[] Lines;
             public readonly RectTransform Target;
+            public readonly Image TargetIcon;
+            public readonly CakeSwipeArea SwipeArea;
 
-            public SliceRefs(GameObject group, CutLine[] lines, RectTransform target)
+            public SliceRefs(GameObject group, CutLine[] lines, RectTransform target, Image targetIcon, CakeSwipeArea swipeArea)
             {
+                TargetIcon = targetIcon;
+                SwipeArea = swipeArea;
                 Group = group;
                 Lines = lines;
                 Target = target;
@@ -456,20 +471,21 @@ namespace CutiePie.UI.Editor
             }
 
             UIBuilderShapes.EnsureSiblingOrder(linesRoot, ref changed, names);
+            CakeSwipeArea swipeArea = EnsureSwipeArea(group, fs, extra, ref changed);
 
             RectTransform targetInner = UIBuilderShapes.EnsureBorderedBox(group, "CabinetTarget", TargetPosition, TargetSize, TargetBorder,
                 sp.Rounded, s.pinkBorderColor, s.trayColor, ref changed);
-            UIBuilderShapes.EnsureImage(targetInner, "Icon", TargetIconPosition, TargetIconSize, sp.Rounded, s.pinkColor, true, true,
-                ref changed);
+            Image targetIcon = UIBuilderShapes.EnsureImage(targetInner, "Icon", TargetIconPosition, TargetIconSize, sp.Rounded,
+                s.pinkColor, true, true, ref changed);
             UIBuilderKit.EnsureText(targetInner, "Label", KeyCabinet, TargetLabelPosition, TargetLabelSize, TargetLabelFontSize,
                 s.textColor, TextAlignmentOptions.Center, ref changed);
 
-            UIBuilderShapes.EnsureSiblingOrder(group, ref changed, "CutLines", "CabinetTarget");
+            UIBuilderShapes.EnsureSiblingOrder(group, ref changed, "CutLines", "SwipeArea", "CabinetTarget");
             UIBuilderKit.EnsureActive(group.gameObject, true, ref changed);
-            return new SliceRefs(group.gameObject, lines, (RectTransform)targetInner.parent);
+            return new SliceRefs(group.gameObject, lines, (RectTransform)targetInner.parent, targetIcon, swipeArea);
         }
 
-        // Kök: çizgi yönünde döndürülmüş görünmez dokunma alanı. Çocuklar: çizgi parçaları, kesik çizgi (Filled), bıçak.
+        // Kök: çizgi yönünde döndürülmüş kutu. Çocuklar: çizgi parçaları, kesilmiş çizgi (Filled).
         private static CutLine EnsureCutLine(RectTransform parent, string name, float angle, CakeFinishSettings fs, ExtraSprites extra,
             ref bool changed)
         {
@@ -482,13 +498,11 @@ namespace CutiePie.UI.Editor
                 changed = true;
             }
 
+            // Çizgi artık dokunma almaz (G26: sürükle-kes).
             Image hit = tf.GetComponent<Image>();
-            if (hit == null)
+            if (hit != null)
             {
-                hit = tf.gameObject.AddComponent<Image>();
-                hit.color = Color.clear;
-                hit.raycastTarget = true;
-                changed = true;
+                UIBuilderKit.SetIfDifferent(ref changed, hit.raycastTarget, false, v => hit.raycastTarget = v);
             }
 
             CutLine line = UIBuilderKit.EnsureComponent<CutLine>(tf.gameObject, ref changed);
@@ -510,19 +524,43 @@ namespace CutiePie.UI.Editor
             UIBuilderKit.SetIfDifferent(ref changed, cut.fillMethod, Image.FillMethod.Horizontal, v => cut.fillMethod = v);
             UIBuilderKit.SetIfDifferent(ref changed, cut.fillOrigin, (int)Image.OriginHorizontal.Left, v => cut.fillOrigin = v);
 
-            Image knife = UIBuilderShapes.EnsureImage(tf, "Knife", new Vector2(-LineLength * 0.5f, KnifeOffsetY),
-                Vector2.one * KnifeSize, extra.Knife, fs.knifeColor, false, false, ref changed);
+            // G25'te çizgideki bıçak: silinmez, kapalı kalır (bıçak artık kaydırma alanında).
+            Transform legacyKnife = UIBuilderKit.FindChild(tf, "Knife");
+            if (legacyKnife != null)
+            {
+                UIBuilderKit.EnsureActive(legacyKnife.gameObject, false, ref changed);
+            }
 
             UIBuilderShapes.EnsureSiblingOrder(tf, ref changed, "Dashes", "Cut", "Knife");
 
             var so = new SerializedObject(line);
-            UIBuilderKit.EnsureReference(so, "settings", fs, ref changed);
-            UIBuilderKit.EnsureReference(so, "hitArea", hit, ref changed);
             UIBuilderKit.EnsureReference(so, "dashes", dashes.gameObject, ref changed);
             UIBuilderKit.EnsureReference(so, "cut", cut, ref changed);
-            UIBuilderKit.EnsureReference(so, "knife", knife.rectTransform, ref changed);
             so.ApplyModifiedPropertiesWithoutUndo();
             return line;
+        }
+
+        // Kekle aynı merkezde görünmez kaydırma alanı + parmağı izleyen bıçak (kapalı kaydedilir; yerini ve açısını oyun sürer).
+        private static CakeSwipeArea EnsureSwipeArea(RectTransform group, CakeFinishSettings fs, ExtraSprites extra, ref bool changed)
+        {
+            RectTransform tf = UIBuilderKit.EnsureRectChild(group, "SwipeArea", CakePosition, SwipeAreaSize, ref changed);
+            if (tf.GetComponent<Image>() == null)
+            {
+                Image hit = tf.gameObject.AddComponent<Image>();
+                hit.color = Color.clear;
+                hit.raycastTarget = true;
+                changed = true;
+            }
+
+            CakeSwipeArea area = UIBuilderKit.EnsureComponent<CakeSwipeArea>(tf.gameObject, ref changed);
+            Image knife = UIBuilderShapes.EnsureImage(tf, "Knife", Vector2.zero, KnifeSize, extra.Knife, fs.knifeColor, false, false,
+                ref changed);
+            CizimArt.Ensure(knife, CizimArt.Kitchen("susleme/bicak"), ref changed);
+
+            var so = new SerializedObject(area);
+            UIBuilderKit.EnsureReference(so, "knife", knife.rectTransform, ref changed);
+            so.ApplyModifiedPropertiesWithoutUndo();
+            return area;
         }
 
         // ------------------------------------------------------------------ Özet ve uçan dilimler
@@ -557,6 +595,7 @@ namespace CutiePie.UI.Editor
             RectTransform bonus = UIBuilderKit.EnsureRectChild(inner, "Bonus", BonusPosition, BonusSize, ref changed);
             Image star = UIBuilderShapes.EnsureImage(bonus, "Star", BonusStarPosition, Vector2.one * BonusStarSize, extra.Star,
                 s.goldColor, false, true, ref changed);
+            CizimArt.Ensure(star, CizimArt.Kitchen("ortak/yildiz"), ref changed);
             TMP_Text bonusText = UIBuilderKit.EnsureText(bonus, "Text", string.Empty, BonusTextPosition, BonusTextSize, BonusFontSize,
                 s.pinkBorderColor, TextAlignmentOptions.MidlineLeft, ref changed);
 

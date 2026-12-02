@@ -80,6 +80,11 @@ namespace CutiePie.UI
         [Tooltip("Bitti ve kilitli kartlarda pasta görselinin saydamlığı (soluk görünüm).")]
         [Range(0f, 1f)] public float dimmedAlpha = 0.4f;
 
+        [Header("Pasta görselleri (G26)")]
+        [Tooltip("Tarif id'si → pasta görseli (dolap kartı, tezgâh/süsle başlığı, fırın kartı). " +
+                 "Kaydı olmayan tarifte RecipeData.icon, o da boşsa ürün simgesi kullanılır. Builder yalnızca boş kayıtları doldurur.")]
+        public RecipeSpriteEntry[] cakeSprites = new RecipeSpriteEntry[0];
+
         [Header("Dolap dolu (G24)")]
         [Tooltip("Kartta 'Dolu' etiketinin zemini. Kapasite Core'dan gelir (KitchenSettings.cabinetCapacityPerProduct).")]
         public Color fullTagColor = Hex(0xE0, 0x5A, 0x80);

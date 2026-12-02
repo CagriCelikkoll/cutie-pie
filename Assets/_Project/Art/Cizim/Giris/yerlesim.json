@@ -1,0 +1,253 @@
+{
+  "referans": [
+    1920,
+    1080
+  ],
+  "not": "Koordinatlar sol-üst köşeden, 1920x1080 referansına göre (piksel). Tam ekran katmanlar ekranı kaplayacak şekilde (stretch) yerleşir.",
+  "katmanlar": [
+    {
+      "dosya": "katmanlar/01_gokyuzu.png",
+      "sira": 1,
+      "yerlesim": "tam ekranı kapla (Envelope Parent), oran korunur"
+    },
+    {
+      "dosya": "katmanlar/02_kaldirim.png",
+      "sira": 2,
+      "yerlesim": "alta yapışık, yatayda ekran genişliğine esnet",
+      "x": 0,
+      "y": 840,
+      "w": 1920,
+      "h": 240
+    },
+    {
+      "dosya": "katmanlar/03_dukkan.png",
+      "sira": 3,
+      "yerlesim": "ortada, yüksekliğe göre ölçekle (genişlik oranı korunur), 1920x1080 tasarım alanı",
+      "x": 0,
+      "y": 0,
+      "w": 1920,
+      "h": 1080
+    }
+  ],
+  "bulutlar": [
+    {
+      "dosya": "bulutlar/bulut_1.png",
+      "x": 9,
+      "y": 144,
+      "w": 285,
+      "h": 114
+    },
+    {
+      "dosya": "bulutlar/bulut_2.png",
+      "x": 24,
+      "y": 480,
+      "w": 186,
+      "h": 162
+    },
+    {
+      "dosya": "bulutlar/bulut_3.png",
+      "x": 1710,
+      "y": 156,
+      "w": 201,
+      "h": 156
+    },
+    {
+      "dosya": "bulutlar/bulut_4.png",
+      "x": 1728,
+      "y": 558,
+      "w": 180,
+      "h": 72
+    },
+    {
+      "dosya": "bulutlar/bulut_5.png",
+      "x": 450,
+      "y": 126,
+      "w": 144,
+      "h": 90
+    },
+    {
+      "dosya": "bulutlar/bulut_6.png",
+      "x": 1308,
+      "y": 138,
+      "w": 165,
+      "h": 66
+    }
+  ],
+  "metin_alanlari": [
+    {
+      "ad": "Tabela yazısı",
+      "anahtar": "shop.sign",
+      "tr": "Cutie Pie Pastanesi",
+      "en": "Cutie Pie Bakery",
+      "x": 667,
+      "y": 150,
+      "w": 587,
+      "h": 104,
+      "font": "Nunito Black",
+      "boyut": 48,
+      "renk": "#FFF4EA",
+      "not": "Tabela resmin içinde, sadece yazıyı ortala"
+    },
+    {
+      "ad": "Kapı levhası",
+      "anahtar": "shop.door_open",
+      "tr": "AÇIK",
+      "en": "OPEN",
+      "x": 916,
+      "y": 546,
+      "w": 114,
+      "h": 51,
+      "font": "Nunito Black",
+      "boyut": 26,
+      "renk": "#3E8E6E"
+    },
+    {
+      "ad": "Mutfak rozeti",
+      "anahtar": "shop.kitchen_ready",
+      "tr": "{0} pasta hazır",
+      "en": "{0} cakes ready",
+      "x": 1458,
+      "y": 414,
+      "w": 190,
+      "h": 54,
+      "arkaplan": "ui/rozet_yesil.png",
+      "boyut": 24,
+      "renk": "#FFFFFF"
+    }
+  ],
+  "ui_yerlesim": [
+    {
+      "ad": "Oyun adı (sol üst)",
+      "x": 42,
+      "y": 32,
+      "w": 199,
+      "h": 51,
+      "tip": "yazı",
+      "boyut": 45,
+      "renk": "#B4536A"
+    },
+    {
+      "ad": "Altın",
+      "x": 1121,
+      "y": 21,
+      "w": 166,
+      "h": 72,
+      "arkaplan": "ui/panel_krem.png",
+      "ikon": "ui/ikon_altin.png"
+    },
+    {
+      "ad": "Pastane puanı",
+      "x": 1305,
+      "y": 21,
+      "w": 381,
+      "h": 72,
+      "arkaplan": "ui/panel_krem.png",
+      "ikon": "ui/ikon_yildiz.png"
+    },
+    {
+      "ad": "Geliştirmeler butonu",
+      "x": 1704,
+      "y": 18,
+      "w": 78,
+      "h": 78,
+      "arkaplan": "ui/daire_pembe.png",
+      "ikon": "ui/ikon_yukari.png"
+    },
+    {
+      "ad": "Ayarlar butonu",
+      "x": 1800,
+      "y": 18,
+      "w": 78,
+      "h": 78,
+      "arkaplan": "ui/daire_mint.png",
+      "ikon": "ui/ikon_ayar.png"
+    },
+    {
+      "ad": "Vitrin · Yakında (kilitli)",
+      "x": 345,
+      "y": 888,
+      "w": 360,
+      "h": 90,
+      "arkaplan": "ui/buton_gri.png",
+      "ikon": "ui/ikon_kilit.png",
+      "boyut": 34,
+      "renk": "#7B6359"
+    },
+    {
+      "ad": "Dükkânı aç",
+      "x": 765,
+      "y": 882,
+      "w": 390,
+      "h": 99,
+      "arkaplan": "ui/buton_pembe.png",
+      "boyut": 42,
+      "renk": "#FFFFFF"
+    },
+    {
+      "ad": "Mutfak",
+      "x": 1215,
+      "y": 888,
+      "w": 360,
+      "h": 90,
+      "arkaplan": "ui/buton_mint.png",
+      "boyut": 36,
+      "renk": "#2F5E4E"
+    },
+    {
+      "ad": "Günlük hedef",
+      "x": 620,
+      "y": 1005,
+      "w": 680,
+      "h": 57,
+      "arkaplan": "ui/panel_krem.png",
+      "boyut": 25,
+      "renk": "#5B3A2E"
+    }
+  ],
+  "ui_9slice": {
+    "not": "Unity Sprite Editor'da Border (Sol, Üst, Sağ, Alt) değerleri. PNG'ler 4x çizildi: Image Type = Sliced ve Pixels Per Unit Multiplier = 2.67 olsun (1920 referansında tasarımdaki kalınlık).",
+    "buton_pembe.png": [
+      100,
+      100,
+      100,
+      156
+    ],
+    "buton_mint.png": [
+      92,
+      92,
+      92,
+      144
+    ],
+    "buton_gri.png": [
+      92,
+      92,
+      92,
+      144
+    ],
+    "buton_sari.png": [
+      92,
+      92,
+      92,
+      144
+    ],
+    "buton_yesil.png": [
+      92,
+      92,
+      92,
+      144
+    ],
+    "panel_krem.png": [
+      100,
+      100,
+      100,
+      132
+    ],
+    "rozet_yesil.png": [
+      70,
+      70,
+      70,
+      110
+    ]
+  },
+  "bulut_notu": "Bulutlar gökyüzü (01) ile kaldırım/dükkân (02-03) arasında durur. İstersen yavaşça sağa kayıp ekrandan çıkınca soldan geri gelsinler."
+}

@@ -19,8 +19,24 @@ namespace CutiePie.UI
         [Tooltip("Yer tutucu bıçağın rengi.")]
         public Color knifeColor = new Color(0.62f, 0.66f, 0.72f, 1f);
 
-        [Tooltip("Bıçağın bir çizgiyi baştan sona kesme süresi (sn).")]
-        [Min(0.01f)] public float knifeDuration = 0.35f;
+        [Header("Sürükle-kes (G26)")]
+        [Tooltip("Kaydırma en az kek çapının bu kadarı uzunlukta olmalı.")]
+        [Range(0.1f, 1f)] public float minSwipeRatio = 0.6f;
+
+        [Tooltip("Kaydırma, kek merkezine en fazla kek yarıçapının bu kadarı uzaktan geçebilir.")]
+        [Range(0f, 1f)] public float maxCenterDistanceRatio = 0.5f;
+
+        [Tooltip("Kaydırmanın açısı çizgiden en fazla bu kadar sapabilir (derece, yön fark etmez).")]
+        [Range(1f, 45f)] public float maxSwipeAngle = 25f;
+
+        [Tooltip("Kesilince pastanın sallanma süresi (sn) ve en büyük açısı (derece).")]
+        [Min(0.01f)] public float shakeDuration = 0.3f;
+
+        [Range(0f, 30f)] public float shakeDegrees = 4f;
+
+        [Header("Uçan dilimler (G26)")]
+        [Tooltip("Tarif id'si → dilim görseli. Kaydı olmayan tarifte ürünün simgesi uçar. Builder yalnızca boş kayıtları doldurur.")]
+        public RecipeSpriteEntry[] sliceSprites = new RecipeSpriteEntry[0];
 
         [Header("Dolap hedefi")]
         [Tooltip("Dilim dolaba inince hedefin büyüme oranı.")]
