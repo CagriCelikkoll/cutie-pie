@@ -21,7 +21,7 @@ namespace CutiePie.Salon
     /// Gerçek görsel oranı korunarak kutunun içine sığar; yer tutucu kutu ise eskisi gibi kutuyu tam doldurur.
     /// boxSize 0 ise ilk kullanımda mevcut görünümden (yer tutucu sprite × ölçek) alınır; böylece eski prefab'lar da çalışır.
     /// Durum görselleri (ör. müşteri modları) aynı referans sprite'ın ölçeğiyle çizilerek boyları zıplamaz.
-    /// 9-slice (SetSliced): yükseklik kutuya oturur, kenarlar oranı korur, yalnızca orta kısım yatayda uzar.
+    /// 9-slice (SetSliced): kutuyu tam doldurur, kenarlar oranı korur, yalnızca orta kısım uzar.
     /// </summary>
     [DisallowMultipleComponent]
     [RequireComponent(typeof(SpriteRenderer))]
@@ -112,8 +112,8 @@ namespace CutiePie.Salon
         }
 
         /// <summary>
-        /// 9-slice çizim: görsel yükseklikte kutuya oturur (kenarlar oranı korur), orta kısım kutu genişliğine uzar.
-        /// Sprite'ta border yoksa görsel yatayda bütün olarak uzar. Sprite Full Rect mesh olmalıdır.
+        /// 9-slice çizim: görsel kutunun dar kenarına oturur (kenarlar oranı korur), orta kısım kutuyu dolduracak kadar uzar.
+        /// Sprite'ta border yoksa görsel bütün olarak uzar. Sprite Full Rect mesh olmalıdır.
         /// </summary>
         public void SetSliced(Sprite sprite, Color color)
         {
@@ -128,21 +128,20 @@ namespace CutiePie.Salon
             }
 
             Vector2 native = sprite.bounds.size;
-            if (native.x <= Mathf.Epsilon || native.y <= Mathf.Epsilon || boxSize.y <= Mathf.Epsilon)
+            if (native.x <= Mathf.Epsilon || native.y <= Mathf.Epsilon || boxSize.x <= Mathf.Epsilon || boxSize.y <= Mathf.Epsilon)
             {
                 return;
             }
 
-            float scale = boxSize.y / native.y;
+            float scale = Mathf.Min(boxSize.x / native.x, boxSize.y / native.y);
             Renderer.drawMode = SpriteDrawMode.Sliced;
-            Renderer.size = new Vector2(Mathf.Max(native.x, boxSize.x / scale), native.y);
+            Renderer.size = boxSize / scale;
             transform.localScale = new Vector3(scale, scale, 1f);
 
-            // Uzatılmış görselin sınırları: pivot'un genişliğe oranı korunur.
+            // Uzatılmış görselin sınırları: pivot'un boyuta oranı korunur.
             Vector2 nativeMin = sprite.bounds.min;
-            float pivotRatioX = native.x > 0f ? -nativeMin.x / native.x : 0.5f;
-            var size = Renderer.size;
-            var center = new Vector3(size.x * (0.5f - pivotRatioX), sprite.bounds.center.y, 0f);
+            Vector2 size = Renderer.size;
+            var center = new Vector3(size.x * (0.5f + nativeMin.x / native.x), size.y * (0.5f + nativeMin.y / native.y), 0f);
             Align(new Bounds(center, new Vector3(size.x, size.y, 0f)), new Vector2(scale, scale));
         }
 

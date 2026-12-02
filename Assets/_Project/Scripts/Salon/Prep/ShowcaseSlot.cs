@@ -17,6 +17,9 @@ namespace CutiePie.Salon
         [Tooltip("Stok 0 iken görünen \"Tükendi\" etiketi (LocalizedText'li TMP nesnesi).")]
         [SerializeField] private GameObject soldOutLabel;
 
+        [Tooltip("Sayının ve \"Tükendi\" etiketinin zemini; ürün yoksa gizlenir.")]
+        [SerializeField] private SpriteRenderer countBadge;
+
         private IShowcaseStock stock;
 
         protected override ServingItemKind ItemKind => ServingItemKind.CakeSlice;
@@ -47,6 +50,11 @@ namespace CutiePie.Salon
         protected override void RefreshState()
         {
             base.RefreshState();
+
+            if (countBadge != null)
+            {
+                countBadge.enabled = Product != null;
+            }
 
             bool soldOut = Product != null && !CanTake;
             if (soldOutLabel != null && soldOutLabel.activeSelf != soldOut)

@@ -12,6 +12,48 @@ namespace CutiePie.Salon
         public Color color;
     }
 
+    /// <summary>Ürünün Salon'daki çizimleri (G27). Boş alanlarda ProductData.icon kullanılır; ortak ürün verisi değişmez.</summary>
+    [System.Serializable]
+    public class ProductArt
+    {
+        public ProductData product;
+
+        [Tooltip("Sipariş balonu, fiş ve tepsideki parça. Boşsa ProductData.icon.")]
+        public Sprite icon;
+
+        [Tooltip("Vitrin / içecek rafındaki görsel. Boşsa icon.")]
+        public Sprite shelfSprite;
+
+        [Tooltip("Masaya servis edilmiş hâli (tabakta dilim, bardak). Boşsa masada tepsi görünür.")]
+        public Sprite servedSprite;
+    }
+
+    /// <summary>Bir müşteri karakterinin ifadeleri (G27). Boş ifadelerde normal görsel kullanılır.</summary>
+    [System.Serializable]
+    public class CustomerLook
+    {
+        [Tooltip("Otururken, sabır yeşilken (yürüme kareleri boşsa yürürken de).")]
+        public Sprite normal;
+
+        [Tooltip("Yerken ve mutlu ayrılırken.")]
+        public Sprite happy;
+
+        [Tooltip("Sabır sarıyken.")]
+        public Sprite impatient;
+
+        [Tooltip("Sabır kırmızıyken ve kızgın ayrılırken.")]
+        public Sprite angry;
+
+        [Tooltip("Yürüme animasyonunun 1. karesi (tam boy; büstle aynı piksel ölçeği).")]
+        public Sprite walk1;
+
+        [Tooltip("Yürüme animasyonunun 2. karesi.")]
+        public Sprite walk2;
+
+        /// <summary>İki yürüme karesi de atanmış mı?</summary>
+        public bool HasWalk => walk1 != null && walk2 != null;
+    }
+
     /// <summary>"Beyaz Arka Planı Temizle" menüsünde tek bir görsel için farklı tolerans (ör. lekeli veya gri arka plan).</summary>
     [System.Serializable]
     public struct ArtCleanupOverride
@@ -98,6 +140,15 @@ namespace CutiePie.Salon
         [Tooltip("Tabak görseli: tepsideki ve masadaki tabak, tabak yığını. Boşsa plateColor renkli kutu.")]
         public Sprite plateSprite;
 
+        [Tooltip("Hazır tepsi yığını çizimi; varsa kopyalar yerine tek parça çizilir.")]
+        public Sprite trayStackSprite;
+
+        [Tooltip("Hazır tabak yığını çizimi; varsa kopyalar yerine tek parça çizilir.")]
+        public Sprite plateStackSprite;
+
+        [Tooltip("Ürünlerin Salon çizimleri; listede olmayan ürün ProductData.icon'u kullanır.")]
+        public List<ProductArt> productArts = new List<ProductArt>();
+
         [Tooltip("Tepsi ve tabak yığınında üst üste çizilen kopya sayısı.")]
         [Min(1)] public int stackVisualCount = 4;
 
@@ -115,47 +166,66 @@ namespace CutiePie.Salon
         [Tooltip("Görseli olmayan hazırlama kutularının (ör. hazırlık tezgâhı) saydamlığı (0-1).")]
         [Range(0f, 1f)] public float prepPlaceholderAlpha = 0.5f;
 
-        [Header("Masa görselleri")]
-        [Tooltip("Boş ve dolu masa. Kilitli masa da bu görseldir, tableLockedTint ile soluklaşır.")]
-        public Sprite tableCleanSprite;
+        [Header("Ekran")]
+        [Tooltip("Her ekran oranında tamamı görünen oynanış alanı (birim). SalonCameraFitter ve BackgroundFitter kullanır.")]
+        public Vector2 designViewSize = new Vector2(19.2f, 10.8f);
 
-        [Tooltip("Kirli masa (içinde tabak ve bardak çizili; görsel varken masadaki tepsi kaldırılır).")]
-        public Sprite tableDirtySprite;
+        [Tooltip("Arka planda oynanışla hizalı kalacak nokta (kapının eşiği; kamera merkezine göre, birim). " +
+                 "Arka plan büyüyünce taşma payı yettiğince yerinde tutulur.")]
+        public Vector2 backgroundFocus = new Vector2(8.06f, 1.44f);
 
-        [Tooltip("Kilitli masanın rengi (soluk / gri).")]
+        [Header("Masa görselleri (masa, sandalye ve müşteri aynı tuvalde çizilidir)")]
+        [Tooltip("Açık masa görselleri; masalara sırayla dağıtılır (Table.Index).")]
+        public List<Sprite> tableSprites = new List<Sprite>();
+
+        [Tooltip("Kilitli masa. Boşsa masa görseli tableLockedTint ile soluk çizilir.")]
+        public Sprite tableLockedSprite;
+
+        [Tooltip("Kilitli masa çizimi yokken masanın rengi (soluk / gri).")]
         public Color tableLockedTint = new Color(0.6f, 0.6f, 0.65f, 0.6f);
 
-        [Tooltip("Masa görselinin sığdığı kutu (birim). Collider (1.8 x 1.1) bundan bağımsızdır.")]
-        public Vector2 tableVisualSize = new Vector2(1.8f, 1.5f);
+        public Sprite chairSprite;
+
+        [Tooltip("Boş masada duran vazo.")]
+        public Sprite tableVaseSprite;
+
+        [Tooltip("Kirli masada masanın üstüne çizilen tabak ve kırıntılar (varken masadaki tepsi kaldırılır).")]
+        public Sprite tableDirtyOverlaySprite;
+
+        [Tooltip("Masa görselinin (tuvalin) sığdığı kutu (birim). Collider (1.8 x 1.1) bundan bağımsızdır.")]
+        public Vector2 tableVisualSize = new Vector2(2.25f, 2.73f);
 
         [Tooltip("Masa görselinin tabanının masa merkezine göre yüksekliği (birim).")]
-        public float tableVisualBottomY = -0.55f;
+        public float tableVisualBottomY = -0.58f;
 
-        [Tooltip("Görselli masada teslim edilen tepsinin masa merkezine göre yeri (masanın üst yüzeyi).")]
+        [Tooltip("Masa üstü parçalarının merkezleri (masa merkezine göre, birim).")]
+        public Vector2 servedPlateOffset = new Vector2(-0.3f, 0.38f);
+        public Vector2 servedDrinkOffset = new Vector2(0.45f, 0.32f);
+        public Vector2 tableVaseOffset = new Vector2(0f, 0.43f);
+        public Vector2 tableDirtyOffset = new Vector2(0f, 0.2f);
+
+        [Tooltip("Servis çizimi olmayan üründe teslim edilen tepsinin masa merkezine göre yeri (masanın üst yüzeyi).")]
         public Vector2 trayOnTableOffset = new Vector2(0f, 0.4f);
 
         [Header("Müşteri görselleri (tüm müşteri tipleri için ortak)")]
-        [Tooltip("Sabır yeşilken; yerken ve mutlu ayrılırken de.")]
-        public Sprite customerHappySprite;
+        [Tooltip("Müşteri karakterleri; her müşteriye rastgele biri verilir.")]
+        public List<CustomerLook> customerLooks = new List<CustomerLook>();
 
-        [Tooltip("Sabır sarıyken.")]
-        public Sprite customerImpatientSprite;
-
-        [Tooltip("Sabır kırmızıyken ve kızgın ayrılırken.")]
-        public Sprite customerAngrySprite;
-
-        [Tooltip("Müşteri görselinin sığdığı kutu (birim). Üç mod görseli mutlu görselin ölçeğiyle çizilir.")]
-        public Vector2 customerVisualSize = new Vector2(1.8f, 1.9f);
+        [Tooltip("Müşteri görselinin (tuvalin) sığdığı kutu (birim). Masa kutusuyla aynı olmalı ki otururken hizalansın.")]
+        public Vector2 customerVisualSize = new Vector2(2.25f, 2.73f);
 
         [Tooltip("Müşteri görselinin tabanının müşteri merkezine (masadaki oturma noktası) göre yüksekliği. " +
-                 "Negatif değer bacakları masanın arkasına saklar.")]
-        public float customerVisualBottomY = -0.9f;
+                 "Masayla hizalı olması için: tableVisualBottomY − SeatPoint yüksekliği (0.95).")]
+        public float customerVisualBottomY = -1.53f;
 
-        [Tooltip("Görselli müşteride sabır barının yüksekliği (başın üstü).")]
-        public float customerPatienceBarOffsetY = 1.2f;
+        [Tooltip("Görselli müşteride sabır barının yüksekliği (oturan başın tepesi ≈ 0.49; bar baş ile balonun arasında).")]
+        public float customerPatienceBarOffsetY = 0.59f;
 
-        [Tooltip("Görselli müşteride sipariş balonunun yüksekliği (sabır barının üstü).")]
-        public float customerBubbleOffsetY = 1.7f;
+        [Tooltip("Görselli müşteride sipariş balonunun yüksekliği (balonun alt kenarı başın ≈ 0.2 üstünde).")]
+        public float customerBubbleOffsetY = 1.04f;
+
+        [Tooltip("Yürüme animasyonunda saniyedeki kare sayısı; 0 ise ilk karede durur.")]
+        [Min(0f)] public float walkFramesPerSecond = 6f;
 
         [Tooltip("Müşteri dokunma alanının (customerTapSize) dikey kayması; alt kenar masanın collider'ına taşmasın.")]
         public float customerTapOffsetY = 0.45f;
@@ -287,6 +357,57 @@ namespace CutiePie.Salon
             }
 
             return product.category == ProductCategory.Drink ? drinkPlaceholderColor : cakePlaceholderColor;
+        }
+
+        /// <summary>Balon, fiş ve tepsideki ürün görseli; yoksa null (yer tutucu).</summary>
+        public Sprite GetProductIcon(ProductData product)
+        {
+            if (product == null)
+            {
+                return null;
+            }
+
+            ProductArt art = FindProductArt(product);
+            return art != null && art.icon != null ? art.icon : product.icon;
+        }
+
+        /// <summary>Raftaki ürün görseli; yoksa GetProductIcon.</summary>
+        public Sprite GetShelfSprite(ProductData product)
+        {
+            ProductArt art = FindProductArt(product);
+            return art != null && art.shelfSprite != null ? art.shelfSprite : GetProductIcon(product);
+        }
+
+        /// <summary>Ürünün masaya servis edilmiş çizimi; yoksa null.</summary>
+        public Sprite GetServedSprite(ProductData product) => FindProductArt(product)?.servedSprite;
+
+        /// <summary>Masanın (sırasına göre) açık görseli; görsel atanmamışsa null.</summary>
+        public Sprite GetTableSprite(int tableIndex) =>
+            tableSprites.Count > 0 ? tableSprites[Mathf.Abs(tableIndex) % tableSprites.Count] : null;
+
+        /// <summary>Rastgele müşteri karakteri; görsel atanmamışsa null.</summary>
+        public CustomerLook GetRandomCustomerLook()
+        {
+            CustomerLook look = customerLooks.Count > 0 ? customerLooks[Random.Range(0, customerLooks.Count)] : null;
+            return look != null && look.normal != null ? look : null;
+        }
+
+        private ProductArt FindProductArt(ProductData product)
+        {
+            if (product == null)
+            {
+                return null;
+            }
+
+            foreach (ProductArt art in productArts)
+            {
+                if (art != null && art.product == product)
+                {
+                    return art;
+                }
+            }
+
+            return null;
         }
 
         /// <summary>Masa durumuna karşılık gelen gövde rengi.</summary>

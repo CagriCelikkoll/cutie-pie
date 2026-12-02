@@ -21,11 +21,25 @@ namespace CutiePie.Salon
         /// <summary>Hazırlama alanında taşınan parçalar (tepsi, tabak, dilim, bardak).</summary>
         public const int PrepItem = 5;
 
-        /// <summary>Görselli müşteri: masanın arkasında oturur gibi görünsün diye masanın hemen altında çizilir.</summary>
-        public const int CustomerBehindTable = 9;
+        /// <summary>Hazırlık tezgâhının çerçevesi (yığınların, tezgâhın ve çöpün arkasında).</summary>
+        public const int PrepFrame = -1;
+
+        // Masa başı, arkadan öne: sandalye → oturan müşteri → masa → masadaki parçalar.
+        public const int Chair = 8;
+
+        /// <summary>Oturan / yiyen görselli müşteri: masanın arkasında.</summary>
+        public const int CustomerSeated = 9;
 
         public const int Table = 10;
         public const int TableLock = 11;
+
+        /// <summary>Masadaki servis tabağı, vazo ve kirli tabak.</summary>
+        public const int TableItem = 12;
+
+        /// <summary>Masadaki bardak (tabağın önünde).</summary>
+        public const int TableItemFront = 13;
+
+        /// <summary>Görselsiz (yer tutucu) müşteri.</summary>
         public const int Customer = 20;
 
         /// <summary>Masaya teslim edilmiş tepsi (müşterinin önünde, balonların altında).</summary>
@@ -33,6 +47,13 @@ namespace CutiePie.Salon
 
         /// <summary>Masa temizlenirken çıkan parıltı (masadaki tabağın üstünde).</summary>
         public const int TableSparkle = 22;
+
+        // Yürüyen müşteriler (23-29): tüm masaların ve masadaki parçaların önünde, balonların altında.
+        private const int CustomerWalkingFirst = 23;
+        private const int CustomerWalkingCount = 7;
+
+        /// <summary>Yürüyen müşterinin sırası; kimliğe göre değişir ki üst üste gelen iki müşteri titremesin.</summary>
+        public static int CustomerWalking(int customerId) => CustomerWalkingFirst + customerId % CustomerWalkingCount;
 
         public const int Overlay = 30;
         public const int OverlayContent = 31;

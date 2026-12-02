@@ -25,8 +25,10 @@ namespace CutiePie.Salon
     /// Otururken dokunulursa SalonEvents.CustomerTapped yayınlar (sipariş fişe düşer); dokunma alanı prefab'taki BoxCollider2D'dir.
     /// Teslim kararını OrderDelivery verir; müşteri yalnızca sonucu oynar (StartEating / RejectOrder).
     /// Round bitince (GameEvents.RoundEnded) olduğu yerde donar: yürümez, sabrı akmaz, dokunma yok sayılır.
-    /// Görünüm: SalonSettings'te mod görselleri varsa sabra göre mutlu → sabırsız → kızgın (tüm tipler için ortak);
-    /// yoksa CustomerTypeData.sprite ya da tipin yer tutucu rengi.
+    /// Görünüm: SalonSettings.customerLooks'tan rastgele bir karakter; sabra göre normal → sabırsız → kızgın, yerken mutlu.
+    /// Karakter yoksa CustomerTypeData.sprite ya da tipin yer tutucu rengi.
+    /// Sıralama: yürürken masaların önünde, otururken ve yerken kendi masasının arkasında çizilir.
+    /// Yürürken iki kareli tam boy çizim oynar (walkFramesPerSecond), oturunca büst görseline dönülür.
     /// </summary>
     public class Customer : MonoBehaviour, IPointerClickHandler
     {
@@ -40,6 +42,8 @@ namespace CutiePie.Salon
         private float eatTimeLeft;
         private float shakeTimeLeft;
         private Vector3 bodyBasePosition;
+        private float walkTime;
+        private CustomerLook look;
         private bool initialized;
 
         /// <summary>Round bitti; müşteri olduğu yerde durur.</summary>
@@ -81,6 +85,8 @@ namespace CutiePie.Salon
             {
                 bodyBasePosition = body.transform.localPosition;
             }
+
+            UpdateWalk();
 
             if (orderBubble != null)
             {
@@ -125,6 +131,7 @@ namespace CutiePie.Salon
                         return;
                     }
 
+                    UpdateWalk();
                     if (MoveTowards(Table.SeatPoint.position))
                     {
                         Sit();
@@ -161,6 +168,7 @@ namespace CutiePie.Salon
 
                 case CustomerState.LeavingAngry:
                 case CustomerState.LeavingHappy:
+                    UpdateWalk();
                     if (MoveTowards(exitPosition))
                     {
                         Destroy(gameObject);
@@ -182,6 +190,8 @@ namespace CutiePie.Salon
         private void Sit()
         {
             State = CustomerState.Seated;
+            StopWalk();
+            ApplySortOrder();
 
             if (orderBubble != null)
             {
@@ -226,6 +236,7 @@ namespace CutiePie.Salon
         private void LeaveHappy()
         {
             State = CustomerState.LeavingHappy;
+            ApplySortOrder();
 
             // Masa kirli kalır (boş tabak); oyuncu dokunarak temizler.
             if (Table != null)
@@ -264,6 +275,7 @@ namespace CutiePie.Salon
         private void LeaveAngry()
         {
             State = CustomerState.LeavingAngry;
+            ApplySortOrder();
             StopShake();
             HideOverlays();
             SetMood(Mood.Angry);
@@ -307,19 +319,67 @@ namespace CutiePie.Salon
 
         // --- Görünüm ---
 
-        /// <summary>Müşterinin yüz ifadesi; görselli müşteride sabır barının rengiyle aynı eşiklerle değişir.</summary>
+        /// <summary>Müşterinin yüz ifadesi; otururken sabır barının rengiyle aynı eşiklerle değişir.</summary>
         private enum Mood
         {
             None = 0,
-            Happy = 1,
-            Impatient = 2,
-            Angry = 3
+            Normal = 1,
+            Happy = 2,
+            Impatient = 3,
+            Angry = 4
         }
 
         private Mood mood = Mood.None;
 
-        /// <summary>SalonSettings'te müşteri mod görselleri atanmış mı? (Tüm tipler için ortak; CustomerTypeData.sprite'tan önce gelir.)</summary>
-        private bool HasMoodArt => settings != null && settings.customerHappySprite != null;
+        /// <summary>Müşteriye karakter görseli verildi mi? (Tüm tipler için ortak; CustomerTypeData.sprite'tan önce gelir.)</summary>
+        private bool HasMoodArt => look != null;
+
+        // Yürüyen müşteri masaların önünde, oturan masasının arkasında (yalnızca görselli müşteri).
+        private void ApplySortOrder()
+        {
+            if (body == null || !HasMoodArt)
+            {
+                return;
+            }
+
+            bool atTable = State == CustomerState.Seated || State == CustomerState.Eating;
+            body.sortingOrder = atTable ? SalonSortOrder.CustomerSeated : SalonSortOrder.CustomerWalking(Id);
+        }
+
+        // İki kareli yürüme: yalnızca gövde görseli değişir, müşterinin konumu ve yürüme süresi değişmez.
+        // Yürüme kareleri yoksa büst görseli kalır.
+        private void UpdateWalk()
+        {
+            if (body == null || !HasMoodArt || !look.HasWalk)
+            {
+                return;
+            }
+
+            bool firstFrame = (int)(walkTime * settings.walkFramesPerSecond) % 2 == 0;
+            walkTime += Time.deltaTime;
+            Sprite frame = firstFrame ? look.walk1 : look.walk2;
+            if (body.sprite != frame)
+            {
+                DrawBody(frame);
+            }
+        }
+
+        // Yürüme karesinden büste döner (oturunca).
+        private void StopWalk()
+        {
+            walkTime = 0f;
+            mood = Mood.None;
+            SetMood(Mood.Normal);
+        }
+
+        // Tüm ifadeler ve yürüme kareleri normal görselin ölçeğiyle çizilir; taban hizalı olduğu için ayaklar yerinde kalır.
+        private void DrawBody(Sprite sprite)
+        {
+            SpriteFitter.GetOrAdd(body).Set(sprite, Color.white, true, look.normal);
+
+            // Boyu farklı görselde gövdenin konumu değişir; sallanma yeni konumdan hesaplanır.
+            bodyBasePosition = body.transform.localPosition;
+        }
 
         private void ApplyAppearance()
         {
@@ -328,11 +388,12 @@ namespace CutiePie.Salon
                 return;
             }
 
+            look = settings != null ? settings.GetRandomCustomerLook() : null;
             if (HasMoodArt)
             {
                 ApplyArtLayout();
                 mood = Mood.None;
-                SetMood(Mood.Happy);
+                SetMood(Mood.Normal);
                 return;
             }
 
@@ -353,14 +414,14 @@ namespace CutiePie.Salon
         }
 
         /// <summary>
-        /// Görselli müşteri yerleşimi (SalonSettings): tam boy görsel tabanı oturma noktasının altında, masanın arkasında
-        /// çizilir (bacaklar masanın arkasında kalır); sabır barı ve balon başın üstüne taşınır.
+        /// Görselli müşteri yerleşimi (SalonSettings): görsel masa ve sandalyeyle aynı tuvalde olduğu için oturunca
+        /// onlarla hizalanır; sabır barı ve balon başın üstüne taşınır.
         /// </summary>
         private void ApplyArtLayout()
         {
             Vector2 size = settings.customerVisualSize;
             SpriteFitter.GetOrAdd(body).Configure(size, new Vector2(0f, settings.customerVisualBottomY + size.y * 0.5f), FitAlignment.Bottom);
-            body.sortingOrder = SalonSortOrder.CustomerBehindTable;
+            ApplySortOrder();
 
             if (patienceBar != null)
             {
@@ -373,7 +434,7 @@ namespace CutiePie.Salon
             }
         }
 
-        /// <summary>Otururken sabır oranına göre ifade: yeşil mutlu, sarı sabırsız, kırmızı kızgın.</summary>
+        /// <summary>Otururken sabır oranına göre ifade: yeşil normal, sarı sabırsız, kırmızı kızgın.</summary>
         private void UpdateMoodFromPatience()
         {
             if (!HasMoodArt)
@@ -392,7 +453,7 @@ namespace CutiePie.Salon
             }
             else
             {
-                SetMood(Mood.Happy);
+                SetMood(Mood.Normal);
             }
         }
 
@@ -404,19 +465,20 @@ namespace CutiePie.Salon
             }
 
             mood = newMood;
-            Sprite happy = settings.customerHappySprite;
-            Sprite sprite = happy;
-            if (newMood == Mood.Impatient && settings.customerImpatientSprite != null)
+            Sprite sprite = null;
+            switch (newMood)
             {
-                sprite = settings.customerImpatientSprite;
-            }
-            else if (newMood == Mood.Angry && settings.customerAngrySprite != null)
-            {
-                sprite = settings.customerAngrySprite;
+                case Mood.Happy: sprite = look.happy; break;
+                case Mood.Impatient: sprite = look.impatient; break;
+                case Mood.Angry: sprite = look.angry; break;
             }
 
-            // Üç ifade mutlu görselin ölçeğiyle çizilir; taban hizalı olduğu için konum değişmez (sallanma bozulmaz).
-            SpriteFitter.GetOrAdd(body).Set(sprite, Color.white, true, happy);
+            if (sprite == null)
+            {
+                sprite = look.normal;
+            }
+
+            DrawBody(sprite);
         }
     }
 }

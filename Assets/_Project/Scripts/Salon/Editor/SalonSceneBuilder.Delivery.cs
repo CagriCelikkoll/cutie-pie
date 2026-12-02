@@ -64,6 +64,9 @@ namespace CutiePie.Salon.Editor
             managerSo.FindProperty("delivery").objectReferenceValue = delivery;
             managerSo.ApplyModifiedProperties();
 
+            // Yeniden üretilen GoldPopup yer tutucuyla gelir; çizimi yeniden takılır.
+            ApplyCizimAssets();
+
             EditorSceneManager.MarkSceneDirty(root.gameObject.scene);
             Selection.activeGameObject = deliveryTf.gameObject;
             Debug.Log("[SalonSceneBuilder] Teslim kuruldu. Sahneyi kaydetmeyi unutmayın (Ctrl+S).");

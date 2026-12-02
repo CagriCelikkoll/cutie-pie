@@ -7,15 +7,14 @@ namespace CutiePie.Salon.Editor
     /// <summary>
     /// Yalnızca editörde: Salon görsellerini verilere atar ve arka planı kurar.
     /// - Ürünler (Data/Products): Items'taki dosya adı ürün kimliğine (ProductData.id) eşitse yalnızca icon alanı yazılır.
-    /// - SalonSettings: tepsi, tabak, arka plan, masa, müşteri modları, vitrin, içecek tezgâhı ve çöp görselleri.
+    /// - SalonSettings: tepsi, tabak, arka plan, vitrin, içecek tezgâhı ve çöp görselleri.
     ///   Beyaz arka planlı görsellerin temizlenmiş "_cut" kopyaları kullanılır (Beyaz Arka Planı Temizle menüsü üretir).
-    /// Görseli bulunmayan alanlara dokunulmaz; tekrar çalıştırılabilir.
+    /// Yalnızca boş alanlar doldurulur; güncel çizimleri (Art/Cizim) SalonSceneBuilder.Cizim.cs takar. Görseli bulunmayan alanlara dokunulmaz; tekrar çalıştırılabilir.
     /// </summary>
     public static partial class SalonSceneBuilder
     {
         private const string ArtFolder = "Assets/_Project/Art/Salon";
         private const string ItemArtFolder = ArtFolder + "/Items";
-        private const string CustomerArtFolder = ArtFolder + "/Customers";
         private const string BackgroundArtPath = ArtFolder + "/Background/salon_background.png";
         private const string ProductDataFolder = "Assets/_Project/Data/Products";
         private const string TrayArtName = "tray";
@@ -36,7 +35,7 @@ namespace CutiePie.Salon.Editor
                 }
 
                 Sprite sprite = LoadSpriteAt(ItemPath(product.id));
-                if (sprite == null || product.icon == sprite)
+                if (sprite == null || product.icon != null)
                 {
                     continue;
                 }
@@ -53,19 +52,11 @@ namespace CutiePie.Salon.Editor
             assigned += AssignSettingsSprite(settings, ItemPath(TrayArtName), s => s.traySprite, (s, v) => s.traySprite = v);
             assigned += AssignSettingsSprite(settings, ItemPath(PlateArtName), s => s.plateSprite, (s, v) => s.plateSprite = v);
             assigned += AssignSettingsSprite(settings, BackgroundArtPath, s => s.backgroundSprite, (s, v) => s.backgroundSprite = v);
-            assigned += AssignSettingsSprite(settings, CutItemPath("table_clean"), s => s.tableCleanSprite, (s, v) => s.tableCleanSprite = v);
-            assigned += AssignSettingsSprite(settings, CutItemPath("table_dirty"), s => s.tableDirtySprite, (s, v) => s.tableDirtySprite = v);
             assigned += AssignSettingsSprite(settings, CutItemPath(SalonArtPostprocessor.ShowcaseCabinetName),
                 s => s.showcaseCabinetSprite, (s, v) => s.showcaseCabinetSprite = v);
             assigned += AssignSettingsSprite(settings, CutItemPath(SalonArtPostprocessor.DrinkCounterName),
                 s => s.drinkCounterSprite, (s, v) => s.drinkCounterSprite = v);
             assigned += AssignSettingsSprite(settings, CutItemPath("trash_bin"), s => s.trashBinSprite, (s, v) => s.trashBinSprite = v);
-            assigned += AssignSettingsSprite(settings, CutCustomerPath("customer_happy"),
-                s => s.customerHappySprite, (s, v) => s.customerHappySprite = v);
-            assigned += AssignSettingsSprite(settings, CutCustomerPath("customer_impatient"),
-                s => s.customerImpatientSprite, (s, v) => s.customerImpatientSprite = v);
-            assigned += AssignSettingsSprite(settings, CutCustomerPath("customer_angry"),
-                s => s.customerAngrySprite, (s, v) => s.customerAngrySprite = v);
 
             AssetDatabase.SaveAssets();
             Debug.Log($"[SalonSceneBuilder] Görsel atama bitti: {assigned} alan güncellendi. " +
@@ -109,7 +100,8 @@ namespace CutiePie.Salon.Editor
                 return 0;
             }
 
-            if (getter(settings) == sprite)
+            // Dolu alan (ör. G27 çizimi) eski görselle ezilmez.
+            if (getter(settings) != null)
             {
                 return 0;
             }
@@ -124,8 +116,6 @@ namespace CutiePie.Salon.Editor
         private static string ItemPath(string fileName) => $"{ItemArtFolder}/{fileName}.png";
 
         private static string CutItemPath(string baseName) => $"{ItemArtFolder}/{baseName}{SalonArtPostprocessor.CutSuffix}.png";
-
-        private static string CutCustomerPath(string baseName) => $"{CustomerArtFolder}/{baseName}{SalonArtPostprocessor.CutSuffix}.png";
 
         /// <summary>Görselin sprite'ı (içe aktarıcı kırptığı görsellerde sprite alt varlıktır).</summary>
         private static Sprite LoadSpriteAt(string path)

@@ -4,7 +4,7 @@ namespace CutiePie.Salon
 {
     /// <summary>
     /// Salon arka planı: SalonSettings.backgroundSprite'ı kameranın görüş alanını tamamen kaplayacak şekilde
-    /// ölçekler ve kameranın ortasına koyar. Ekran oranı görselden genişse (ör. 20:9 telefon) üst/alt kırpılır,
+    /// ölçekler; SalonSettings.backgroundFocus noktası (kapı) oynanışla olabildiğince hizalı kalır. Ekran oranı görselden genişse (ör. 20:9 telefon) üst/alt kırpılır,
     /// darsa yanlar kırpılır; boşluk kalmaz. Ekran boyutu veya kamera değişince yeniden sığdırılır.
     /// Görsel atanmamışsa hiçbir şey çizilmez.
     /// </summary>
@@ -82,7 +82,23 @@ namespace CutiePie.Salon
 
             Vector3 camPos = cam.transform.position;
             Vector3 offset = sprite.bounds.center * scale;
-            transform.position = new Vector3(camPos.x - offset.x, camPos.y - offset.y, transform.position.z);
+            Vector2 shift = GetFocusShift(size, scale, new Vector2(viewWidth, viewHeight));
+            transform.position = new Vector3(camPos.x - offset.x + shift.x, camPos.y - offset.y + shift.y, transform.position.z);
+        }
+
+        // Görsel tasarım boyundan büyük çizilince odak (kapı eşiği) kayar; taşma payı kadar geri kaydırılır, boşluk kalmaz.
+        private Vector2 GetFocusShift(Vector2 size, float scale, Vector2 view)
+        {
+            Vector2 design = settings.designViewSize;
+            float designScale = Mathf.Max(design.x / size.x, design.y / size.y);
+            if (designScale <= Mathf.Epsilon)
+            {
+                return Vector2.zero;
+            }
+
+            Vector2 shift = settings.backgroundFocus * (1f - scale / designScale);
+            Vector2 slack = Vector2.Max(Vector2.zero, (size * scale - view) * 0.5f);
+            return new Vector2(Mathf.Clamp(shift.x, -slack.x, slack.x), Mathf.Clamp(shift.y, -slack.y, slack.y));
         }
 
         private Camera GetCamera() => targetCamera != null ? targetCamera : Camera.main;

@@ -55,8 +55,8 @@ namespace CutiePie.Salon.Editor
         private static readonly Vector2 ShelfSlotColliderSize = new Vector2(1.2f, 1.9f);
         private const float ShelfIconSize = 1f;
         private const float ShelfIconOffsetY = 0.2f;
-        private const float ShelfCountOffsetY = -0.65f;
-        private const float ShelfCountFontSize = 4.5f;
+        private const float ShelfCountOffsetY = -0.78f;
+        private const float ShelfCountFontSize = 3f;
         private static readonly Vector2 ShelfCountRectSize = new Vector2(1.2f, 0.5f);
         private static readonly Color ShelfCountColor = new Color(0.3f, 0.2f, 0.15f, 1f);
 
@@ -189,6 +189,10 @@ namespace CutiePie.Salon.Editor
 
             EnsureCustomerTapCollider(settings);
             WireSalonRoundPrep(root, stock, cakeShelf, drinkShelf, readyTrayStation);
+
+            // Yeniden üretilen prefab ve oklar yer tutucuyla gelir; çizimler (G27) yeniden takılır.
+            ApplyCizimAssets();
+            ApplyCizimScene(root);
 
             EditorSceneManager.MarkSceneDirty(root.gameObject.scene);
             Selection.activeGameObject = prepArea.gameObject;
@@ -407,6 +411,11 @@ namespace CutiePie.Salon.Editor
             so.FindProperty("cakeShelf").objectReferenceValue = cakeShelf;
             so.FindProperty("drinkShelf").objectReferenceValue = drinkShelf;
             so.FindProperty("readyTrayStation").objectReferenceValue = readyTrayStation;
+
+            // Fiş 4. adımda yeniden üretilir; tezgâhla birlikte yeniden bağlanmazsa round başında temizlenmez.
+            Transform prepArea = root.Find("PrepArea");
+            so.FindProperty("prepCounter").objectReferenceValue = FindPrepComponent<PrepCounter>(prepArea, BoxPrepCounter);
+            so.FindProperty("orderTicket").objectReferenceValue = FindPrepComponent<OrderTicket>(prepArea, OrderTicketName);
             so.ApplyModifiedProperties();
         }
 

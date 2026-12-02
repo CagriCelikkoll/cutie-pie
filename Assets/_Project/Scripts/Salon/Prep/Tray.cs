@@ -103,6 +103,15 @@ namespace CutiePie.Salon
             Item.SortingGroup.sortingOrder = sortingOrder;
         }
 
+        /// <summary>Tepsi ve içindekilerin görselini açar/kapatır (masada servis çizimi gösterilirken gizlenir); nesneler kalır.</summary>
+        public void SetVisible(bool visible)
+        {
+            foreach (SpriteRenderer part in GetComponentsInChildren<SpriteRenderer>(true))
+            {
+                part.enabled = visible;
+            }
+        }
+
         // --- İçerik (IDropTarget) ---
 
         /// <summary>Bu türde bir parça şu an tepsiye konabilir mi? Kaynaklar parça üretmeden önce sorar.</summary>

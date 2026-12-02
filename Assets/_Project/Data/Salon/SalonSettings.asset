@@ -42,28 +42,70 @@ MonoBehaviour:
   customerTapSize: {x: 1.3, y: 1.6}
   trayColor: {r: 0.7, g: 0.5, b: 0.35, a: 1}
   plateColor: {r: 1, g: 1, b: 1, a: 1}
-  traySprite: {fileID: 816201812, guid: 0500106c05810b74b92e0cfe82aa8a5b, type: 3}
-  plateSprite: {fileID: 1750870238, guid: c1c96242a91361847b23d5d55e7d47d7, type: 3}
+  traySprite: {fileID: 21300000, guid: b26faf5aaeeedbe40bc9b17bb5e59edb, type: 3}
+  plateSprite: {fileID: 21300000, guid: d44b9aebc4443584eb87b449886819e1, type: 3}
+  trayStackSprite: {fileID: 21300000, guid: f7c0764770cd9fd4885238019abe0487, type: 3}
+  plateStackSprite: {fileID: 21300000, guid: 8a943202189fba442873e01058f7344c, type: 3}
+  productArts:
+  - product: {fileID: 11400000, guid: 6afbe83e4d548ef45a582eaf31cde3eb, type: 2}
+    icon: {fileID: 21300000, guid: 43bab16241c252e4499fd7e40becadfd, type: 3}
+    shelfSprite: {fileID: 0}
+    servedSprite: {fileID: 21300000, guid: da7b9715308a2d745ba2b54c1bf3eb27, type: 3}
+  - product: {fileID: 11400000, guid: 0c4c9612b8ef1c94f854d507521ac51e, type: 2}
+    icon: {fileID: 21300000, guid: 62d4f9c7b978cf74a814a5fc0b672500, type: 3}
+    shelfSprite: {fileID: 0}
+    servedSprite: {fileID: 21300000, guid: dd8fc08e951dc75438603f5d9f91dce8, type: 3}
+  - product: {fileID: 11400000, guid: d168ad4e90e7ab341bc2a7c5114db104, type: 2}
+    icon: {fileID: 21300000, guid: 31e2fe04d75e64e418a223a4d8435c2e, type: 3}
+    shelfSprite: {fileID: 21300000, guid: d31ebd5c79180904aa94a4714b3bb017, type: 3}
+    servedSprite: {fileID: 21300000, guid: 31e2fe04d75e64e418a223a4d8435c2e, type: 3}
+  - product: {fileID: 11400000, guid: 88b49dd8340a6dc41930efdb4f126ace, type: 2}
+    icon: {fileID: 21300000, guid: 05d0105e74f64b349a86c2400cf6c10e, type: 3}
+    shelfSprite: {fileID: 21300000, guid: 510fdef66ea803449ba36b4a42e0467b, type: 3}
+    servedSprite: {fileID: 21300000, guid: 05d0105e74f64b349a86c2400cf6c10e, type: 3}
   stackVisualCount: 4
   stackVisualStep: {x: 0, y: 0.12}
-  backgroundSprite: {fileID: 21300000, guid: a0aca47204049664cb0e7255fae891ce, type: 3}
-  showcaseCabinetSprite: {fileID: -314449760, guid: b0dc034be225726418b1af670a7f373d, type: 3}
-  drinkCounterSprite: {fileID: -1338550211, guid: 8e454505c8b51f64992e48e6a88a3128, type: 3}
-  trashBinSprite: {fileID: 1062547163, guid: 12b331edb237aec4ba390f3c2524c607, type: 3}
+  backgroundSprite: {fileID: 21300000, guid: 7dacee1827bc26941a4ca6f00dfa365c, type: 3}
+  showcaseCabinetSprite: {fileID: 21300000, guid: 68cf57600ff61fd49b3854060a40a47c, type: 3}
+  drinkCounterSprite: {fileID: 21300000, guid: 7ba2e0246f1d72143a0a36cf2a6b4dfa, type: 3}
+  trashBinSprite: {fileID: 21300000, guid: be41cf09bf08b1345ad96068449b7e37, type: 3}
   prepPlaceholderAlpha: 0.5
-  tableCleanSprite: {fileID: -40993148, guid: 708ffe22c4bbef84c810917ce339694f, type: 3}
-  tableDirtySprite: {fileID: 493298864, guid: 4ce9c65f51607c44e9b9b65bc428d532, type: 3}
+  designViewSize: {x: 19.2, y: 10.8}
+  backgroundFocus: {x: 8.06, y: 1.44}
+  tableSprites:
+  - {fileID: 21300000, guid: 6dc3c0d0cd296c440bfd31b1989cdf0f, type: 3}
+  - {fileID: 21300000, guid: 5c02fc5e0044fcb44ad31a13879492f3, type: 3}
+  - {fileID: 21300000, guid: d44fc3637b594334089df00731fede5e, type: 3}
+  tableLockedSprite: {fileID: 21300000, guid: 7da1cbc6d865fc146908f9ad7e86406f, type: 3}
   tableLockedTint: {r: 0.6, g: 0.6, b: 0.65, a: 0.6}
-  tableVisualSize: {x: 1.8, y: 1.5}
-  tableVisualBottomY: -0.55
+  chairSprite: {fileID: 21300000, guid: 31626e6931550fd4ca0b6e3f81755bda, type: 3}
+  tableVaseSprite: {fileID: 21300000, guid: aa57bf67c1ed8dd48b592bd92d783d02, type: 3}
+  tableDirtyOverlaySprite: {fileID: 21300000, guid: 2ad15b153410104458a4019ad085db35, type: 3}
+  tableVisualSize: {x: 2.25, y: 2.73}
+  tableVisualBottomY: -0.58
+  servedPlateOffset: {x: -0.3, y: 0.38}
+  servedDrinkOffset: {x: 0.45, y: 0.32}
+  tableVaseOffset: {x: 0, y: 0.43}
+  tableDirtyOffset: {x: 0, y: 0.2}
   trayOnTableOffset: {x: 0, y: 0.4}
-  customerHappySprite: {fileID: -81225718, guid: ebda8df47542e1d4287161491a87b7a1, type: 3}
-  customerImpatientSprite: {fileID: 1141305469, guid: 8edfc8b680c6d3440956fbd42f3c175f, type: 3}
-  customerAngrySprite: {fileID: 246040446, guid: e98547bc9aedf2447a54b06d725cd629, type: 3}
-  customerVisualSize: {x: 1.8, y: 1.9}
-  customerVisualBottomY: -0.9
-  customerPatienceBarOffsetY: 1.2
-  customerBubbleOffsetY: 1.7
+  customerLooks:
+  - normal: {fileID: 21300000, guid: 7dcf7327c2ec7ed4890eb1653a7a2892, type: 3}
+    happy: {fileID: 21300000, guid: 0ecfedb2d4a243e4a880e7ffa464138e, type: 3}
+    impatient: {fileID: 21300000, guid: c837090ebc647f94b979b6527a2bfef0, type: 3}
+    angry: {fileID: 21300000, guid: c408566a4561e2f41ad9e8e6bf438dbf, type: 3}
+    walk1: {fileID: 21300000, guid: 20ed73d39cd0e034ba300662ccf71151, type: 3}
+    walk2: {fileID: 21300000, guid: 636d609899907d0439e9d4850dc14fd3, type: 3}
+  - normal: {fileID: 21300000, guid: 3a569907ddb11884b8e7976dd878fa82, type: 3}
+    happy: {fileID: 21300000, guid: b33ffbc731cfe4a4299b94016fc1bf83, type: 3}
+    impatient: {fileID: 21300000, guid: 7687f8a21229034488725de6955fb280, type: 3}
+    angry: {fileID: 21300000, guid: de6a5101a82df50498cc83a38a6bcee0, type: 3}
+    walk1: {fileID: 21300000, guid: ecc16fbe05596854a8a083b7ee4656a9, type: 3}
+    walk2: {fileID: 21300000, guid: 9d640061047890d41ba47c259978b55e, type: 3}
+  customerVisualSize: {x: 2.25, y: 2.73}
+  customerVisualBottomY: -1.53
+  customerPatienceBarOffsetY: 0.59
+  customerBubbleOffsetY: 1.04
+  walkFramesPerSecond: 6
   customerTapOffsetY: 0.45
   ticketTickColor: {r: 0.3, g: 0.75, b: 0.35, a: 1}
   slotEmptyAlpha: 0.35

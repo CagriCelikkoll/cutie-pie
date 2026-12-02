@@ -119,9 +119,10 @@ namespace CutiePie.Salon
             }
 
             // Gerçek görsel yuvanın ikon kutusuna oranı korunarak sığar; yer tutucu kutuyu doldurur.
-            if (Product.icon != null)
+            Sprite art = settings != null ? settings.GetShelfSprite(Product) : Product.icon;
+            if (art != null)
             {
-                SpriteFitter.Apply(icon, Product.icon, Color.white, true);
+                SpriteFitter.Apply(icon, art, Color.white, true);
             }
             else
             {

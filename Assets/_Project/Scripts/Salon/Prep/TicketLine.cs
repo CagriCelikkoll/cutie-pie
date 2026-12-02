@@ -29,9 +29,10 @@ namespace CutiePie.Salon
                     placeholderCached = true;
                 }
 
-                if (product.icon != null)
+                Sprite art = settings != null ? settings.GetProductIcon(product) : product.icon;
+                if (art != null)
                 {
-                    SpriteFitter.Apply(icon, product.icon, Color.white, true);
+                    SpriteFitter.Apply(icon, art, Color.white, true);
                 }
                 else
                 {
