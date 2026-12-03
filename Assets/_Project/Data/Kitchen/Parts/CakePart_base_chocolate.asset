@@ -15,5 +15,5 @@ MonoBehaviour:
   type: 0
   id: base_chocolate
   color: {r: 0.41960785, g: 0.24313726, b: 0.14901961, a: 1}
-  sprite: {fileID: 0}
+  sprite: {fileID: 21300000, guid: ce1318284f47b8244be1e9f3ec0c3985, type: 3}
   nameKey: order.part.base_chocolate
