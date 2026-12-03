@@ -7,47 +7,149 @@ using UnityEngine.UI;
 namespace CutiePie.Kitchen
 {
     /// <summary>
-    /// Mutfak sahnesinin ana ekranı: "Pastaneye dön" butonu ve paneller arası bağlantı.
-    /// Fırın paneli (G19), sipariş panosu (G20) ve geliştirme mağazası kendi Canvas'ı olan prefab örnekleri olarak sahnenin
-    /// kökündedir; KitchenCanvas'taki OvenPanelSlot / OrderBoardSlot yalnızca yerleşim kılavuzudur (görüntüleri kapalı).
-    /// Kilitli fırında "Geliştirmeyle aç" (OvenPanel.UnlockRequested) geliştirme mağazasını Ek Fırın kartına odaklanarak açar
-    /// (UpgradesPanel.Open(UpgradeIds.ExtraOven)).
-    /// UnlockRequested düz bir C# olayı olduğu için bağlantı Inspector'dan değil buradan kurulur.
+    /// Mutfak sahnesinin akışı. Paneller kendi Canvas'ı olan prefab örnekleridir; birbirlerini bilmezler, buradan bağlanırlar:
+    /// - Pasta Dolabı RecipeChosen → CounterPanel.Begin; başarılıysa dolap gizlenir.
+    /// - Tezgâh BakingStarted / Cancelled → dolap gösterilir. UnlockRequested → geliştirme mağazası (Ek Fırın kartı).
+    /// - Dolap "Çıkar" → DecorateAndSliceCollectHandler → CakeFinishPanel; Opened → dolap gizlenir, Closed → gösterilir.
+    /// - "Siparişler" butonu sipariş panosunu (ve arkasındaki tıklama kesen zemini) açıp kapatır.
+    /// Üst bar (geri, altın, Siparişler) dolapta ve pano açıkken görünür; tezgâh ya da Süsle/Dilimle açıkken gizlenir
+    /// (o ekranların kendi üst barı vardır).
+    /// Canvas sırası sahnededir: zemin 0, dolap/tezgâh 5, süsle 6, pano zemini 10, pano 11, üst bar 12, CakeBuilder 13, mağaza 20.
     /// </summary>
     public class KitchenScreen : MonoBehaviour
     {
+        [Header("Üst bar")]
+        [Tooltip("Kendi iç Canvas'ı olan üst bar; tezgâh ve Süsle/Dilimle açıkken gizlenir.")]
+        [SerializeField] private GameObject topBar;
+
         [SerializeField] private Button backButton;
 
-        [Tooltip("Sahnedeki fırın paneli örneği.")]
-        [SerializeField] private OvenPanel ovenPanel;
+        [Tooltip("Sipariş panosunu açıp kapatır.")]
+        [SerializeField] private Button ordersButton;
 
-        [Tooltip("Sahnedeki geliştirme mağazası örneği; kilitli fırına dokununca açılır.")]
+        [Header("Akış (sahnedeki prefab örnekleri)")]
+        [SerializeField] private CakeCabinetPanel cabinet;
+        [SerializeField] private CounterPanel counter;
+        [SerializeField] private CakeFinishPanel finish;
+
+        [Tooltip("Kilitli fırına dokununca açılır.")]
         [SerializeField] private UpgradesPanel upgradesPanel;
 
-        private void Awake() => backButton.onClick.AddListener(HandleBack);
+        [Header("Siparişler")]
+        [Tooltip("Kapalı kaydedilir.")]
+        [SerializeField] private OrderBoard orderBoard;
 
-        private void OnDestroy() => backButton.onClick.RemoveListener(HandleBack);
+        [Tooltip("Panonun arkasındaki tam ekran zemin (tıklamayı keser); kapalı kaydedilir.")]
+        [SerializeField] private GameObject ordersBackdrop;
+
+        /// <summary>Sipariş panosu açık mı.</summary>
+        public bool OrdersOpen => orderBoard != null && orderBoard.gameObject.activeSelf;
+
+        // ------------------------------------------------------------------ Yaşam döngüsü
+
+        private void Awake()
+        {
+            LogIfMissing(topBar, nameof(topBar));
+            LogIfMissing(backButton, nameof(backButton));
+            LogIfMissing(ordersButton, nameof(ordersButton));
+            LogIfMissing(cabinet, nameof(cabinet));
+            LogIfMissing(counter, nameof(counter));
+            LogIfMissing(finish, nameof(finish));
+            LogIfMissing(upgradesPanel, nameof(upgradesPanel));
+            LogIfMissing(orderBoard, nameof(orderBoard));
+            LogIfMissing(ordersBackdrop, nameof(ordersBackdrop));
+        }
 
         private void OnEnable()
         {
-            if (ovenPanel == null || upgradesPanel == null)
+            if (backButton != null)
             {
-                Debug.LogWarning("[KitchenScreen] OvenPanel veya UpgradesPanel atanmamış; kilitli fırın geliştirmeleri açamaz.", this);
-                return;
+                backButton.onClick.AddListener(HandleBack);
             }
 
-            // Çift abonelik olmasın diye önce çıkarılır (OnEnable üst üste çağrılsa da tek abonelik kalır).
-            ovenPanel.UnlockRequested -= HandleUnlockRequested;
-            ovenPanel.UnlockRequested += HandleUnlockRequested;
+            if (ordersButton != null)
+            {
+                ordersButton.onClick.AddListener(ToggleOrders);
+            }
+
+            if (cabinet != null)
+            {
+                cabinet.RecipeChosen += HandleRecipeChosen;
+            }
+
+            if (counter != null)
+            {
+                counter.BakingStarted += HandleCounterClosed;
+                counter.Cancelled += HandleCounterClosed;
+                counter.UnlockRequested += HandleUnlockRequested;
+            }
+
+            if (finish != null)
+            {
+                finish.Opened += HandleFinishOpened;
+                finish.Closed += HandleFinishClosed;
+            }
         }
 
         private void OnDisable()
         {
-            if (ovenPanel != null)
+            if (backButton != null)
             {
-                ovenPanel.UnlockRequested -= HandleUnlockRequested;
+                backButton.onClick.RemoveListener(HandleBack);
+            }
+
+            if (ordersButton != null)
+            {
+                ordersButton.onClick.RemoveListener(ToggleOrders);
+            }
+
+            if (cabinet != null)
+            {
+                cabinet.RecipeChosen -= HandleRecipeChosen;
+            }
+
+            if (counter != null)
+            {
+                counter.BakingStarted -= HandleCounterClosed;
+                counter.Cancelled -= HandleCounterClosed;
+                counter.UnlockRequested -= HandleUnlockRequested;
+            }
+
+            if (finish != null)
+            {
+                finish.Opened -= HandleFinishOpened;
+                finish.Closed -= HandleFinishClosed;
             }
         }
+
+        // Panellerin Awake'i (tezgâh ve süsle ekranını kapatır) bundan önce çalışmıştır.
+        private void Start()
+        {
+            AssignCollectHandler();
+            SetOrdersOpen(false);
+            RefreshTopBar();
+        }
+
+        // ------------------------------------------------------------------ Dolap → Tezgâh → Dolap
+
+        // Begin önceki tarifi Cancelled yayınlamadan bıraktığı için tezgâhta tarif varken yeni tarif başlatılmaz.
+        private void HandleRecipeChosen(string recipeId)
+        {
+            if (counter == null || counter.IsVisible || (finish != null && finish.IsBusy))
+            {
+                return;
+            }
+
+            if (!counter.Begin(recipeId))
+            {
+                Debug.LogWarning($"[KitchenScreen] '{recipeId}' tezgâhta başlatılamadı; dolapta kalınıyor.", this);
+                return;
+            }
+
+            HideCabinet();
+        }
+
+        private void HandleCounterClosed(string recipeId) => ShowCabinet();
 
         private void HandleUnlockRequested()
         {
@@ -58,12 +160,108 @@ namespace CutiePie.Kitchen
             }
         }
 
+        // ------------------------------------------------------------------ "Çıkar" → Süsle/Dilimle → Dolap
+
+        // Atanmazsa dolap sessizce bonussuz toplamaya düşer; bu yüzden eksiklik hata olarak yazılır.
+        private void AssignCollectHandler()
+        {
+            if (cabinet == null)
+            {
+                return;
+            }
+
+            if (finish == null)
+            {
+                Debug.LogError("[KitchenScreen] CakeFinishPanel atanmamış; \"Çıkar\" süslemeden, bonussuz toplayacak.", this);
+                return;
+            }
+
+            cabinet.CollectHandler = new DecorateAndSliceCollectHandler(finish);
+        }
+
+        private void HandleFinishOpened(int ovenIndex) => HideCabinet();
+
+        private void HandleFinishClosed(BatchCollectResult result) => ShowCabinet();
+
+        // ------------------------------------------------------------------ Dolap ve üst bar
+
+        private void ShowCabinet()
+        {
+            if (cabinet != null)
+            {
+                cabinet.ClearSelection();
+                cabinet.Show();
+            }
+
+            RefreshTopBar();
+        }
+
+        private void HideCabinet()
+        {
+            if (cabinet != null)
+            {
+                cabinet.Hide();
+            }
+
+            RefreshTopBar();
+        }
+
+        /// <summary>Üst barı ekranların güncel durumuna göre gösterir / gizler.</summary>
+        public void RefreshTopBar()
+        {
+            if (topBar != null)
+            {
+                bool ownBarVisible = (counter != null && counter.IsVisible) || (finish != null && finish.IsVisible);
+                topBar.SetActive(OrdersOpen || !ownBarVisible);
+            }
+        }
+
+        // ------------------------------------------------------------------ Siparişler
+
+        private void ToggleOrders() => SetOrdersOpen(!OrdersOpen);
+
+        /// <summary>Sipariş panosunu açar / kapatır. Kapanırken yapım ekranı da kapanır (taslak korunur).</summary>
+        public void SetOrdersOpen(bool open)
+        {
+            if (orderBoard == null)
+            {
+                return;
+            }
+
+            if (!open && OrdersOpen)
+            {
+                CakeBuilder builder = orderBoard.GetComponentInChildren<CakeBuilder>(true);
+                if (builder != null)
+                {
+                    builder.Close();
+                }
+            }
+
+            if (ordersBackdrop != null)
+            {
+                ordersBackdrop.SetActive(open);
+            }
+
+            orderBoard.gameObject.SetActive(open);
+            RefreshTopBar();
+        }
+
+        // ------------------------------------------------------------------ Geri
+
         private void HandleBack()
         {
             // GameManager Boot'ta yaşar; sahnede doğrudan bağlanamadığı için buradan çağrılır.
             if (GameManager.Instance != null)
             {
                 GameManager.Instance.GoToShop();
+            }
+        }
+
+        private void LogIfMissing(Object reference, string fieldName)
+        {
+            if (reference == null)
+            {
+                Debug.LogError($"[KitchenScreen] '{fieldName}' atanmamış; mutfak akışının bu kısmı çalışmaz.", this);
             }
         }
     }

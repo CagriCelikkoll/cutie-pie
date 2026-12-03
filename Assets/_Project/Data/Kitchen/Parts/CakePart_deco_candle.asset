@@ -15,5 +15,5 @@ MonoBehaviour:
   type: 2
   id: deco_candle
   color: {r: 0.49411765, g: 0.78431374, b: 0.8901961, a: 1}
-  sprite: {fileID: 0}
+  sprite: {fileID: 21300000, guid: 8a7c1c348d43df64684973a7a560dc49, type: 3}
   nameKey: order.part.deco_candle

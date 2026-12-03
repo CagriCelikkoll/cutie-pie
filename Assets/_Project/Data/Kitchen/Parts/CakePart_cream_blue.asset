@@ -15,5 +15,5 @@ MonoBehaviour:
   type: 1
   id: cream_blue
   color: {r: 0.65882355, g: 0.84705883, b: 1, a: 1}
-  sprite: {fileID: 0}
+  sprite: {fileID: 21300000, guid: 7039cd0c0426c08479a7a8f89af1229b, type: 3}
   nameKey: order.part.cream_blue

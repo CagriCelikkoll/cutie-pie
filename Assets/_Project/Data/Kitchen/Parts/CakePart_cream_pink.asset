@@ -15,5 +15,5 @@ MonoBehaviour:
   type: 1
   id: cream_pink
   color: {r: 1, g: 0.7137255, b: 0.8156863, a: 1}
-  sprite: {fileID: 0}
+  sprite: {fileID: 21300000, guid: ed9a26dcbb5daab4bb0acd9a66235604, type: 3}
   nameKey: order.part.cream_pink
