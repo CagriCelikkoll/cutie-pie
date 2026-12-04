@@ -5,8 +5,9 @@ using UnityEngine.UI;
 namespace CutiePie.Core.Shop
 {
     /// <summary>
-    /// Açılış ekranı (pastane). Kasa Salon'a, Mutfak Kitchen'a geçer; Vitrin şimdilik yalnızca "Yakında" mesajı gösterir.
-    /// Geliştirmeler butonu sahnede doğrudan UpgradesPanel.Open()'a bağlıdır (kod bağımlılığı yok).
+    /// Açılış ekranı (pastane). Kasa ("Dükkânı aç") Salon'a, Mutfak Kitchen'a geçer; Vitrin şimdilik yalnızca "Yakında" mesajı gösterir.
+    /// Geliştirmeler ve Ayarlar butonları sahnede doğrudan UpgradesPanel.Open() / SettingsPanel.Open()'a bağlıdır (kod bağımlılığı yok).
+    /// Sahnenin görünümü ShopSceneBuilder ("Cutie Pie/Shop/Giriş Ekranını Kur") ile çizim paketinden kurulur.
     /// </summary>
     public class ShopScreen : MonoBehaviour
     {
