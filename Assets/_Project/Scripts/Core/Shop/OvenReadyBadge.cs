@@ -1,7 +1,7 @@
 namespace CutiePie.Core.Shop
 {
     /// <summary>
-    /// Shop'taki Mutfak butonunun üstündeki "N pasta hazır" rozeti. Değer GameManager.Instance.Ovens.ReadyCount'tan gelir.
+    /// Shop'ta mutfak penceresinin üstündeki "N pasta hazır" rozeti. Değer GameManager.Instance.Ovens.ReadyCount'tan gelir.
     /// Açılışta toplu sorgulanır (OvenReady açılışta Boot'ta yayınlandığı için Shop onu kaçırır); Shop açıkken
     /// GameEvents.OvenReady ve BatchCollected ile yenilenir. Hazır fırın yoksa hap gizlenir. Görünüm: CountBadge.
     /// </summary>

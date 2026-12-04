@@ -38,11 +38,15 @@ namespace CutiePie.Core.Shop
         [Tooltip("TMP Bold stili (projede Nunito Black yok; Nunito-Bold + Bold kullanılır).")]
         public bool bold;
 
-        [Header("Yerleşim (Mutfak butonuna göre)")]
-        [Tooltip("Hapın sağ kenarının butonun sağ kenarından içeri doğru uzaklığı. Rozet yatayda butonun dışına taşmaz.")]
+        [Header("Yerleşim (rozetin bağlı olduğu kutuya göre: Shop'ta mutfak penceresi, Mutfak'ta Siparişler butonu)")]
+        [Tooltip("Hapın kutunun üst kenarındaki yatay bağlantı noktası ve pivotu: 1 sağ kenar (hap sola doğru büyür), " +
+                 "0.5 orta (hap iki yana büyür), 0 sol kenar.")]
+        [Range(0f, 1f)] public float horizontalAnchor = 1f;
+
+        [Tooltip("Hapın bağlantı noktasından sola (içeri) kayması. Sağa yaslı rozette rozet yatayda kutunun dışına taşmaz.")]
         [Min(0f)] public float insetFromButtonRight;
 
-        [Tooltip("Hap ortasının butonun üst kenarına göre dikey kayması (0: üst kenara ortalı, + yukarı).")]
+        [Tooltip("Hap ortasının kutunun üst kenarına göre dikey kayması (0: üst kenara ortalı, + yukarı).")]
         public float offsetFromButtonTop;
 
         [Tooltip("Güvenli alan (çentik) kenarına bırakılacak en az boşluk. Taşarsa rozet içeri kaydırılır.")]

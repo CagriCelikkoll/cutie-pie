@@ -40,6 +40,11 @@
     { "key": "ingredient.strawberry", "value": "Strawberries" },
     { "key": "shop.ovens_ready.one", "value": "1 cake ready" },
     { "key": "shop.ovens_ready.other", "value": "{0} cakes ready" },
+    { "key": "shop.title", "value": "Cutie Pie" },
+    { "key": "shop.sign", "value": "Cutie Pie Bakery" },
+    { "key": "shop.door_open", "value": "OPEN" },
+    { "key": "shop.open_shop", "value": "Open shop" },
+    { "key": "shop.showcase_locked", "value": "Showcase · Soon" },
     { "key": "kitchen.orders", "value": "Orders" },
     { "key": "kitchen.orders_badge", "value": "{0}" }
   ]

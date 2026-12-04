@@ -139,10 +139,10 @@ namespace CutiePie.Core.Shop
                 return;
             }
 
-            // Hap butonun sağ üst köşesine bağlanır; sağ kenarı butonun içinde kalır, ortası üst kenarda durur.
-            pill.anchorMin = Vector2.one;
-            pill.anchorMax = Vector2.one;
-            pill.pivot = new Vector2(1f, 0.5f);
+            // Hap bağlı olduğu kutunun üst kenarına bağlanır (yatay nokta: horizontalAnchor; 1 sağ köşe), ortası üst kenarda durur.
+            pill.anchorMin = new Vector2(settings.horizontalAnchor, 1f);
+            pill.anchorMax = new Vector2(settings.horizontalAnchor, 1f);
+            pill.pivot = new Vector2(settings.horizontalAnchor, 0.5f);
             _basePosition = new Vector2(-settings.insetFromButtonRight, settings.offsetFromButtonTop);
             pill.anchoredPosition = _basePosition;
             pill.sizeDelta = new Vector2(pill.sizeDelta.x, settings.height);
