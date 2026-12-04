@@ -642,8 +642,17 @@ namespace CutiePie.Core
         }
 
         /// <summary>persistentDataPath altındaki kayıt dosyasının tam yolu.</summary>
-        public static string GetPath(string fileName) =>
-            Path.Combine(Application.persistentDataPath, fileName);
+        public static string GetPath(string fileName)
+        {
+#if UNITY_EDITOR
+            // Play Mode testleri gerçek kayda dokunmasın diye dosyalar geçici klasöre yönlendirilir.
+            if (!string.IsNullOrEmpty(TestDirectory))
+            {
+                return Path.Combine(TestDirectory, fileName);
+            }
+#endif
+            return Path.Combine(Application.persistentDataPath, fileName);
+        }
 
         private void OnDestroy()
         {
@@ -654,9 +663,21 @@ namespace CutiePie.Core
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetStatics() => Instance = null;
+        private static void ResetStatics()
+        {
+            Instance = null;
+#if UNITY_EDITOR
+            TestDirectory = null;
+#endif
+        }
 
 #if UNITY_EDITOR
+        /// <summary>
+        /// Yalnızca editör (Play Mode testleri): doluysa tüm kayıt dosyaları (ana, geçici, yedek) bu klasörde tutulur.
+        /// Play sürerken boşaltılmamalıdır: çıkışta OnApplicationQuit kayıt yazar. null: persistentDataPath.
+        /// </summary>
+        public static string TestDirectory { get; set; }
+
         // Yalnızca editör: true ise Save diske yazmaz (Edit Mode testleri).
         private bool _diskWritesDisabledForTests;
 
