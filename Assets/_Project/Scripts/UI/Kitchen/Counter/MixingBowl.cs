@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using CutiePie.Core.Data;
 using CutiePie.Core.Localization;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -225,7 +226,8 @@ namespace CutiePie.UI
 
             if (settings != null)
             {
-                flashColor = ingredient != null ? ingredient.bowlTint : startColor;
+                // Hamur kısa süre malzemenin rengini alır (Core IngredientData.color; yer tutucu ikonun rengi de budur).
+                flashColor = ingredient != null ? ingredient.color : startColor;
                 flashTime = settings.dropFlashDuration;
                 popTime = settings.dropPopDuration;
             }

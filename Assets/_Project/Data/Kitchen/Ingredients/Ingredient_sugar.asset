@@ -14,5 +14,5 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   id: sugar
   nameKey: ingredient.sugar
-  icon: {fileID: 0}
-  color: {r: 1, g: 1, b: 1, a: 1}
+  icon: {fileID: 21300000, guid: 20fdcc10ead8d5a4eb3e04e059a54c79, type: 3}
+  color: {r: 0.95686275, g: 0.9411765, b: 0.98039216, a: 1}

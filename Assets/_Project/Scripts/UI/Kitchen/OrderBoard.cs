@@ -39,10 +39,6 @@ namespace CutiePie.UI
 
         private static ICustomOrderService Orders => Game != null ? Game.Orders : null;
 
-        // Geçici: PendingRefreshCount ve GetSecondsUntilNextRefresh henüz ICustomOrderService'te yok (altyapıdan istendi);
-        // arayüze eklenince bu dönüşüm kaldırılacak.
-        private static CustomOrderService OrderDetails => Orders as CustomOrderService;
-
         // ------------------------------------------------------------------ Yaşam döngüsü
 
         private void Awake()
@@ -113,8 +109,8 @@ namespace CutiePie.UI
             int index = board.Count;
             if (index < cards.Count && cards[index].CurrentView == OrderCard.View.Countdown)
             {
-                CustomOrderService details = OrderDetails;
-                cards[index].SetCountdown(details != null ? details.GetSecondsUntilNextRefresh() : 0f);
+                ICustomOrderService orders = Orders;
+                cards[index].SetCountdown(orders != null ? orders.GetSecondsUntilNextRefresh() : 0f);
             }
         }
 
@@ -200,8 +196,8 @@ namespace CutiePie.UI
 
         private static bool HasPendingRefresh()
         {
-            CustomOrderService details = OrderDetails;
-            return details != null && details.PendingRefreshCount > 0;
+            ICustomOrderService orders = Orders;
+            return orders != null && orders.PendingRefreshCount > 0;
         }
 
         // ------------------------------------------------------------------ Olaylar

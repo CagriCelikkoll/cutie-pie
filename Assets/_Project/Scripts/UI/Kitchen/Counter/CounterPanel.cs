@@ -324,13 +324,21 @@ namespace CutiePie.UI
         // ------------------------------------------------------------------ Dış API
 
         /// <summary>
-        /// Tezgâhı verilen tarifle baştan açar (adım 1). Tarifin adımları RecipeStepsLibrary'de yoksa açılmaz ve false döner.
-        /// Önceki tarif varsa sessizce bırakılır (Cancelled / BakingStarted yayınlanmaz).
+        /// Tezgâhı verilen tarifle baştan açar (adım 1). Tarif GameConfig.kitchen'da yoksa, malzemesi yoksa ya da adımları
+        /// RecipeStepsLibrary'de yoksa açılmaz ve false döner. Önceki tarif varsa sessizce bırakılır (Cancelled / BakingStarted yayınlanmaz).
         /// </summary>
         public bool Begin(string newRecipeId)
         {
+            KitchenSettings kitchen = Kitchen;
+            RecipeData recipe = kitchen != null ? kitchen.FindRecipe(newRecipeId) : null;
+            if (recipe == null || recipe.ingredients == null || recipe.ingredients.Length == 0)
+            {
+                Debug.LogError($"[CounterPanel] '{newRecipeId}' tarifi ya da malzemeleri yok (GameConfig.kitchen → RecipeData.ingredients).", this);
+                return false;
+            }
+
             RecipeStepsData data = library != null ? library.Find(newRecipeId) : null;
-            if (data == null || data.ingredients == null || data.ingredients.Length == 0)
+            if (data == null)
             {
                 Debug.LogError($"[CounterPanel] '{newRecipeId}' için tezgâh adımları yok (Data/Tezgah/RecipeStepsLibrary).", this);
                 return false;
@@ -343,8 +351,8 @@ namespace CutiePie.UI
 
             recipeId = newRecipeId;
             steps = data;
-            ApplyTitle();
-            BuildCards();
+            ApplyTitle(recipe);
+            BuildCards(recipe);
 
             if (bowl != null)
             {
@@ -409,41 +417,54 @@ namespace CutiePie.UI
 
         // ------------------------------------------------------------------ Kurulum
 
-        private void ApplyTitle()
+        private void ApplyTitle(RecipeData recipe)
         {
-            KitchenSettings kitchen = Kitchen;
-            RecipeData recipe = kitchen != null ? kitchen.FindRecipe(recipeId) : null;
-            if (recipe == null)
-            {
-                Debug.LogWarning($"[CounterPanel] GameConfig.kitchen'da '{recipeId}' tarifi yok; başlıkta id görünür.", this);
-            }
-
-            KitchenUIUtil.SetKey(titleText, recipe != null ? recipe.nameKey : recipeId);
+            KitchenUIUtil.SetKey(titleText, recipe.nameKey);
 
             KitchenUIUtil.SetIcon(titleIcon, KitchenUIUtil.GetCakeSprite(recipe, cabinetSettings), titlePlaceholder, titlePlaceholderColor);
         }
 
-        private void BuildCards()
+        // Tepsideki malzemeler ve sırası yalnızca RecipeData.ingredients'tan gelir; RecipeStepsData yalnızca miktar ve ipucu verir.
+        private void BuildCards(RecipeData recipe)
         {
             if (cardPrefab == null || trayContainer == null)
             {
                 return;
             }
 
-            foreach (IngredientEntry entry in steps.ingredients)
+            foreach (IngredientData ingredient in recipe.ingredients)
             {
-                if (entry == null || entry.ingredient == null)
+                if (ingredient == null)
                 {
                     continue;
                 }
 
+                IngredientEntry details = steps.Find(ingredient);
+                if (details == null)
+                {
+                    Debug.LogWarning($"[CounterPanel] '{steps.name}' içinde '{ingredient.id}' kaydı yok; kart miktarsız ve ipucusuz açılır.", this);
+                }
+
                 IngredientCard card = Instantiate(cardPrefab, trayContainer, false);
-                card.name = $"IngredientCard_{entry.ingredient.id}";
-                card.Bind(entry);
+                card.name = $"IngredientCard_{ingredient.id}";
+                card.Bind(ingredient, details);
                 card.DragStarted += HandleDragStarted;
                 card.DragMoved += HandleDragMoved;
                 card.DragEnded += HandleDragEnded;
                 cards.Add(card);
+            }
+
+            if (steps.ingredients == null)
+            {
+                return;
+            }
+
+            foreach (IngredientEntry entry in steps.ingredients)
+            {
+                if (entry != null && entry.ingredient != null && Array.IndexOf(recipe.ingredients, entry.ingredient) < 0)
+                {
+                    Debug.LogWarning($"[CounterPanel] '{steps.name}' içindeki '{entry.ingredient.id}' kaydı '{recipe.id}' tarifinde yok; yok sayıldı.", this);
+                }
             }
         }
 
@@ -1277,7 +1298,7 @@ namespace CutiePie.UI
             {
                 case Stage.Ingredients:
                     ShowSteps(StepIngredients, KeyProgressIngredients, added, total);
-                    KitchenUIUtil.SetKey(chefBubbleText, next != null && next.Ingredient != null ? next.Ingredient.hintKey : string.Empty);
+                    KitchenUIUtil.SetKey(chefBubbleText, next != null ? next.HintKey : string.Empty);
                     ShowHintBar(StepIngredients, KeyBarDoIngredients, total > 0 ? (float)added / total : 0f);
                     break;
                 case Stage.Mixing:
