@@ -26,8 +26,10 @@ namespace CutiePie.UI
     /// Doğru krema/süs RecipeData'dan (Core, salt okunur), kek tabanı RecipeStepsData.cakeBase'ten gelir.
     /// G28: pasta yandan çizilir (CakeView); kontroller CakeDecorator'dadır (krema listesi KitchenSettings.GetParts(Cream),
     /// süs ızgarası DecorateArtSettings). Tat adları ve resimler DecorateArtSettings'ten gelir.
-    /// G28-A geçici davranış: krema satırına dokunmak üstü kaplar, puana giren süse dokunmak süsü ortaya koyar;
-    /// aletler, gül, sürükleme ve geri alma sonraki adımlarda gelir. Animasyonlar gerçek zamanla akar.
+    /// Süsleme işleyişi CakeDecorateController'dadır (krema seç → üstünü kapla / torbayla sık, geri al, temizle).
+    /// Tamam: üst kaplanmış ve en az bir süs konmuş olmalı. Puan: krema = kapak kreması; süs = tarifteki süs konduysa o,
+    /// değilse konan ilk puanlı süs. G28-B geçici: süs kartına dokunmak puanlı süsü ortaya koyar (sürükleme C adımında).
+    /// Animasyonlar gerçek zamanla akar.
     /// </summary>
     public class CakeFinishPanel : MonoBehaviour
     {
@@ -50,10 +52,8 @@ namespace CutiePie.UI
         private const int StepSlice = 4;
         private const int StepCount = 5;
 
-        // Süsleme seçimleri: krema + süs.
+        // Tamam için gerekenler: üst kaplı + en az bir süs.
         private const int DecorateChoices = 2;
-
-        private static readonly Vector2 TopCenter = new Vector2(0.5f, 0.5f);
 
         private const string KeyBarStep = "kitchen.counter.bar.step";
         private const string KeyBarNext = "kitchen.counter.bar.next";
@@ -63,6 +63,8 @@ namespace CutiePie.UI
         private const string KeyBarDoDecorate = "kitchen.finish.bar.do.decorate";
         private const string KeyHintPickCream = "kitchen.finish.hint.pick_cream";
         private const string KeyHintPickTopping = "kitchen.finish.hint.pick_topping";
+        private const string KeyHintCover = "kitchen.decorate.hint.cover";
+        private const string KeyHintPipe = "kitchen.decorate.hint.pipe";
         private const string KeyHintPerfect = "kitchen.finish.hint.perfect";
         private const string KeyHintNotPerfect = "kitchen.finish.hint.not_perfect";
         private const string KeyHintReady = "kitchen.finish.hint.ready";
@@ -103,6 +105,9 @@ namespace CutiePie.UI
 
         [Tooltip("Aletler, Kremalar listesi, Süsler ızgarası, Geri al ve Temizle (G28).")]
         [SerializeField] private CakeDecorator decorator;
+
+        [Tooltip("Süsleme işleyişi: üstünü kapla, torbayla sık, geri al, temizle (G28-B).")]
+        [SerializeField] private CakeDecorateController decorateController;
 
         [Tooltip("Tat adları ve resimler (Data/Tezgah/DecorateArtSettings.asset).")]
         [SerializeField] private DecorateArtSettings art;
@@ -166,8 +171,6 @@ namespace CutiePie.UI
         private int ovenIndex = -1;
         private RecipeData recipe;
         private RecipeStepsData steps;
-        private CakePartData selectedCream;
-        private CakePartData selectedTopping;
         private BatchCollectResult result;
         private Sprite titlePlaceholder;
         private Color titlePlaceholderColor;
@@ -190,9 +193,11 @@ namespace CutiePie.UI
         /// <summary>Test aracı için aşamanın adı.</summary>
         public string StageName => stage.ToString();
 
-        public string SelectedCreamId => selectedCream != null ? selectedCream.id : null;
+        /// <summary>Puana giden krema: üstü kaplayan krema (kaplanmadıysa null).</summary>
+        public string SelectedCreamId => decorateController != null ? decorateController.State.coverCreamId : null;
 
-        public string SelectedToppingId => selectedTopping != null ? selectedTopping.id : null;
+        /// <summary>Puana giden süs: tarifteki süs konduysa o, değilse konan ilk puanlı süs (yoksa null).</summary>
+        public string SelectedToppingId => decorateController != null ? decorateController.ScoredToppingId(recipe) : null;
 
         public int CutCount
         {
@@ -229,7 +234,7 @@ namespace CutiePie.UI
         private void Awake()
         {
             if (settings == null || library == null || screen == null || backButton == null || stepTracker == null ||
-                cakeView == null || decorateGroup == null || decorator == null || art == null ||
+                cakeView == null || decorateGroup == null || decorator == null || decorateController == null || art == null ||
                 doneButton == null || sliceGroup == null || cutLines == null || cutLines.Length == 0 ||
                 cabinetTarget == null || targetIcon == null || swipeArea == null || flyAnimator == null || summaryGroup == null || leaveDialog == null ||
                 leaveYesButton == null || leaveNoButton == null)
@@ -265,10 +270,9 @@ namespace CutiePie.UI
                 swipeArea.Swiped += HandleSwiped;
             }
 
-            if (decorator != null)
+            if (decorateController != null)
             {
-                decorator.CreamClicked += HandleCreamClicked;
-                decorator.DecorationClicked += HandleDecorationClicked;
+                decorateController.Changed += HandleDecorChanged;
             }
 
             // Parti gelene kadar ekran kapalı.
@@ -296,10 +300,9 @@ namespace CutiePie.UI
                 swipeArea.Swiped -= HandleSwiped;
             }
 
-            if (decorator != null)
+            if (decorateController != null)
             {
-                decorator.CreamClicked -= HandleCreamClicked;
-                decorator.DecorationClicked -= HandleDecorationClicked;
+                decorateController.Changed -= HandleDecorChanged;
             }
         }
 
@@ -340,15 +343,13 @@ namespace CutiePie.UI
                                  "'Cutie Pie/UI/Süsle-Dilimle Oluştur' eksik alanları doldurur.", this);
             }
 
-            selectedCream = null;
-            selectedTopping = null;
             result = null;
 
             StopRoutines();
-            if (decorator != null)
+            if (decorateController != null)
             {
-                decorator.Build(kitchen);
-                decorator.SetTool(DecorateTool.Cover);
+                // Boş pasta: yalnızca tarifin kek tabanı.
+                decorateController.Begin(kitchen, steps != null && steps.cakeBase != null ? steps.cakeBase.id : null);
             }
 
             ApplyTitle();
@@ -361,18 +362,15 @@ namespace CutiePie.UI
             ApplyStageGroups();
             KitchenUIUtil.SetActive(screen, true);
 
-            if (cakeView != null)
-            {
-                cakeView.SetInteractive(false);
-            }
-
-            RenderCake();
             RefreshAll();
             Opened?.Invoke(ovenIndex);
             return true;
         }
 
-        /// <summary>Test aracı: tarifteki krema ve süsü seçer (adım 4'te). Tarifte doğru değer yoksa yalnızca log yazar.</summary>
+        /// <summary>
+        /// Test aracı: üstü tarifteki kremayla kaplar, tarifteki süsü ortaya koyar (adım 4'te). Tarifte doğru değer yoksa yalnızca
+        /// log yazar.
+        /// </summary>
         public void AutoDecoratePerfect()
         {
             if (stage != Stage.Decorate || recipe == null)
@@ -386,10 +384,12 @@ namespace CutiePie.UI
                 return;
             }
 
-            selectedCream = recipe.perfectFrosting;
-            selectedTopping = recipe.perfectTopping;
             KitchenUIUtil.SetActive(leaveDialog, false);
-            RenderCake();
+            if (decorateController != null)
+            {
+                decorateController.ApplyPerfect(recipe.perfectFrosting, recipe.perfectTopping);
+            }
+
             RefreshAll();
         }
 
@@ -486,6 +486,12 @@ namespace CutiePie.UI
         // Süsle: seçenekler ve "Tarifte:" kartı; Dilimle (ve sonrası): kesik çizgiler, dolap hedefi; özet yalnızca sonda.
         private void ApplyStageGroups()
         {
+            // Süslemeden çıkınca basılı hareket biter, gül hayaletleri ve yarım sürülen krema gizlenir (pasta öyle kalır).
+            if (stage != Stage.Decorate && decorateController != null)
+            {
+                decorateController.End();
+            }
+
             KitchenUIUtil.SetActive(decorateGroup, stage == Stage.Decorate);
             KitchenUIUtil.SetActive(sliceGroup, stage == Stage.Slice || stage == Stage.Flying || stage == Stage.Summary);
             KitchenUIUtil.SetActive(summaryGroup, stage == Stage.Summary);
@@ -493,54 +499,21 @@ namespace CutiePie.UI
 
         // ------------------------------------------------------------------ Adım 4: süsleme
 
-        // G28-A geçici: krema satırı üstü kaplar (sonradan değiştirilebilir).
-        private void HandleCreamClicked(CakePartData cream)
+        // Süsleme değişti (krema seçimi, alet, kaplama, gül, süs, geri al, temizle).
+        private void HandleDecorChanged()
         {
-            if (stage != Stage.Decorate || IsDialogOpen || cream == null)
+            if (stage == Stage.Decorate)
             {
-                return;
+                RefreshAll();
             }
-
-            selectedCream = cream;
-            RenderCake();
-            RefreshAll();
         }
 
-        // G28-A geçici: puana giren süs tepeye oturur. Yalnızca görsel süsler C adımında (sürükleme) çalışır.
-        private void HandleDecorationClicked(DecorateArtSettings.DecorationArt decoration)
-        {
-            if (stage != Stage.Decorate || IsDialogOpen || decoration == null || !decoration.IsScored)
-            {
-                return;
-            }
+        private bool IsCovered => decorateController != null && decorateController.State.IsCovered;
 
-            selectedTopping = decoration.part;
-            RenderCake();
-            RefreshAll();
-        }
+        private bool HasDecoration => decorateController != null && decorateController.HasDecoration;
 
-        private void RenderCake()
-        {
-            if (cakeView == null)
-            {
-                return;
-            }
-
-            var build = new CakeBuild
-            {
-                baseId = steps != null && steps.cakeBase != null ? steps.cakeBase.id : null,
-                creamId = selectedCream != null ? selectedCream.id : null
-            };
-
-            if (selectedTopping != null)
-            {
-                build.decorations.Add(new DecorationPlacement { decorationId = selectedTopping.id, position = TopCenter });
-            }
-
-            cakeView.Render(build, Kitchen);
-        }
-
-        private int ChosenCount => (selectedCream != null ? 1 : 0) + (selectedTopping != null ? 1 : 0);
+        // Tamam'a giden yol: üst kaplı + en az bir süs.
+        private int ChosenCount => (IsCovered ? 1 : 0) + (HasDecoration ? 1 : 0);
 
         private void HandleDoneClicked()
         {
@@ -879,8 +852,11 @@ namespace CutiePie.UI
             KitchenUIUtil.SetActive(leaveDialog, false);
             ResetCutLines();
             ResetSummary();
-            selectedCream = null;
-            selectedTopping = null;
+            if (decorateController != null)
+            {
+                decorateController.End();
+            }
+
             recipe = null;
             steps = null;
             result = null;
@@ -959,35 +935,41 @@ namespace CutiePie.UI
             ShowHintBar(StepDecorate, KeyBarDoDecorate, (float)chosen / DecorateChoices);
             KitchenUIUtil.SetInteractable(doneButton, chosen >= DecorateChoices);
 
-            if (decorator != null)
+            // Krema seçili değilse önce o; Tamam'a hazırsa tarif ipucu; değilse seçili alete ve kremaya göre yönerge.
+            CakePartData cream = decorateController != null ? decorateController.SelectedCream : null;
+            if (chosen >= DecorateChoices)
             {
-                decorator.ShowSelection(SelectedCreamId, SelectedToppingId);
-
-                // G28-A: geri alma geçmişi henüz yok (C adımı).
-                decorator.SetHistoryAvailable(false, false);
+                string toppingId = SelectedToppingId;
+                if (recipe == null || recipe.perfectFrosting == null || recipe.perfectTopping == null || toppingId == null)
+                {
+                    // Tarifte doğru değer yoksa bonus da yoktur; yanıltıcı ipucu verilmez.
+                    KitchenUIUtil.SetKey(chefBubbleText, KeyHintReady);
+                }
+                else
+                {
+                    KitchenUIUtil.SetKey(chefBubbleText,
+                        recipe.IsPerfectDecoration(SelectedCreamId, toppingId) ? KeyHintPerfect : KeyHintNotPerfect);
+                }
             }
-
-            string chefKey;
-            if (selectedCream == null)
+            else if (cream == null)
             {
-                chefKey = KeyHintPickCream;
+                KitchenUIUtil.SetKey(chefBubbleText, KeyHintPickCream);
             }
-            else if (selectedTopping == null)
+            else if (decorateController.Tool == DecorateTool.Pipe)
             {
-                chefKey = KeyHintPickTopping;
+                KitchenUIUtil.SetKey(chefBubbleText, KeyHintPipe, new LocalizedKeyArg(CreamNameKey(cream)));
             }
-            else if (recipe == null || recipe.perfectFrosting == null || recipe.perfectTopping == null)
+            else if (!IsCovered)
             {
-                // Tarifte doğru değer yoksa bonus da yoktur; yanıltıcı ipucu verilmez.
-                chefKey = KeyHintReady;
+                KitchenUIUtil.SetKey(chefBubbleText, KeyHintCover, new LocalizedKeyArg(CreamNameKey(cream)));
             }
             else
             {
-                chefKey = recipe.IsPerfectDecoration(selectedCream.id, selectedTopping.id) ? KeyHintPerfect : KeyHintNotPerfect;
+                KitchenUIUtil.SetKey(chefBubbleText, KeyHintPickTopping);
             }
-
-            KitchenUIUtil.SetKey(chefBubbleText, chefKey);
         }
+
+        private string CreamNameKey(CakePartData cream) => art != null ? art.CreamNameKey(cream) : cream.nameKey;
 
         private void ShowSteps(int activeIndex, string subKey, params object[] args)
         {

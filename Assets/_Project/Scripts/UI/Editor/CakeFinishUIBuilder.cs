@@ -61,8 +61,9 @@ namespace CutiePie.UI.Editor
         private const float HalfButtonOffset = (HalfButtonWidth + ColumnGap) * 0.5f;
 
         // Aşçı (küçük, sol üst) ve balon; balonun üstü Tarifte kartının üstüyle aynı hizada.
-        private static readonly Vector2 ChefPosition = new Vector2(-840f, 236f);
-        private const float ChefScale = 0.45f;
+        // Yalnızca aşçının kafası görünür (gövde kapatılır); kafa balonun solunda, üst sıranın ortasında durur.
+        private static readonly Vector2 ChefPosition = new Vector2(-837f, 208f);
+        private const float ChefScale = 0.6f;
         private const float TopRowY = 233f;
         private const float TopRowHeight = 110f;
         private static readonly Vector2 BubblePosition = new Vector2(-568f, TopRowY);
@@ -92,12 +93,15 @@ namespace CutiePie.UI.Editor
         private const float RecipeTitleFontSize = 28f;
         private const float RecipeSwatchSize = 40f;
         private const float RecipeCreamSwatchX = -128f;
-        private static readonly Vector2 RecipeCreamNamePosition = new Vector2(-10f, RecipeRowY);
-        private static readonly Vector2 RecipeCreamNameSize = new Vector2(186f, 44f);
-        private const float RecipeToppingSwatchX = 106f;
-        private static readonly Vector2 RecipeToppingNamePosition = new Vector2(192f, RecipeRowY);
-        private static readonly Vector2 RecipeToppingNameSize = new Vector2(120f, 44f);
+        private static readonly Vector2 RecipeCreamNamePosition = new Vector2(-18f, RecipeRowY);
+        private static readonly Vector2 RecipeCreamNameSize = new Vector2(170f, 44f);
+        private const float RecipeToppingSwatchX = 90f;
+        private static readonly Vector2 RecipeToppingNamePosition = new Vector2(184f, RecipeRowY);
+        private static readonly Vector2 RecipeToppingNameSize = new Vector2(140f, 44f);
         private const float RecipeNameFontSize = 24f;
+
+        // Uzun adlar tek satırda bu puntoya kadar küçülür.
+        private const float RecipeNameMinFontSize = 14f;
         private static readonly Vector2 RecipeFreePosition = new Vector2(-20f, -28f);
         private static readonly Vector2 RecipeFreeSize = new Vector2(460f, 36f);
         private const float RecipeFreeFontSize = 24f;
@@ -110,6 +114,9 @@ namespace CutiePie.UI.Editor
 
         // ---- Arka plan: arkaplan_susle'deki mermer üst kenarı (y=695) tasarım merkezine göre.
         private static readonly Vector2 BackgroundFocus = new Vector2(0f, -155f);
+
+        // Parmağı takip eden aletin kayıttaki boyu (oyunda DecorateArtSettings'teki ölçekle değişir).
+        private static readonly Vector2 ToolCursorSize = new Vector2(70f, 281f);
 
         // ---- Kesik çizgiler: kekin merkezinden geçen 4 çizgi (0°, 45°, 90°, 135°) → 8 dilim.
         private static readonly float[] CutAngles = { 0f, 45f, 90f, 135f };
@@ -306,10 +313,11 @@ namespace CutiePie.UI.Editor
             (Button back, LocalizedText title, Image titleIcon) = CounterUIBuilder.EnsureTopBar(content, s, sp, ref changed);
             StepTracker tracker = CounterUIBuilder.EnsureStepTracker(content, s, sp, ref changed);
             CounterUIBuilder.EnsureChef(content, s, sp, ref changed, ChefPosition, ChefScale);
+            EnsureChefHeadOnly(content, ref changed);
             CounterUIBuilder.EnsureCounter(content, s, artBackground, ref changed);
             LocalizedText bubble = CounterUIBuilder.EnsureBubble(content, s, sp, ref changed, BubblePosition, BubbleSize);
             CakeView cake = EnsureCake(content, cakeViewPrefab, ref changed);
-            DecorateRefs decorate = EnsureDecorate(content, s, sp, art, ref changed);
+            DecorateRefs decorate = EnsureDecorate(content, s, sp, art, cake, ref changed);
             SliceRefs slice = EnsureSlice(content, s, fs, sp, extra, ref changed);
             SummaryRefs summary = EnsureSummary(content, s, sp, extra, ref changed);
             CounterUIBuilder.HintBarRefs hint = CounterUIBuilder.EnsureHintBar(content, s, sp, ref changed);
@@ -331,6 +339,7 @@ namespace CutiePie.UI.Editor
             UIBuilderKit.EnsureReference(so, "cakeView", cake, ref changed);
             UIBuilderKit.EnsureReference(so, "decorateGroup", decorate.Group, ref changed);
             UIBuilderKit.EnsureReference(so, "decorator", decorate.Decorator, ref changed);
+            UIBuilderKit.EnsureReference(so, "decorateController", decorate.Controller, ref changed);
             UIBuilderKit.EnsureReference(so, "art", art, ref changed);
             UIBuilderKit.EnsureReference(so, "recipeCard", decorate.RecipeCard, ref changed);
             UIBuilderKit.EnsureReference(so, "recipeCreamSwatch", decorate.CreamSwatch, ref changed);
@@ -374,6 +383,17 @@ namespace CutiePie.UI.Editor
             return CizimArt.EnsureBackground(background, art.background, BackgroundFocus, ref changed);
         }
 
+        // Süsle ekranında aşçının gövdesi düğmelerin arkasında kalır; yalnızca kafası görünür (tezgâhtaki aşçı ayrı nesnedir).
+        private static void EnsureChefHeadOnly(RectTransform content, ref bool changed)
+        {
+            Transform chef = UIBuilderKit.FindChild(content, "Chef");
+            Transform body = chef != null ? UIBuilderKit.FindChild(chef, "Body") : null;
+            if (body != null)
+            {
+                UIBuilderKit.EnsureActive(body.gameObject, false, ref changed);
+            }
+        }
+
         // CakeView iç içe prefab örneği; yoksa eklenir (adı "Cake"). Yalnızca yeri ve boyu eşitlenir.
         private static CakeView EnsureCake(RectTransform content, GameObject cakeViewPrefab, ref bool changed)
         {
@@ -394,6 +414,7 @@ namespace CutiePie.UI.Editor
         {
             public readonly GameObject Group;
             public readonly CakeDecorator Decorator;
+            public readonly CakeDecorateController Controller;
             public readonly GameObject RecipeCard;
             public readonly Image CreamSwatch;
             public readonly LocalizedText CreamName;
@@ -401,11 +422,12 @@ namespace CutiePie.UI.Editor
             public readonly LocalizedText ToppingName;
             public readonly Button Done;
 
-            public DecorateRefs(GameObject group, CakeDecorator decorator, GameObject recipeCard, Image creamSwatch,
-                LocalizedText creamName, Image toppingSwatch, LocalizedText toppingName, Button done)
+            public DecorateRefs(GameObject group, CakeDecorator decorator, CakeDecorateController controller, GameObject recipeCard,
+                Image creamSwatch, LocalizedText creamName, Image toppingSwatch, LocalizedText toppingName, Button done)
             {
                 Group = group;
                 Decorator = decorator;
+                Controller = controller;
                 RecipeCard = recipeCard;
                 CreamSwatch = creamSwatch;
                 CreamName = creamName;
@@ -417,9 +439,21 @@ namespace CutiePie.UI.Editor
 
         // İki sütun: solda aletler, Kremalar, Geri al / Temizle (ortak kurulum); sağda Tarifte kartı, Süsler, Tamam.
         private static DecorateRefs EnsureDecorate(RectTransform content, CounterSettings s, CounterUIBuilder.Sprites sp,
-            DecorateArtSettings art, ref bool changed)
+            DecorateArtSettings art, CakeView cake, ref bool changed)
         {
             RectTransform group = UIBuilderKit.EnsureStretchedChild(content, "Decorate", ref changed);
+
+            // Pastanın üstündeki görünmez dokunma alanı (spatula / torba) ve parmağı takip eden alet (en önde, tıklama almaz).
+            Image paintImage = UIBuilderShapes.EnsureImage(group, "PaintArea", CakePosition, CakeSize, null, Color.clear, false, true,
+                ref changed);
+            UIBuilderKit.SetIfDifferent(ref changed, paintImage.raycastTarget, true, v => paintImage.raycastTarget = v);
+            CakeTopPaintArea paintArea = UIBuilderKit.EnsureComponent<CakeTopPaintArea>(paintImage.gameObject, ref changed);
+            Image cursor = UIBuilderShapes.EnsureImage(group, "ToolCursor", Vector2.zero, ToolCursorSize, art.spatula, Color.white, false,
+                false, ref changed);
+            UIBuilderKit.SetIfDifferent(ref changed, cursor.raycastTarget, false, v => cursor.raycastTarget = v);
+            var paintSo = new SerializedObject(paintArea);
+            UIBuilderKit.EnsureReference(paintSo, "cursor", cursor, ref changed);
+            paintSo.ApplyModifiedPropertiesWithoutUndo();
 
             var layout = new DecorateUIBuilder.DecoratorLayout
             {
@@ -436,6 +470,14 @@ namespace CutiePie.UI.Editor
             };
             CakeDecorator decorator = DecorateUIBuilder.EnsureDecorator(group, layout, s, sp, art, ref changed);
 
+            CakeDecorateController controller = UIBuilderKit.EnsureComponent<CakeDecorateController>(group.gameObject, ref changed);
+            var controllerSo = new SerializedObject(controller);
+            UIBuilderKit.EnsureReference(controllerSo, "art", art, ref changed);
+            UIBuilderKit.EnsureReference(controllerSo, "decorator", decorator, ref changed);
+            UIBuilderKit.EnsureReference(controllerSo, "cakeView", cake, ref changed);
+            UIBuilderKit.EnsureReference(controllerSo, "paintArea", paintArea, ref changed);
+            controllerSo.ApplyModifiedPropertiesWithoutUndo();
+
             RectTransform card = UIBuilderShapes.EnsureBorderedBox(group, "RecipeCard", RecipeCardPosition, RecipeCardSize, PanelBorder,
                 sp.Rounded, s.pinkBorderColor, s.trayColor, ref changed);
             TMP_Text cardTitle = UIBuilderKit.EnsureText(card, "Title", KeyRecipeTitle, RecipeTitlePosition, RecipeTitleSize,
@@ -447,12 +489,12 @@ namespace CutiePie.UI.Editor
                 Vector2.one * RecipeSwatchSize, sp.Circle, s.grayColor, false, true, ref changed);
             TMP_Text creamName = UIBuilderKit.EnsureText(card, "CreamName", string.Empty, RecipeCreamNamePosition, RecipeCreamNameSize,
                 RecipeNameFontSize, s.textColor, TextAlignmentOptions.MidlineLeft, ref changed);
-            CizimArt.EnsureFontSize(creamName, RecipeNameFontSize, ref changed);
+            DecorateUIBuilder.EnsureFit(creamName, RecipeNameMinFontSize, RecipeNameFontSize, false, ref changed);
             Image toppingSwatch = UIBuilderShapes.EnsureImage(card, "ToppingSwatch", new Vector2(RecipeToppingSwatchX, RecipeRowY),
                 Vector2.one * RecipeSwatchSize, sp.Circle, s.grayColor, false, true, ref changed);
             TMP_Text toppingName = UIBuilderKit.EnsureText(card, "ToppingName", string.Empty, RecipeToppingNamePosition,
                 RecipeToppingNameSize, RecipeNameFontSize, s.textColor, TextAlignmentOptions.MidlineLeft, ref changed);
-            CizimArt.EnsureFontSize(toppingName, RecipeNameFontSize, ref changed);
+            DecorateUIBuilder.EnsureFit(toppingName, RecipeNameMinFontSize, RecipeNameFontSize, false, ref changed);
             UIBuilderKit.EnsureText(card, "Free", KeyRecipeFree, RecipeFreePosition, RecipeFreeSize, RecipeFreeFontSize,
                 s.mutedTextColor, TextAlignmentOptions.MidlineLeft, ref changed, bold: false);
 
@@ -464,11 +506,15 @@ namespace CutiePie.UI.Editor
                 CizimArt.EnsureFontSize(doneLabel.GetComponent<TMP_Text>(), DoneFontSize, ref changed);
             }
 
-            UIBuilderShapes.EnsureSiblingOrder(group, ref changed, "CoverButton", "PipeButton", "CreamPanel", "ToppingPanel", "RecipeCard",
-                "UndoButton", "ClearButton", "DoneButton");
+            // Kapalıyken Geri al / Temizle gibi soluk beyaz, açıkken canlı pembe.
+            DecorateUIBuilder.EnsureStateColors(done, s.pinkBorderColor, s.pinkColor, s.buttonTextColor,
+                s.trayBorderColor, s.trayColor, s.textColor, ref changed);
+
+            UIBuilderShapes.EnsureSiblingOrder(group, ref changed, "PaintArea", "CoverButton", "PipeButton", "CreamPanel", "ToppingPanel",
+                "RecipeCard", "UndoButton", "ClearButton", "DoneButton", "ToolCursor");
             UIBuilderKit.EnsureActive(group.gameObject, true, ref changed);
 
-            return new DecorateRefs(group.gameObject, decorator, card.parent.gameObject, creamSwatch,
+            return new DecorateRefs(group.gameObject, decorator, controller, card.parent.gameObject, creamSwatch,
                 creamName.GetComponent<LocalizedText>(), toppingSwatch, toppingName.GetComponent<LocalizedText>(), done);
         }
 

@@ -38,6 +38,12 @@ namespace CutiePie.UI
         [Tooltip("\"Üstünü kapla\" katmanı (krema).")]
         [SerializeField] private Image creamImage;
 
+        [Tooltip("Sürülmekte olan kremanın katmanı (kaplama ilerledikçe belirginleşir; eski kremanın üstünde).")]
+        [SerializeField] private Image creamPaintImage;
+
+        [Tooltip("Güllerin ve gül yuvası hayaletlerinin katmanı (süs yüzeyiyle aynı dikdörtgen, süslerin arkasında).")]
+        [SerializeField] private RectTransform roseLayer;
+
         [Tooltip("Süslerin konduğu yüzey: üst elipsi çevreleyen dikdörtgen (CakeBuild pasta koordinatının referans dikdörtgeni).")]
         [SerializeField] private RectTransform surface;
 
@@ -47,7 +53,12 @@ namespace CutiePie.UI
         private readonly List<Image> decorations = new List<Image>();
         private readonly List<CakeDecorationHandle> handles = new List<CakeDecorationHandle>();
         private readonly List<int> drawOrder = new List<int>();
+        private readonly List<Image> roses = new List<Image>();
+        private readonly List<int> roseOrder = new List<int>();
         private bool interactive;
+        private bool showRoseGhosts;
+        private CakeDecorState lastDecor;
+        private KitchenSettings lastKitchen;
 
         /// <summary>
         /// Düzenlenebilir modda konulmuş bir süse dokunuldu; değer CakeBuild.decorations içindeki sırasıdır.
@@ -132,6 +143,61 @@ namespace CutiePie.UI
             return true;
         }
 
+        /// <summary>
+        /// Ekran noktasının süs yüzeyindeki yeri, sınırlamadan (0–1 yüzeyin içi; dışı da döner). Spatula ve torba için.
+        /// </summary>
+        public bool TryGetSurfacePoint(Vector2 screenPoint, Camera camera, out Vector2 normalized)
+        {
+            normalized = Vector2.zero;
+            if (surface == null ||
+                !RectTransformUtility.ScreenPointToLocalPointInRectangle(surface, screenPoint, camera, out Vector2 local))
+            {
+                return false;
+            }
+
+            Rect rect = surface.rect;
+            if (rect.width <= 0f || rect.height <= 0f)
+            {
+                return false;
+            }
+
+            normalized = new Vector2((local.x - rect.xMin) / rect.width, (local.y - rect.yMin) / rect.height);
+            return true;
+        }
+
+        /// <summary>
+        /// Sürülmekte olan kremayı gösterir: kapak kremasının üstünde, alpha 0–1 (kaplama ilerlemesi). cream null ya da
+        /// alpha 0 ise gizlenir.
+        /// </summary>
+        public void SetCreamPaint(CakePartData cream, float alpha)
+        {
+            if (creamPaintImage == null)
+            {
+                return;
+            }
+
+            Sprite sprite = CreamTopSprite(cream, out Color color);
+            bool show = cream != null && sprite != null && alpha > 0f;
+            KitchenUIUtil.SetActive(creamPaintImage, show);
+            if (show)
+            {
+                color.a *= Mathf.Clamp01(alpha);
+                SetArt(creamPaintImage, sprite, color);
+            }
+        }
+
+        /// <summary>Boş gül yuvalarında kesik çizgili daireleri gösterir ("Torbayla sık" seçiliyken).</summary>
+        public void SetRoseGhosts(bool show)
+        {
+            if (showRoseGhosts == show)
+            {
+                return;
+            }
+
+            showRoseGhosts = show;
+            RenderRoses(lastDecor, lastKitchen);
+        }
+
         /// <summary>Verilen görsele süs parçasının görünümünü uygular (ör. sürüklenen süs); pastadaki süslerle aynı görünür.</summary>
         public void ApplyDecorationLook(Image image, CakePartData part)
         {
@@ -159,12 +225,17 @@ namespace CutiePie.UI
             return new Vector2(fraction.x * rect.width, fraction.y * rect.height);
         }
 
-        /// <summary>Pastayı çizer. build null ise boş pasta çizilir; kitchen null ise parçalar bulunamaz (varsayılan çizim kalır).</summary>
-        public void Render(CakeBuild build, KitchenSettings kitchen)
+        /// <summary>
+        /// Pastayı çizer. build null ise boş pasta çizilir; kitchen null ise parçalar bulunamaz (varsayılan çizim kalır).
+        /// decor verilirse kenardaki güller de çizilir (yalnızca ekranda yaşayan süsleme hâli); null ise gül yoktur.
+        /// </summary>
+        public void Render(CakeBuild build, KitchenSettings kitchen, CakeDecorState decor = null)
         {
             CaptureDefaults();
             ApplySurfaceLayout();
             build ??= EmptyBuild;
+            lastDecor = decor;
+            lastKitchen = kitchen;
 
             // Kutu yalnızca seçildiyse görünür (yandan kutu çizimi gelene kadar pastanın arkasında renkli yer tutucu).
             CakePartData box = Find(kitchen, build.boxId);
@@ -183,6 +254,7 @@ namespace CutiePie.UI
 
             RenderBody(Find(kitchen, build.baseId));
             RenderCream(Find(kitchen, build.creamId));
+            RenderRoses(decor, kitchen);
             RenderDecorations(build.decorations, kitchen);
         }
 
@@ -199,9 +271,17 @@ namespace CutiePie.UI
             surface.anchorMin = art.topSurfaceMin;
             surface.anchorMax = art.topSurfaceMax;
             surface.offsetMin = surface.offsetMax = Vector2.zero;
+
+            if (roseLayer != null)
+            {
+                roseLayer.anchorMin = art.topSurfaceMin;
+                roseLayer.anchorMax = art.topSurfaceMax;
+                roseLayer.offsetMin = roseLayer.offsetMax = Vector2.zero;
+            }
         }
 
-        // Gövde: eşlemedeki çizim; eşleme yoksa varsayılan gövde parçanın rengiyle, taban seçilmemişse soluk.
+        // Gövde: eşlemedeki çizim; eşleme yoksa varsayılan gövde parçanın rengiyle. Taban seçilmemişse soluk gri siluet
+        // (DecorateArtSettings.emptyBodyColor), böylece seçilmemiş taban vanilyalı/kremalı kek gibi görünmez.
         private void RenderBody(CakePartData basePart)
         {
             if (baseImage == null)
@@ -216,7 +296,7 @@ namespace CutiePie.UI
                 return;
             }
 
-            Color missing = settings != null ? settings.missingPartColor : Color.white;
+            Color missing = art != null ? art.emptyBodyColor : settings != null ? settings.missingPartColor : Color.white;
             SetArt(baseImage, art != null ? art.defaultBody : null, basePart != null ? basePart.color : missing);
         }
 
@@ -228,14 +308,106 @@ namespace CutiePie.UI
                 return;
             }
 
-            DecorateArtSettings.CreamArt entry = art != null && cream != null ? art.FindCream(cream.id) : null;
-            Sprite sprite = entry != null && entry.top != null ? entry.top : art != null ? art.defaultTop : null;
+            Sprite sprite = CreamTopSprite(cream, out Color color);
             bool show = cream != null && sprite != null;
             KitchenUIUtil.SetActive(creamImage, show);
             if (show)
             {
-                SetArt(creamImage, sprite, entry != null && entry.top != null ? Color.white : cream.color);
+                SetArt(creamImage, sprite, color);
             }
+        }
+
+        // Kremanın üst katmanı: eşlemedeki çizim beyazla; yoksa varsayılan üst katman kremanın rengiyle.
+        private Sprite CreamTopSprite(CakePartData cream, out Color color)
+        {
+            color = Color.white;
+            if (cream == null)
+            {
+                return null;
+            }
+
+            DecorateArtSettings.CreamArt entry = art != null ? art.FindCream(cream.id) : null;
+            if (entry != null && entry.top != null)
+            {
+                return entry.top;
+            }
+
+            color = cream.color;
+            return art != null ? art.defaultTop : null;
+        }
+
+        // ------------------------------------------------------------------ Güller
+
+        // Dolu yuvada kremanın gülü; boş yuvada (hayaletler açıksa) kesik çizgili daire. Arkadaki (y büyük) önce çizilir.
+        private void RenderRoses(CakeDecorState decor, KitchenSettings kitchen)
+        {
+            int shown = 0;
+            Vector2[] slots = art != null ? art.roseSlots : null;
+            if (roseLayer != null && slots != null)
+            {
+                roseOrder.Clear();
+                for (int i = 0; i < slots.Length; i++)
+                {
+                    roseOrder.Add(i);
+                }
+
+                roseOrder.Sort((a, b) => slots[b].y.CompareTo(slots[a].y));
+                foreach (int slot in roseOrder)
+                {
+                    string creamId = decor != null ? decor.RoseAt(slot) : null;
+                    Sprite sprite;
+                    Color color = Color.white;
+                    if (creamId != null)
+                    {
+                        sprite = art.RoseSprite(creamId);
+                        if (sprite == null)
+                        {
+                            // Çizimi olmayan krema: hayalet daire kremanın rengiyle.
+                            sprite = art.roseGhost;
+                            CakePartData part = Find(kitchen, creamId);
+                            color = part != null ? part.color : Color.white;
+                        }
+                    }
+                    else
+                    {
+                        sprite = showRoseGhosts ? art.roseGhost : null;
+                    }
+
+                    if (sprite == null)
+                    {
+                        continue;
+                    }
+
+                    Image image = GetRose(shown);
+                    shown++;
+                    Vector2 pixels = sprite.rect.size * art.roseScale;
+                    Vector2 surfaceArt = SurfaceArtSize();
+                    var fraction = new Vector2(pixels.x / surfaceArt.x, pixels.y / surfaceArt.y);
+                    PlaceDecoration(image.rectTransform, slots[slot], fraction, art.rosePivotY);
+                    image.rectTransform.SetAsLastSibling();
+                    SetArt(image, sprite, color);
+                    KitchenUIUtil.SetActive(image, true);
+                }
+            }
+
+            for (int i = shown; i < roses.Count; i++)
+            {
+                KitchenUIUtil.SetActive(roses[i], false);
+            }
+        }
+
+        private Image GetRose(int index)
+        {
+            while (roses.Count <= index)
+            {
+                var go = new GameObject($"Rose_{roses.Count + 1}", typeof(RectTransform), typeof(Image));
+                go.transform.SetParent(roseLayer, false);
+                var image = go.GetComponent<Image>();
+                image.raycastTarget = false;
+                roses.Add(image);
+            }
+
+            return roses[index];
         }
 
         // Tuvali dolduran katman: oran Art kutusundan gelir, preserveAspect gerekmez.

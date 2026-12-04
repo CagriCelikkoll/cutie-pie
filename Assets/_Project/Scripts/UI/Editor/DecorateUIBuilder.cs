@@ -231,11 +231,14 @@ namespace CutiePie.UI.Editor
         // ---- Ortak ölçüler (yalnızca yerleşim).
         private const float PanelBorder = 6f;
         private const float ToolBorder = 5f;
-        private const float ToolIconSize = 58f;
-        private const float ToolIconX = -82f;
-        private static readonly Vector2 ToolLabelPosition = new Vector2(34f, 0f);
-        private static readonly Vector2 ToolLabelSize = new Vector2(170f, 60f);
+        private const float ToolIconSize = 52f;
+        private const float ToolIconX = -92f;
+        private static readonly Vector2 ToolLabelPosition = new Vector2(29f, 0f);
+        private static readonly Vector2 ToolLabelSize = new Vector2(178f, 60f);
         private const float ToolFontSize = 30f;
+
+        // Alet yazısı tek satırda bu puntoya kadar küçülür.
+        private const float ToolMinFontSize = 16f;
 
         private const float PanelTitleHeight = 44f;
         private const float PanelTitleMargin = 24f;
@@ -259,6 +262,9 @@ namespace CutiePie.UI.Editor
         private const float TileNameY = -58f;
         private static readonly Vector2 TileNameSize = new Vector2(108f, 60f);
         private const float TileNameFontSize = 22f;
+
+        // Süs adı iki satıra kadar sarılır, sığmazsa bu puntoya kadar küçülür.
+        private const float TileNameMinFontSize = 14f;
 
         private const float BottomBorder = 5f;
         private const float BottomFontSize = 28f;
@@ -342,6 +348,7 @@ namespace CutiePie.UI.Editor
             CizimArt.Ensure(iconImage, icon, ref changed);
             TMP_Text label = UIBuilderKit.EnsureText(fill.rectTransform, "Label", key, ToolLabelPosition, ToolLabelSize, ToolFontSize,
                 s.textColor, TextAlignmentOptions.Center, ref changed);
+            EnsureFit(label, ToolMinFontSize, ToolFontSize, false, ref changed);
             return (tf.GetComponent<Button>(), fill, label);
         }
 
@@ -483,6 +490,7 @@ namespace CutiePie.UI.Editor
                 sp.Circle, s.grayColor, false, true, ref changed);
             TMP_Text name = UIBuilderKit.EnsureText(fill.rectTransform, "Name", string.Empty, new Vector2(0f, TileNameY), TileNameSize,
                 TileNameFontSize, s.textColor, TextAlignmentOptions.Center, ref changed);
+            EnsureFit(name, TileNameMinFontSize, TileNameFontSize, true, ref changed);
 
             DecorationTile tile = UIBuilderKit.EnsureComponent<DecorationTile>(tf.gameObject, ref changed);
             var so = new SerializedObject(tile);
@@ -534,6 +542,64 @@ namespace CutiePie.UI.Editor
             navigation.mode = Navigation.Mode.None;
             button.navigation = navigation;
             changed = true;
+        }
+
+        /// <summary>
+        /// Metin kutusuna sığsın: otomatik boyut açık, punto min–max arası. wrap false ise tek satırda küçülür,
+        /// true ise önce satır sarılır. Var olan nesneye de uygulanır.
+        /// </summary>
+        public static void EnsureFit(TMP_Text text, float minSize, float maxSize, bool wrap, ref bool changed)
+        {
+            if (text == null)
+            {
+                return;
+            }
+
+            UIBuilderKit.SetIfDifferent(ref changed, text.enableAutoSizing, true, v => text.enableAutoSizing = v);
+            if (!Mathf.Approximately(text.fontSizeMin, minSize))
+            {
+                text.fontSizeMin = minSize;
+                changed = true;
+            }
+
+            if (!Mathf.Approximately(text.fontSizeMax, maxSize))
+            {
+                text.fontSizeMax = maxSize;
+                changed = true;
+            }
+
+            UIBuilderKit.SetIfDifferent(ref changed, text.enableWordWrapping, wrap, v => text.enableWordWrapping = v);
+            UIBuilderKit.SetIfDifferent(ref changed, text.overflowMode, TextOverflowModes.Overflow, v => text.overflowMode = v);
+        }
+
+        /// <summary>
+        /// Kenarlıklı metin düğmesine (EnsureTextButton yapısı: kök kenar, Inner dolgu, Inner/Label) açık/kapalı renklerini
+        /// süren ButtonStateColors ekler.
+        /// </summary>
+        public static void EnsureStateColors(Button button, Color border, Color fill, Color label, Color disabledBorder,
+            Color disabledFill, Color disabledLabel, ref bool changed)
+        {
+            if (button == null)
+            {
+                return;
+            }
+
+            Transform inner = UIBuilderKit.FindChild(button.transform, "Inner");
+            Transform labelTf = inner != null ? UIBuilderKit.FindChild(inner, "Label") : null;
+
+            ButtonStateColors look = UIBuilderKit.EnsureComponent<ButtonStateColors>(button.gameObject, ref changed);
+            var so = new SerializedObject(look);
+            UIBuilderKit.EnsureReference(so, "button", button, ref changed);
+            UIBuilderKit.EnsureReference(so, "border", button.GetComponent<Image>(), ref changed);
+            UIBuilderKit.EnsureReference(so, "fill", inner != null ? inner.GetComponent<Image>() : null, ref changed);
+            UIBuilderKit.EnsureReference(so, "label", labelTf != null ? labelTf.GetComponent<Graphic>() : null, ref changed);
+            EnsureColor(so, "borderColor", border, ref changed);
+            EnsureColor(so, "fillColor", fill, ref changed);
+            EnsureColor(so, "labelColor", label, ref changed);
+            EnsureColor(so, "disabledBorderColor", disabledBorder, ref changed);
+            EnsureColor(so, "disabledFillColor", disabledFill, ref changed);
+            EnsureColor(so, "disabledLabelColor", disabledLabel, ref changed);
+            so.ApplyModifiedPropertiesWithoutUndo();
         }
 
         private static void EnsureColor(SerializedObject so, string property, Color value, ref bool changed)

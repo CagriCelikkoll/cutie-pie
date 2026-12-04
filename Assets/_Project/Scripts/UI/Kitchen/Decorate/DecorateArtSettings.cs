@@ -108,6 +108,9 @@ namespace CutiePie.UI
         [Tooltip("Taban seçilmemişse ya da eşlemesi yoksa çizilen gövde (rengi verilerek boyanır).")]
         public Sprite defaultBody;
 
+        [Tooltip("Taban henüz seçilmemişken gövdenin rengi: soluk, gri bir siluet (kremalı ya da tatlı bir kek gibi görünmesin).")]
+        public Color emptyBodyColor = new Color(0.85f, 0.8f, 0.8f, 0.45f);
+
         [Tooltip("Eşlemesi olmayan krema için üst katman (parçanın rengiyle boyanır).")]
         public Sprite defaultTop;
 
@@ -125,6 +128,49 @@ namespace CutiePie.UI
 
         [Tooltip("Gül konabilecek yeri gösteren kesik çizgili daire.")]
         public Sprite roseGhost;
+
+        [Header("Üstünü kapla")]
+        [Tooltip("Kaplanmış sayılmak için üst elipsin bu oranı spatulayla sürülmeli (0–1).")]
+        [Range(0.1f, 1f)] public float coverThreshold = 0.7f;
+
+        [Tooltip("Kaplama ızgarası (elipsin içindeki hücreler sayılır): x yatay, y dikey hücre sayısı.")]
+        public Vector2Int coverGrid = new Vector2Int(10, 4);
+
+        [Tooltip("Spatulanın sürdüğü yarıçap, elips uzayında (elipsin yarıçapı 1).")]
+        [Range(0.05f, 1f)] public float coverBrushRadius = 0.35f;
+
+        [Tooltip("Spatula çiziminin tasarım alanındaki ölçeği (çizim pikseli × bu).")]
+        [Min(0.01f)] public float spatulaScale = 0.4f;
+
+        [Tooltip("Spatulada parmağın durduğu nokta (çizime oranlı, 0,0 sol alt).")]
+        public Vector2 spatulaPivot = new Vector2(0.5f, 0.82f);
+
+        [Tooltip("Spatulanın eğikliği (derece, + saat yönünün tersi).")]
+        public float spatulaAngle = -25f;
+
+        [Header("Torbayla sık")]
+        [Tooltip("Gül yuvaları: süs yüzeyine oranlı konumlar (CakeBuild koordinatı, 0,0 sol alt). Elipsin kenarı boyunca dizilir.")]
+        public Vector2[] roseSlots =
+        {
+            new Vector2(0.5f, 0.93f), new Vector2(0.247f, 0.848f), new Vector2(0.091f, 0.633f), new Vector2(0.091f, 0.367f),
+            new Vector2(0.247f, 0.152f), new Vector2(0.5f, 0.07f), new Vector2(0.753f, 0.152f), new Vector2(0.909f, 0.367f),
+            new Vector2(0.909f, 0.633f), new Vector2(0.753f, 0.848f)
+        };
+
+        [Tooltip("Gülün pastadaki boyu: çizimin piksel boyu × bu oran, pasta tuvali pikseli cinsinden.")]
+        [Min(0.01f)] public float roseScale = 0.55f;
+
+        [Tooltip("Gülün yuvaya oturduğu nokta, çizimin altından yukarı oranı.")]
+        [Range(0f, 1f)] public float rosePivotY = 0.3f;
+
+        [Tooltip("Parmak bir boş yuvaya bu kadar yaklaşınca (elips uzayında) gül sıkılır.")]
+        [Range(0.05f, 1f)] public float pipeSnapRadius = 0.3f;
+
+        [Tooltip("Krema torbası çiziminin tasarım alanındaki ölçeği (çizim pikseli × bu).")]
+        [Min(0.01f)] public float bagScale = 0.36f;
+
+        [Tooltip("Torbada parmağın durduğu nokta: torbanın ucu (çizime oranlı, 0,0 sol alt).")]
+        public Vector2 bagPivot = new Vector2(0.88f, 0.06f);
 
         [Tooltip("Arka plan (fayans + mermer tezgâh).")]
         public Sprite background;
@@ -220,6 +266,36 @@ namespace CutiePie.UI
 
             DecorationArt entry = FindDecoration(decoration.id);
             return entry != null && entry.CakeSprite != null ? entry.CakeSprite : decoration.sprite;
+        }
+
+        /// <summary>Kremanın gül çizimi; eşleme yoksa null (çizen taraf hayalet daireyi kremanın rengiyle boyar).</summary>
+        public Sprite RoseSprite(string creamId)
+        {
+            CreamArt entry = FindCream(creamId);
+            return entry != null ? entry.rose : null;
+        }
+
+        /// <summary>Kremanın torba çizimi; eşleme yoksa ilk eşlemenin torbası (o da yoksa null).</summary>
+        public Sprite BagSprite(string creamId)
+        {
+            CreamArt entry = FindCream(creamId);
+            if (entry != null && entry.bag != null)
+            {
+                return entry.bag;
+            }
+
+            if (creams != null)
+            {
+                foreach (CreamArt other in creams)
+                {
+                    if (other != null && other.bag != null)
+                    {
+                        return other.bag;
+                    }
+                }
+            }
+
+            return null;
         }
 
         /// <summary>

@@ -171,6 +171,8 @@
     { "key": "kitchen.decorate.deco.blueberry", "value": "Yaban mersini" },
     { "key": "kitchen.decorate.deco.heart", "value": "Kalp şeker" },
     { "key": "kitchen.decorate.deco.cherry", "value": "Kiraz" },
-    { "key": "kitchen.decorate.deco.candle", "value": "Mum" }
+    { "key": "kitchen.decorate.deco.candle", "value": "Mum" },
+    { "key": "kitchen.decorate.hint.cover", "value": "{0} ile pastanın üstünü kapla!" },
+    { "key": "kitchen.decorate.hint.pipe", "value": "{0} ile torbayla kenarı süsle!" }
   ]
 }
