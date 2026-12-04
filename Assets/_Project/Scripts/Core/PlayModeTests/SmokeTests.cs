@@ -1,0 +1,79 @@
+using System;
+using System.Collections;
+using System.Reflection;
+using NUnit.Framework;
+using UnityEngine.TestTools;
+
+namespace CutiePie.PlayModeTests
+{
+    /// <summary>
+    /// Ana akışın Play Mode duman testleri. Asmdef'ler Assembly-CSharp'a referans veremediği için burada yalnızca
+    /// sarmalayıcılar vardır; senaryolar Assembly-CSharp-Editor'daki SmokeScenarios sınıfındadır ve adıyla çağrılır.
+    /// Testler gerçek kaydı okumaz ve yazmaz (SmokeTestContext). Yalnızca editörde çalışır.
+    /// </summary>
+    public class SmokeTests : IPrebuildSetup
+    {
+        private const string ScenariosType =
+            "CutiePie.Core.Editor.PlayModeScenarios.SmokeScenarios, Assembly-CSharp-Editor";
+
+        /// <summary>Play'den önce Edit Mode'da çalışır (proje ayarı diskte değişmesin).</summary>
+        public void Setup() => Invoke("Prebuild");
+
+        [OneTimeSetUp]
+        public void OneTimeSetUp() => Invoke("BeginRun");
+
+        [OneTimeTearDown]
+        public void OneTimeTearDown() => Invoke("EndRun");
+
+        [UnitySetUp]
+        public IEnumerator SetUp() => Run("SetUp");
+
+        [UnityTearDown]
+        public IEnumerator TearDown() => Run("TearDown");
+
+        [UnityTest]
+        public IEnumerator BootToShop() => Run(nameof(BootToShop));
+
+        [UnityTest]
+        public IEnumerator ShopToKitchen() => Run(nameof(ShopToKitchen));
+
+        [UnityTest]
+        public IEnumerator CounterFlow() => Run(nameof(CounterFlow));
+
+        [UnityTest]
+        public IEnumerator ReadyBadgeInShop() => Run(nameof(ReadyBadgeInShop));
+
+        [UnityTest]
+        public IEnumerator CollectPerfectWrongPlain() => Run(nameof(CollectPerfectWrongPlain));
+
+        [UnityTest]
+        public IEnumerator FinishPanelFlow() => Run(nameof(FinishPanelFlow));
+
+        [UnityTest]
+        public IEnumerator CapacityOverflow() => Run(nameof(CapacityOverflow));
+
+        [UnityTest]
+        public IEnumerator OrdersToggleAndBadge() => Run(nameof(OrdersToggleAndBadge));
+
+        [UnityTest]
+        public IEnumerator RestartKeepsReadyBatch() => Run(nameof(RestartKeepsReadyBatch));
+
+        [UnityTest]
+        public IEnumerator SalonRoundAndMisses() => Run(nameof(SalonRoundAndMisses));
+
+        [UnityTest]
+        public IEnumerator SalonRoundEnd() => Run(nameof(SalonRoundEnd));
+
+        private static IEnumerator Run(string scenario) => (IEnumerator)Invoke("Run", scenario);
+
+        // Yansımanın tek noktası. İstisna sarmalanmadan dışarı verilir (Assert hataları okunur kalsın).
+        private static object Invoke(string method, params object[] args)
+        {
+            Type type = Type.GetType(ScenariosType);
+            Assert.IsNotNull(type, $"Senaryo sınıfı bulunamadı: {ScenariosType}");
+            MethodInfo info = type.GetMethod(method, BindingFlags.Public | BindingFlags.Static);
+            Assert.IsNotNull(info, $"Metot bulunamadı: {method}");
+            return info.Invoke(null, BindingFlags.DoNotWrapExceptions, null, args, null);
+        }
+    }
+}
