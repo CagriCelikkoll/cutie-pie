@@ -289,6 +289,102 @@ namespace CutiePie.Core.Editor.PlayModeScenarios
             Assert.IsFalse(backdrop.activeSelf);
         }
 
+        // ------------------------------------------------------------------ 5b: mutfak içi geri akışı
+
+        // Mutfakta hangi ekrandan geri çıkılırsa çıkılsın dolaba dönülür; Shop'a yalnızca dolaptaki üst bar Geri götürür.
+        private static IEnumerator KitchenBackFlow()
+        {
+            yield return OpenKitchen();
+            var cabinet = SmokeTestContext.Find<CakeCabinetPanel>();
+            var counter = SmokeTestContext.Find<CounterPanel>();
+            var finish = SmokeTestContext.Find<CakeFinishPanel>();
+            RecipeData recipe = SmokeTestContext.Recipe(0);
+            string product = recipe.product.id;
+            SetStock(product, 0);
+
+            // Tezgâh: Geri → "bırak?" → Evet. Tarif iptal (fırın boş, stok aynı), dolap görünür.
+            SmokeTestContext.Click(Card(recipe.id), "button");
+            SmokeTestContext.Click(cabinet, "makeButton");
+            Assert.IsTrue(counter.IsVisible);
+            SmokeTestContext.Click(counter, "backButton");
+            Assert.IsTrue(SmokeTestContext.Ref<GameObject>(counter, "leaveDialog").activeSelf, "Tezgâhta bırakma onayı açılmadı.");
+            SmokeTestContext.Click(counter, "leaveYesButton");
+            yield return null;
+            AssertOnCabinet("Tezgâhtan geri");
+            Assert.AreEqual(OvenState.Empty, Game.Ovens.GetState(0));
+            Assert.AreEqual(0, Game.Stock.Get(product));
+
+            // Süsle/Dilimle: Geri → Evet. Bonussuz toplanır, özetten sonra dolap görünür.
+            yield return BakeReady(recipe);
+            SmokeTestContext.Click(SmokeTestContext.Ref<CabinetOvenStrip>(cabinet, "ovenStrip"), "collectButton");
+            Assert.IsTrue(finish.IsVisible);
+            SmokeTestContext.Click(finish, "backButton");
+            Assert.IsTrue(SmokeTestContext.Ref<GameObject>(finish, "leaveDialog").activeSelf, "Süslemede bırakma onayı açılmadı.");
+            SmokeTestContext.Click(finish, "leaveYesButton");
+            yield return SmokeTestContext.Until(() => !finish.IsBusy, "Süsle/Dilimle kapanmadı.");
+            yield return null;
+            AssertOnCabinet("Süslemeden geri");
+            Assert.AreEqual(recipe.slicesPerBatch, Game.Stock.Get(product), "Süslemeden çıkış bonussuz toplamalı.");
+            Assert.AreEqual(OvenState.Empty, Game.Ovens.GetState(0));
+
+            // Pano açıkken üst bar Geri: pano kapanır, mutfakta kalınır.
+            SmokeTestContext.Click(Screen, "ordersButton");
+            Assert.IsTrue(Screen.OrdersOpen);
+            SmokeTestContext.Click(Screen, "backButton");
+            yield return null;
+            Assert.IsFalse(Screen.OrdersOpen, "Pano açıkken Geri panoyu kapatmadı.");
+            AssertOnCabinet("Panodan geri");
+
+            // Yalnızca dolaptaki Geri Shop'a götürür.
+            SmokeTestContext.Click(Screen, "backButton");
+            yield return SmokeTestContext.WaitForScene("Shop");
+        }
+
+        // CakeBuilder: taban adımındaki Geri panoya döner; tamamlanan siparişin sonuç ekranındaki "Mutfağa dön" dolaba.
+        private static IEnumerator OrderResultBackToKitchen()
+        {
+            yield return OpenKitchen();
+            var builder = SmokeTestContext.Find<CakeBuilder>();
+            var resultView = SmokeTestContext.Find<OrderResultView>();
+            CustomOrder order = Game.Orders.Board[0];
+
+            SmokeTestContext.Click(Screen, "ordersButton");
+            yield return null;
+            SmokeTestContext.Click(OrderCardFor(order.id), "button");
+            Assert.IsTrue(builder.IsOpen);
+            Assert.AreEqual(CakeBuilder.Step.Base, builder.CurrentStep);
+
+            SmokeTestContext.Click(builder, "backButton");
+            yield return null;
+            Assert.IsFalse(builder.IsOpen);
+            Assert.IsTrue(Screen.OrdersOpen, "Taban adımındaki Geri panoyu da kapattı.");
+
+            // Fiş baştan sona yapılır: her adımda ilk seçenek, süs adımı boş geçilir; son adımda İleri = Onayla.
+            SmokeTestContext.Click(OrderCardFor(order.id), "button");
+            yield return null;
+            for (int guard = 0; builder.IsOpen && !resultView.IsOpen && guard < 8; guard++)
+            {
+                if (builder.CurrentStep != CakeBuilder.Step.Decoration)
+                {
+                    PartOption option = builder.GetComponentsInChildren<PartOption>().FirstOrDefault(o => o.IsAvailable);
+                    Assert.IsNotNull(option, "Adımda seçenek yok: " + builder.CurrentStep);
+                    SmokeTestContext.Click(option, "button");
+                }
+
+                SmokeTestContext.Click(builder, "nextButton");
+                yield return null;
+            }
+
+            Assert.IsTrue(resultView.IsOpen, "Sonuç ekranı açılmadı.");
+            Assert.IsFalse(Game.Orders.Board.Any(o => o.id == order.id), "Sipariş tamamlanmadı.");
+
+            SmokeTestContext.Click(resultView, "continueButton");
+            yield return null;
+            Assert.IsFalse(builder.IsOpen);
+            Assert.IsFalse(Screen.OrdersOpen, "\"Mutfağa dön\" panoyu kapatmadı.");
+            AssertOnCabinet("Sonuç ekranından");
+        }
+
         // ------------------------------------------------------------------ 6: kapat-aç
 
         private static IEnumerator RestartKeepsReadyBatch()
@@ -379,6 +475,23 @@ namespace CutiePie.Core.Editor.PlayModeScenarios
                 .FirstOrDefault(c => c.Recipe != null && c.Recipe.id == recipeId);
             Assert.IsNotNull(card, "Dolapta kart yok: " + recipeId);
             return card;
+        }
+
+        private static OrderCard OrderCardFor(string orderId)
+        {
+            OrderCard card = Object.FindObjectsOfType<OrderCard>().FirstOrDefault(c => c.OrderId == orderId);
+            Assert.IsNotNull(card, "Panoda fiş kartı yok: " + orderId);
+            return card;
+        }
+
+        // Mutfak içi çıkışın sonu: sahne Kitchen, dolap görünür, tezgâh ve süsleme kapalı, üst bar açık.
+        private static void AssertOnCabinet(string from)
+        {
+            Assert.AreEqual("Kitchen", UnityEngine.SceneManagement.SceneManager.GetActiveScene().name, from + ": sahne değişti.");
+            Assert.IsTrue(SmokeTestContext.Find<CakeCabinetPanel>().IsVisible, from + ": dolap görünmüyor.");
+            Assert.IsFalse(SmokeTestContext.Find<CounterPanel>().IsVisible, from + ": tezgâh açık kaldı.");
+            Assert.IsFalse(SmokeTestContext.Find<CakeFinishPanel>().IsVisible, from + ": Süsle/Dilimle açık kaldı.");
+            Assert.IsTrue(TopBar.activeInHierarchy, from + ": üst bar görünmüyor.");
         }
 
         private static IEnumerator OpenKitchen()
