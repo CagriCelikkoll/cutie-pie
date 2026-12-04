@@ -750,9 +750,12 @@ namespace CutiePie.UI.Editor
         }
 
         // Yer tutucu aşçı: gövde (önlük), kafa, şapka, gözler, yanaklar. Gerçek sprite Chef/Head'e takılıp diğerleri kapatılabilir.
-        internal static void EnsureChef(RectTransform content, CounterSettings s, Sprites sp, ref bool changed)
+        // position / scale: başka ekranın yerleşimi (G28 Süsle ekranı aşçıyı sol üste küçük koyar); verilmezse tezgâhtaki yer.
+        internal static void EnsureChef(RectTransform content, CounterSettings s, Sprites sp, ref bool changed,
+            Vector2? position = null, float scale = 1f)
         {
-            RectTransform chef = UIBuilderKit.EnsureRectChild(content, "Chef", ChefPosition, ChefSize, ref changed);
+            RectTransform chef = UIBuilderKit.EnsureRectChild(content, "Chef", position ?? ChefPosition, ChefSize, ref changed);
+            UIBuilderKit.EnsureScale(chef, Vector3.one * scale, ref changed);
             Image body = UIBuilderShapes.EnsureImage(chef, "Body", ChefBodyPosition, ChefBodySize, sp.Rounded, s.chefHatColor, true, true,
                 ref changed);
             Image head = UIBuilderShapes.EnsureImage(chef, "Head", ChefHeadPosition, ChefHeadSize, sp.Circle, s.chefSkinColor, false,
@@ -789,15 +792,19 @@ namespace CutiePie.UI.Editor
             }
         }
 
-        internal static LocalizedText EnsureBubble(RectTransform content, CounterSettings s, Sprites sp, ref bool changed)
+        // position / size: başka ekranın yerleşimi (G28 Süsle ekranı); kuyruk balonun boyuna oranla kayar.
+        internal static LocalizedText EnsureBubble(RectTransform content, CounterSettings s, Sprites sp, ref bool changed,
+            Vector2? position = null, Vector2? size = null)
         {
-            RectTransform inner = UIBuilderShapes.EnsureBorderedBox(content, "Bubble", BubblePosition, BubbleSize, BubbleBorder,
-                sp.Rounded, s.pinkBorderColor, s.bubbleColor, ref changed);
+            Vector2 bubbleSize = size ?? BubbleSize;
+            var tailScale = new Vector2(bubbleSize.x / BubbleSize.x, bubbleSize.y / BubbleSize.y);
+            RectTransform inner = UIBuilderShapes.EnsureBorderedBox(content, "Bubble", position ?? BubblePosition, bubbleSize,
+                BubbleBorder, sp.Rounded, s.pinkBorderColor, s.bubbleColor, ref changed);
             var bubble = (RectTransform)inner.parent;
-            EnsureDot(bubble, "TailLarge", TailLargePosition, TailLargeSize, sp.Circle, s, ref changed);
-            EnsureDot(bubble, "TailSmall", TailSmallPosition, TailSmallSize, sp.Circle, s, ref changed);
+            EnsureDot(bubble, "TailLarge", Vector2.Scale(TailLargePosition, tailScale), TailLargeSize, sp.Circle, s, ref changed);
+            EnsureDot(bubble, "TailSmall", Vector2.Scale(TailSmallPosition, tailScale), TailSmallSize, sp.Circle, s, ref changed);
 
-            Vector2 textSize = BubbleSize - Vector2.one * (BubbleBorder * 2f) - new Vector2(30f, 12f);
+            Vector2 textSize = bubbleSize - Vector2.one * (BubbleBorder * 2f) - new Vector2(30f, 12f);
             TMP_Text text = UIBuilderKit.EnsureText(inner, "Text", string.Empty, Vector2.zero, textSize, BubbleFontSize, s.textColor,
                 TextAlignmentOptions.Center, ref changed);
             return text.GetComponent<LocalizedText>();

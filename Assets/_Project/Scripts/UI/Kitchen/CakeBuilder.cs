@@ -464,7 +464,7 @@ namespace CutiePie.UI
             color.a *= settings != null ? settings.dragGhostAlpha : 1f;
             dragGhost.color = color;
             dragGhost.raycastTarget = false;
-            dragGhost.rectTransform.sizeDelta = GhostSize();
+            dragGhost.rectTransform.sizeDelta = GhostSize(source.Option.Part);
             dragGhost.transform.SetAsLastSibling();
             dragGhost.gameObject.SetActive(true);
 
@@ -514,8 +514,8 @@ namespace CutiePie.UI
             }
         }
 
-        // Pastadaki süs boyu (yüzey genişliği × oran), sürükleme katmanının ölçeğine çevrilmiş.
-        private Vector2 GhostSize()
+        // Pastadaki süs boyu (CakeView'ın yüzey biriminde), sürükleme katmanının ölçeğine çevrilmiş.
+        private Vector2 GhostSize(CakePartData part)
         {
             RectTransform surface = buildCake.Surface;
             if (surface == null || dragLayer == null)
@@ -524,9 +524,8 @@ namespace CutiePie.UI
             }
 
             float layerScale = Mathf.Approximately(dragLayer.lossyScale.x, 0f) ? 1f : dragLayer.lossyScale.x;
-            float side = surface.rect.width * surface.lossyScale.x / layerScale * buildCake.DecorationSizeRatio;
-            side *= settings != null ? settings.dragGhostScale : 1f;
-            return new Vector2(side, side);
+            Vector2 size = buildCake.GetDecorationLocalSize(part) * (surface.lossyScale.x / layerScale);
+            return size * (settings != null ? settings.dragGhostScale : 1f);
         }
 
         private void CancelDrag()

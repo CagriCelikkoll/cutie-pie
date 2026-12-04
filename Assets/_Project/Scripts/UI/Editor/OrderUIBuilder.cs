@@ -8,7 +8,7 @@ namespace CutiePie.UI.Editor
 {
     /// <summary>
     /// Yalnızca editörde: G20 özel sipariş ekranının prefab'larını baştan kurar ("Cutie Pie/UI/Sipariş Ekranını Kur", tekrar çalıştırılabilir).
-    /// - Prefabs/UI/Kitchen/CakeView.prefab: CakeBuild'i üstten çizen pasta (kutu, taban, krema, süs yüzeyi).
+    /// - Prefabs/UI/Kitchen/CakeView.prefab: CakeBuild'i yandan çizen pasta (G28; CakeViewUIBuilder yerinde günceller).
     /// - Prefabs/UI/Kitchen/OrderCard.prefab: panodaki tek yer (fiş ya da boş yer); içinde CakeView iç içe prefab'dır.
     /// - Prefabs/UI/Kitchen/PartOption.prefab: yapım ekranının altındaki tek seçenek (PartOption + DecorationDragSource).
     /// - Prefabs/UI/Kitchen/CakeBuilder.prefab: kendi Canvas'ı olan tam ekran pasta yapım ekranı (fiş, pasta, seçenekler, sonuç).
@@ -23,7 +23,6 @@ namespace CutiePie.UI.Editor
         private const string MenuPath = "Cutie Pie/UI/Sipariş Ekranını Kur";
         private const string OrderSettingsPath = "Assets/_Project/Data/Salon/OrderUISettings.asset";
 
-        private const string CakeViewPath = UIBuilderKit.KitchenPrefabFolder + "/CakeView.prefab";
         private const string OrderCardPath = UIBuilderKit.KitchenPrefabFolder + "/OrderCard.prefab";
         private const string BoardPath = UIBuilderKit.KitchenPrefabFolder + "/OrderBoard.prefab";
         private const string PartOptionPath = UIBuilderKit.KitchenPrefabFolder + "/PartOption.prefab";
@@ -126,7 +125,6 @@ namespace CutiePie.UI.Editor
         private const string KeyContinue = "order.result.continue";
 
         // --- Pasta çizimi (prefab kökü; örnekler kendi boyutunu verir)
-        private const float CakeViewDefaultSize = 200f;
 
         // --- Alan: Kitchen.unity'deki OrderBoardSlot ile aynı anchor'lar (Canvas'ın 0–1 oranı; 1920x1080'de 653x886).
         // Soldaki fırın ekranı (OvenPanelUIBuilder.AreaAnchorMin/Max, OvenPanelSlot) ve üst şerit (TopBar, y 0.88–1) boş kalır.
@@ -177,7 +175,8 @@ namespace CutiePie.UI.Editor
 
             Sprite star = UIBuilderKit.GetOrCreateStarSprite();
 
-            GameObject cakeView = BuildCakeView(order, rounded, circle);
+            // G28: CakeView yandan görünümdür ve yerinde güncellenir (iç içe örneklerin referansları kopmaz).
+            GameObject cakeView = CakeViewUIBuilder.BuildPrefab();
             OrderCard card = BuildOrderCard(ui, order, rounded, circle, cakeView).GetComponent<OrderCard>();
             PartOption option = BuildPartOption(ui, order, rounded, circle).GetComponent<PartOption>();
             GameObject builder = BuildCakeBuilder(ui, order, rounded, circle, star, cakeView, option);
@@ -201,73 +200,6 @@ namespace CutiePie.UI.Editor
         }
 
         // ------------------------------------------------------------------ Pasta çizimi
-
-        private static GameObject BuildCakeView(OrderUISettings order, Sprite rounded, Sprite circle)
-        {
-            var root = new GameObject("CakeView", typeof(RectTransform));
-            try
-            {
-                var tf = (RectTransform)root.transform;
-                tf.sizeDelta = new Vector2(CakeViewDefaultSize, CakeViewDefaultSize);
-                CakeView view = root.AddComponent<CakeView>();
-
-                // Kutu tam kare (yuvarlak köşeli, dilimli); taban ve krema daire; oranlar CakeView'da ayarlardan uygulanır.
-                Image box = CreateLayer(tf, "Box", 1f, rounded, Image.Type.Sliced, order.missingPartColor);
-                Image cakeBase = CreateLayer(tf, "Base", order.baseSizeRatio, circle, Image.Type.Simple, order.missingPartColor);
-                Image cream = CreateLayer(tf, "Cream", order.creamSizeRatio, circle, Image.Type.Simple, order.missingPartColor);
-
-                RectTransform surface = UIBuilderKit.CreateStretched(tf, "Surface");
-                SetCentered(surface, order.creamSizeRatio);
-
-                RectTransform decoTf = UIBuilderKit.CreateStretched(surface, "DecorationTemplate");
-                Image deco = decoTf.gameObject.AddComponent<Image>();
-                deco.sprite = circle;
-                deco.type = Image.Type.Simple;
-                deco.raycastTarget = false;
-
-                // Düzenlenebilir modda (yapım ekranı, süs adımı) konulmuş süse dokununca geri alınır.
-                decoTf.gameObject.AddComponent<CakeDecorationHandle>();
-                decoTf.gameObject.SetActive(false);
-
-                // Kayıtta kutu kapalı; Render seçilen kutuyu açar.
-                box.gameObject.SetActive(false);
-
-                var so = new SerializedObject(view);
-                so.FindProperty("settings").objectReferenceValue = order;
-                so.FindProperty("boxImage").objectReferenceValue = box;
-                so.FindProperty("baseImage").objectReferenceValue = cakeBase;
-                so.FindProperty("creamImage").objectReferenceValue = cream;
-                so.FindProperty("surface").objectReferenceValue = surface;
-                so.FindProperty("decorationTemplate").objectReferenceValue = deco;
-                so.ApplyModifiedPropertiesWithoutUndo();
-
-                return PrefabUtility.SaveAsPrefabAsset(root, CakeViewPath);
-            }
-            finally
-            {
-                Object.DestroyImmediate(root);
-            }
-        }
-
-        private static Image CreateLayer(Transform parent, string name, float ratio, Sprite sprite, Image.Type type, Color color)
-        {
-            RectTransform tf = UIBuilderKit.CreateStretched(parent, name);
-            SetCentered(tf, ratio);
-            Image image = tf.gameObject.AddComponent<Image>();
-            image.sprite = sprite;
-            image.type = type;
-            image.color = color;
-            image.raycastTarget = false;
-            return image;
-        }
-
-        private static void SetCentered(RectTransform tf, float ratio)
-        {
-            float min = (1f - ratio) * 0.5f;
-            tf.anchorMin = new Vector2(min, min);
-            tf.anchorMax = new Vector2(1f - min, 1f - min);
-            tf.offsetMin = tf.offsetMax = Vector2.zero;
-        }
 
         /// <summary>CakeView prefab'ının iç içe örneğini verilen konum ve kare boyutla ekler.</summary>
         private static CakeView InstantiateCakeView(GameObject prefab, Transform parent, Vector2 position, float size)

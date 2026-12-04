@@ -7,25 +7,38 @@ using UnityEngine.UI;
 namespace CutiePie.UI
 {
     /// <summary>
-    /// Bir CakeBuild'i üstten görünümde çizen tek bileşen (Prefabs/UI/Kitchen/CakeView.prefab).
-    /// Fişteki küçük hedef pasta ile yapım ekranındaki büyük pasta aynı prefab'ı kullanır; her şey kökün boyutuna oranlıdır.
-    /// Katmanlar (alttan üste): kutu (yuvarlak köşeli kare) → taban (daire) → krema (daire) → süs yüzeyi → süsler.
-    /// Süs yüzeyi (Surface) kremayla aynı karedir ve CakeBuild sözleşmesinin referans dikdörtgenidir:
-    /// (0,0) sol alt, (1,1) sağ üst, konum süsün merkezidir. Süsler yüzeye anchor ile oturur, boyut değişse de yerleri kaymaz.
-    /// Parçanın sprite'ı varsa o çizilir; yoksa prefab'daki yer tutucu şekil, parçanın rengiyle boyanır.
-    /// Seçilmemiş taban/krema soluk yer tutucuyla, seçilmemiş kutu hiç çizilmez.
+    /// Bir CakeBuild'i yandan görünümde çizen tek bileşen (Prefabs/UI/Kitchen/CakeView.prefab, G28).
+    /// Fiş kartındaki küçük hedef pasta, sipariş yapım ekranı ve Süsle/Dilimle ekranı aynı prefab'ı kullanır.
+    /// Katmanlar (alttan üste): kutu (kök boyunda, yer tutucu) → Art: stand → gövde (taban) → üst krema → süs yüzeyi → süsler.
+    /// Art, DecorateArtSettings.artSize oranını koruyarak kökün içine sığar (AspectRatioFitter); bütün çizimler bu tuvalde
+    /// üst üste durur, böylece kök kare de olsa dikdörtgen de olsa yerler kaymaz.
+    /// Süs yüzeyi (Surface) pastanın üst elipsini çevreleyen dikdörtgendir ve CakeBuild sözleşmesinin referans dikdörtgenidir:
+    /// (0,0) sol alt, (1,1) sağ üst, konum süsün yüzeye oturduğu noktadır. Süs boyu tuvale oranlıdır (anchor ile), arkadaki süs
+    /// (y büyük) önce çizilir.
+    /// Çizimler DecorateArtSettings'ten gelir; eşlemesi olmayan parça varsayılan çizimle, parçanın rengiyle boyanarak çizilir.
+    /// Seçilmemiş krema çizilmez (gövdenin kendi üstü görünür); seçilmemiş taban soluk varsayılan gövdeyle, kutu hiç çizilmez.
     /// Düzenlenebilir modda (SetInteractive) konulmuş süse dokunulunca DecorationTapped yayınlanır;
-    /// TryGetCakePosition ekran noktasını pasta koordinatına çevirir (yapım ekranında süs bırakma).
+    /// TryGetCakePosition ekran noktasını pasta koordinatına çevirir (süs bırakma).
     /// </summary>
     public class CakeView : MonoBehaviour
     {
         [SerializeField] private OrderUISettings settings;
 
+        [Tooltip("Yandan görünüm çizimleri ve tat eşlemesi (Data/Tezgah/DecorateArtSettings.asset).")]
+        [SerializeField] private DecorateArtSettings art;
+
         [SerializeField] private Image boxImage;
+
+        [Tooltip("Pasta standı (Art altında; Art tuvali AspectRatioFitter ile artSize oranında tutulur).")]
+        [SerializeField] private Image standImage;
+
+        [Tooltip("Pasta gövdesi (taban).")]
         [SerializeField] private Image baseImage;
+
+        [Tooltip("\"Üstünü kapla\" katmanı (krema).")]
         [SerializeField] private Image creamImage;
 
-        [Tooltip("Süslerin konduğu kare yüzey (CakeBuild pasta koordinatının referans dikdörtgeni).")]
+        [Tooltip("Süslerin konduğu yüzey: üst elipsi çevreleyen dikdörtgen (CakeBuild pasta koordinatının referans dikdörtgeni).")]
         [SerializeField] private RectTransform surface;
 
         [Tooltip("Süs görseli şablonu (kapalı durur, kopyalanır).")]
@@ -33,6 +46,7 @@ namespace CutiePie.UI
 
         private readonly List<Image> decorations = new List<Image>();
         private readonly List<CakeDecorationHandle> handles = new List<CakeDecorationHandle>();
+        private readonly List<int> drawOrder = new List<int>();
         private bool interactive;
 
         /// <summary>
@@ -40,24 +54,16 @@ namespace CutiePie.UI
         /// </summary>
         public event Action<int> DecorationTapped;
 
-        // Prefab'daki yer tutucu şekiller (sprite'ı olmayan parça bunlarla çizilir).
+        // Prefab'daki yer tutucu şekiller (çizimi olmayan kutu/süs bunlarla çizilir).
         private PartLook boxLook;
-        private PartLook baseLook;
-        private PartLook creamLook;
         private PartLook decorationLook;
         private bool defaultsCaptured;
 
         /// <summary>Süs yüzeyi; ekran noktasını pasta koordinatına çevirmek için kullanılır.</summary>
         public RectTransform Surface => surface;
 
-        /// <summary>
-        /// true ise seçilmemiş krema hiç çizilmez (G25 Süsle ekranı: çıplak kek). Varsayılan false: soluk yer tutucu (sipariş ekranı).
-        /// Sonraki Render'da uygulanır.
-        /// </summary>
-        public bool HideMissingCream { get; set; }
-
-        /// <summary>Süs görselinin süs yüzeyine oranı (0–1).</summary>
-        public float DecorationSizeRatio => settings != null ? settings.decorationSizeRatio : DefaultDecorationRatio;
+        /// <summary>Çizim eşlemesi (sürüklenen süsün görünümü için).</summary>
+        public DecorateArtSettings Art => art;
 
         private void Awake() => CaptureDefaults();
 
@@ -87,8 +93,8 @@ namespace CutiePie.UI
 
         /// <summary>
         /// Ekran noktasını pasta koordinatına çevirir (CakeBuild sözleşmesi): yüzeyin yerel noktası
-        /// (ScreenPointToLocalPointInRectangle) → Rect.PointToNormalized, sonuç 0–1'e sınırlı.
-        /// Nokta yüzeyin dışında ama yarım süs boyu içindeyse kabul edilip sınırlanır; daha uzaksa false döner.
+        /// (ScreenPointToLocalPointInRectangle) → Rect.PointToNormalized. Nokta üst elipsin içindeyse ya da en fazla
+        /// DecorateArtSettings.dropMargin kadar dışındaysa kabul edilir (dışındaysa elipsin kenarına çekilir); değilse false.
         /// camera: Screen Space Overlay Canvas'ta null.
         /// </summary>
         public bool TryGetCakePosition(Vector2 screenPoint, Camera camera, out Vector2 position)
@@ -106,16 +112,22 @@ namespace CutiePie.UI
                 return false;
             }
 
-            // Kabul sınırı için sınırlanmamış oran; yerleştirilen değer sözleşmedeki gibi PointToNormalized ile (0–1) alınır.
-            float margin = DecorationSizeRatio * 0.5f;
-            float x = (local.x - rect.xMin) / rect.width;
-            float y = (local.y - rect.yMin) / rect.height;
-            if (x < -margin || x > 1f + margin || y < -margin || y > 1f + margin)
+            // Elips merkezine göre -1..1; uzunluk 1 elipsin kenarıdır.
+            Vector2 normalized = Rect.PointToNormalized(rect, local);
+            var offset = new Vector2((local.x - rect.center.x) / (rect.width * 0.5f), (local.y - rect.center.y) / (rect.height * 0.5f));
+            float distance = offset.magnitude;
+            float margin = art != null ? art.dropMargin : 0f;
+            if (distance > 1f + margin)
             {
                 return false;
             }
 
-            Vector2 normalized = Rect.PointToNormalized(rect, local);
+            if (distance > 1f)
+            {
+                offset /= distance;
+                normalized = new Vector2(0.5f + offset.x * 0.5f, 0.5f + offset.y * 0.5f);
+            }
+
             position = new Vector2(Mathf.Clamp01(normalized.x), Mathf.Clamp01(normalized.y));
             return true;
         }
@@ -126,39 +138,113 @@ namespace CutiePie.UI
             CaptureDefaults();
             if (part != null)
             {
-                ApplyPart(image, part.sprite, decorationLook, part.color);
+                ApplyPart(image, art != null ? art.DecorationCakeSprite(part) : part.sprite, decorationLook, part.color);
             }
         }
 
-        /// <summary>Pastayı çizer. build null ise boş pasta çizilir; kitchen null ise parçalar bulunamaz (yer tutucu kalır).</summary>
+        /// <summary>
+        /// Süsün pastadaki boyu, yüzeyin yerel biriminde (sürüklenen görseli aynı boyda göstermek için).
+        /// Çizimi yoksa yüzey genişliğinin OrderUISettings.decorationSizeRatio'su kadar kare.
+        /// </summary>
+        public Vector2 GetDecorationLocalSize(CakePartData part)
+        {
+            if (surface == null)
+            {
+                return Vector2.zero;
+            }
+
+            Vector2 fraction = DecorationFraction(art != null ? art.FindDecoration(part != null ? part.id : null) : null,
+                art != null ? art.DecorationCakeSprite(part) : null);
+            Rect rect = surface.rect;
+            return new Vector2(fraction.x * rect.width, fraction.y * rect.height);
+        }
+
+        /// <summary>Pastayı çizer. build null ise boş pasta çizilir; kitchen null ise parçalar bulunamaz (varsayılan çizim kalır).</summary>
         public void Render(CakeBuild build, KitchenSettings kitchen)
         {
             CaptureDefaults();
-            ApplyLayout();
-
+            ApplySurfaceLayout();
             build ??= EmptyBuild;
 
-            // Kutu yalnızca seçildiyse görünür; taban ve krema seçilmediyse soluk yer tutucu.
+            // Kutu yalnızca seçildiyse görünür (yandan kutu çizimi gelene kadar pastanın arkasında renkli yer tutucu).
             CakePartData box = Find(kitchen, build.boxId);
             KitchenUIUtil.SetActive(boxImage, box != null);
             if (box != null)
             {
                 Color boxColor = box.color;
                 boxColor.a *= settings != null ? settings.boxAlpha : 1f;
-                ApplyPart(boxImage, box.sprite, boxLook, boxColor);
+                ApplyPart(boxImage, null, boxLook, boxColor);
             }
 
-            ApplyPart(baseImage, kitchen, build.baseId, baseLook);
-
-            // Süsle ekranı (G25): krema seçilmeden kekin üstü çıplak görünür (soluk yer tutucu çizilmez).
-            bool showCream = !HideMissingCream || Find(kitchen, build.creamId) != null;
-            KitchenUIUtil.SetActive(creamImage, showCream);
-            if (showCream)
+            if (standImage != null && art != null && art.stand != null)
             {
-                ApplyPart(creamImage, kitchen, build.creamId, creamLook);
+                SetArt(standImage, art.stand, Color.white);
             }
 
+            RenderBody(Find(kitchen, build.baseId));
+            RenderCream(Find(kitchen, build.creamId));
             RenderDecorations(build.decorations, kitchen);
+        }
+
+        // ------------------------------------------------------------------ Katmanlar
+
+        // Yüzey dikdörtgeni ayardan her çizimde uygulanır; asset değişince prefab'ı yeniden kurmak gerekmez.
+        private void ApplySurfaceLayout()
+        {
+            if (art == null || surface == null)
+            {
+                return;
+            }
+
+            surface.anchorMin = art.topSurfaceMin;
+            surface.anchorMax = art.topSurfaceMax;
+            surface.offsetMin = surface.offsetMax = Vector2.zero;
+        }
+
+        // Gövde: eşlemedeki çizim; eşleme yoksa varsayılan gövde parçanın rengiyle, taban seçilmemişse soluk.
+        private void RenderBody(CakePartData basePart)
+        {
+            if (baseImage == null)
+            {
+                return;
+            }
+
+            DecorateArtSettings.BaseArt entry = art != null && basePart != null ? art.FindBase(basePart.id) : null;
+            if (entry != null && entry.body != null)
+            {
+                SetArt(baseImage, entry.body, Color.white);
+                return;
+            }
+
+            Color missing = settings != null ? settings.missingPartColor : Color.white;
+            SetArt(baseImage, art != null ? art.defaultBody : null, basePart != null ? basePart.color : missing);
+        }
+
+        // Üst krema: seçilmemişse çizilmez; eşleme yoksa varsayılan üst katman kremanın rengiyle.
+        private void RenderCream(CakePartData cream)
+        {
+            if (creamImage == null)
+            {
+                return;
+            }
+
+            DecorateArtSettings.CreamArt entry = art != null && cream != null ? art.FindCream(cream.id) : null;
+            Sprite sprite = entry != null && entry.top != null ? entry.top : art != null ? art.defaultTop : null;
+            bool show = cream != null && sprite != null;
+            KitchenUIUtil.SetActive(creamImage, show);
+            if (show)
+            {
+                SetArt(creamImage, sprite, entry != null && entry.top != null ? Color.white : cream.color);
+            }
+        }
+
+        // Tuvali dolduran katman: oran Art kutusundan gelir, preserveAspect gerekmez.
+        private static void SetArt(Image image, Sprite sprite, Color color)
+        {
+            image.sprite = sprite;
+            image.type = Image.Type.Simple;
+            image.preserveAspect = false;
+            image.color = sprite != null ? color : Color.clear;
         }
 
         // ------------------------------------------------------------------ Süsler
@@ -166,32 +252,44 @@ namespace CutiePie.UI
         private void RenderDecorations(List<DecorationPlacement> list, KitchenSettings kitchen)
         {
             int shown = 0;
+            drawOrder.Clear();
             if (list != null && surface != null && decorationTemplate != null)
             {
-                float half = DecorationSizeRatio * 0.5f;
                 for (int index = 0; index < list.Count; index++)
                 {
                     DecorationPlacement placement = list[index];
-                    CakePartData part = placement != null ? Find(kitchen, placement.decorationId) : null;
-                    if (part == null)
+                    if (placement != null && Find(kitchen, placement.decorationId) != null)
                     {
-                        continue;
+                        drawOrder.Add(index);
                     }
+                }
+
+                // Arkadaki (y büyük) süs önce çizilir; önündeki onu örter.
+                drawOrder.Sort((a, b) => list[b].position.y.CompareTo(list[a].position.y));
+
+                foreach (int index in drawOrder)
+                {
+                    DecorationPlacement placement = list[index];
+                    CakePartData part = Find(kitchen, placement.decorationId);
 
                     Image image = GetDecoration(shown);
                     handles[shown].DecorationIndex = index;
                     image.raycastTarget = interactive;
                     shown++;
 
-                    // Konum süsün merkezidir: anchor kutusu merkez ± yarım boy; offset sıfır, yüzeyle birlikte ölçeklenir.
-                    Vector2 center = new Vector2(Mathf.Clamp01(placement.position.x), Mathf.Clamp01(placement.position.y));
-                    RectTransform tf = image.rectTransform;
-                    tf.anchorMin = center - new Vector2(half, half);
-                    tf.anchorMax = center + new Vector2(half, half);
-                    tf.offsetMin = tf.offsetMax = Vector2.zero;
-                    tf.SetAsLastSibling();
+                    Sprite sprite = art != null ? art.DecorationCakeSprite(part) : part.sprite;
+                    DecorateArtSettings.DecorationArt entry = art != null ? art.FindDecoration(part.id) : null;
+                    PlaceDecoration(image.rectTransform, placement.position, DecorationFraction(entry, sprite),
+                        entry != null ? entry.pivotY : 0.5f);
+                    image.rectTransform.SetAsLastSibling();
 
-                    ApplyPart(image, part.sprite, decorationLook, part.color);
+                    ApplyPart(image, sprite, decorationLook, part.color);
+                    if (sprite != null)
+                    {
+                        // Oran anchor kutusundan gelir (tuvalle aynı oranda).
+                        image.preserveAspect = false;
+                    }
+
                     KitchenUIUtil.SetActive(image, true);
                 }
             }
@@ -200,6 +298,45 @@ namespace CutiePie.UI
             {
                 KitchenUIUtil.SetActive(decorations[i], false);
             }
+        }
+
+        // Süsün yüzeye oranlı boyu. Çizimi varsa piksel boyu × ölçek, tuvale oranlanıp yüzeye çevrilir (tuval oranı sabit
+        // olduğundan ekranda çizimin kendi oranı korunur); yoksa yüzey genişliğinin decorationSizeRatio'su kadar kare.
+        private Vector2 DecorationFraction(DecorateArtSettings.DecorationArt entry, Sprite sprite)
+        {
+            Vector2 surfaceArt = SurfaceArtSize();
+            if (sprite != null && surfaceArt.x > 0f && surfaceArt.y > 0f)
+            {
+                float scale = entry != null ? entry.scaleOnCake : DefaultScaleOnCake;
+                Vector2 pixels = sprite.rect.size * scale;
+                return new Vector2(pixels.x / surfaceArt.x, pixels.y / surfaceArt.y);
+            }
+
+            float ratio = settings != null ? settings.decorationSizeRatio : DefaultDecorationRatio;
+            float aspect = surfaceArt.y > 0f ? surfaceArt.x / surfaceArt.y : 1f;
+            return new Vector2(ratio, ratio * aspect);
+        }
+
+        // Yüzeyin tuval pikseli cinsinden boyu.
+        private Vector2 SurfaceArtSize()
+        {
+            if (art == null)
+            {
+                return Vector2.one;
+            }
+
+            Vector2 span = art.topSurfaceMax - art.topSurfaceMin;
+            return new Vector2(span.x * art.artSize.x, span.y * art.artSize.y);
+        }
+
+        // Anchor kutusu: oturma noktası pivotY yüksekliğinde; offset sıfır, yüzeyle birlikte ölçeklenir.
+        private static void PlaceDecoration(RectTransform tf, Vector2 position, Vector2 fraction, float pivotY)
+        {
+            var point = new Vector2(Mathf.Clamp01(position.x), Mathf.Clamp01(position.y));
+            Vector2 min = point - new Vector2(fraction.x * 0.5f, fraction.y * pivotY);
+            tf.anchorMin = min;
+            tf.anchorMax = min + fraction;
+            tf.offsetMin = tf.offsetMax = Vector2.zero;
         }
 
         private Image GetDecoration(int index)
@@ -230,48 +367,7 @@ namespace CutiePie.UI
             }
         }
 
-        // ------------------------------------------------------------------ Yerleşim
-
-        // Oranlar ayarlardan her çizimde uygulanır; asset değişince prefab'ı yeniden kurmak gerekmez.
-        private void ApplyLayout()
-        {
-            if (settings == null)
-            {
-                return;
-            }
-
-            SetCentered(baseImage != null ? baseImage.rectTransform : null, settings.baseSizeRatio);
-            SetCentered(creamImage != null ? creamImage.rectTransform : null, settings.creamSizeRatio);
-            SetCentered(surface, settings.creamSizeRatio);
-        }
-
-        private static void SetCentered(RectTransform tf, float ratio)
-        {
-            if (tf == null)
-            {
-                return;
-            }
-
-            float min = (1f - ratio) * 0.5f;
-            tf.anchorMin = new Vector2(min, min);
-            tf.anchorMax = new Vector2(1f - min, 1f - min);
-            tf.offsetMin = tf.offsetMax = Vector2.zero;
-        }
-
         // ------------------------------------------------------------------ Parça görseli
-
-        private void ApplyPart(Image image, KitchenSettings kitchen, string partId, PartLook look)
-        {
-            CakePartData part = Find(kitchen, partId);
-            if (part != null)
-            {
-                ApplyPart(image, part.sprite, look, part.color);
-            }
-            else
-            {
-                ApplyPart(image, null, look, settings != null ? settings.missingPartColor : Color.clear);
-            }
-        }
 
         // Gerçek görsel varsa beyazla (renk katmadan) çizilir; yoksa yer tutucu şekil parçanın rengini alır.
         private static void ApplyPart(Image image, Sprite sprite, PartLook look, Color placeholderColor)
@@ -309,8 +405,6 @@ namespace CutiePie.UI
 
             defaultsCaptured = true;
             boxLook = PartLook.From(boxImage);
-            baseLook = PartLook.From(baseImage);
-            creamLook = PartLook.From(creamImage);
             decorationLook = PartLook.From(decorationTemplate);
 
             if (decorationTemplate != null)
@@ -319,8 +413,9 @@ namespace CutiePie.UI
             }
         }
 
-        // Ayar asset'i atanmamışsa kullanılan süs oranı (yalnızca güvenlik; asıl değer OrderUISettings'te).
+        // Ayar asset'leri atanmamışsa kullanılan değerler (yalnızca güvenlik; asıl değerler OrderUISettings / DecorateArtSettings'te).
         private const float DefaultDecorationRatio = 0.2f;
+        private const float DefaultScaleOnCake = 0.45f;
 
         private static readonly CakeBuild EmptyBuild = new CakeBuild();
 

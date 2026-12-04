@@ -1,0 +1,31 @@
+Cutie Pie - Süsleme ekranı resim paketi (yandan görünüm)
+=========================================================
+
+Bu klasörü projede Assets/.../Cizim/Susle klasörüne koy (Cizim/Susle/Susle olmasın).
+Eski Kremalar_yeni.zip artık gerekmiyor; bu paket onun yerini alıyor.
+
+ÜST ÜSTE KONANLAR (hepsi aynı boyutta: 1520x1384)
+Bunlar aynı konuma, aynı boyutta konur; sırayla üst üste dizilir:
+  1) pasta_standi.png          (en arkada, gölgesi dahil)
+  2) pasta_yan_cikolata / cilek / vanilya.png   (pastanın gövdesi)
+  3) krema_ust_vanilya / cilek / cikolata / limon / yabanmersini.png  ("Üstünü kapla" sonrası)
+  4) güller ve süsler bunların üstüne gelir
+
+KREMALAR (her tat için)
+  krema_ikon_*.png   : soldaki Kremalar listesindeki küçük resim
+  gul_*.png          : "Torbayla sık" ile kenara çıkan gül
+  torba_*.png        : o tatla dolu krema torbası (parmağı takip eder)
+  gul_hayalet.png    : güllerin konabileceği yeri gösteren kesik çizgili daire
+  spatula.png        : "Üstünü kapla" sırasında görünen spatula
+
+SÜSLER
+  sus_serpinti.png (listede), sus_serpinti_pastada.png (pastanın üstünde)
+  sus_cikolata, sus_cilek, sus_yabanmersini, sus_kalp_seker, sus_kiraz, sus_mum
+
+DÜĞME İKONLARI
+  ikon_ustunu_kapla.png, ikon_torbayla_sik.png, ikon_geri_al.png
+
+ARKA PLAN
+  arkaplan_susle.png  (1920x1080, fayans + mermer tezgah)
+
+Not: Resimlerde yazı yok; yazılar Unity'de yazılacak.
