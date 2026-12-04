@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using CutiePie.Core;
+using CutiePie.Core.Data;
 using CutiePie.Core.Localization;
 using TMPro;
 using UnityEditor;
@@ -10,8 +11,8 @@ namespace CutiePie.UI.Editor
 {
     /// <summary>
     /// Yalnızca editörde: G23 Tezgâh ekranını kurar / günceller ("Cutie Pie/UI/Tezgâh Oluştur").
-    /// - Data/Tezgah/: CounterSettings, 7 malzeme, çikolatalı ve çilekli adımları, RecipeStepsLibrary (yoksa oluşturulur;
-    ///   varsa dokunulmaz, elle yapılan ayarlar korunur).
+    /// - Data/Tezgah/: CounterSettings, çikolatalı ve çilekli adımları, RecipeStepsLibrary (yoksa oluşturulur;
+    ///   varsa dokunulmaz, elle yapılan ayarlar korunur). Malzemeler Core'dadır (Data/Kitchen/Ingredients); yalnızca okunur.
     /// - Prefabs/UI/Kitchen/IngredientCard.prefab: tepsideki malzeme kartı.
     /// - Prefabs/UI/Kitchen/CounterPanel.prefab: kendi Canvas'ı olan ekran. Hiyerarşi:
     ///   Screen (tam ekran; panel açıp kapatır) > Background (krem zemin) + Content (1920x1080, DesignAreaFitter).
@@ -34,7 +35,7 @@ namespace CutiePie.UI.Editor
         private const string OvenCardPrefabPath = UIBuilderKit.KitchenPrefabFolder + "/CounterOvenCard.prefab";
 
         private const string DataFolder = "Assets/_Project/Data/Tezgah";
-        private const string IngredientFolder = DataFolder + "/Ingredients";
+        private const string GameConfigPath = "Assets/_Project/Data/GameConfig.asset";
         private const string SettingsPath = DataFolder + "/CounterSettings.asset";
         private const string LibraryPath = DataFolder + "/RecipeStepsLibrary.asset";
 
@@ -346,58 +347,35 @@ namespace CutiePie.UI.Editor
 
         // ------------------------------------------------------------------ Veri
 
-        // Malzeme id'si, çizim dosyası ve kasedeki renk (yer tutucu ikonun rengi de budur).
-        private static readonly (string id, string file, Color tint)[] IngredientDefaults =
+        // Malzemeler (ad, görsel, renk) ve tarifteki listeleri Core'dadır (Data/Kitchen, GameConfig.kitchen); builder onları
+        // yalnızca okur, oluşturmaz ve değiştirmez. Burada yalnızca tezgâh sunumu vardır:
+        // Core malzeme id'si, aşçının cümlesinin anahtar parçası (kitchen.counter.ingredient.<x>.hint) ve miktar.
+        private static readonly (string id, string hint, string amount)[] ChocolateEntries =
         {
-            ("flour", "un", Hex(0xF3, 0xEA, 0xDB)),
-            ("eggs", "yumurta", Hex(0xFF, 0xD8, 0x6B)),
-            ("sugar", "seker", Hex(0xF4, 0xF0, 0xFA)),
-            ("cocoa", "kakao", Hex(0x7A, 0x4A, 0x33)),
-            ("milk", "sut", Hex(0xE8, 0xF3, 0xFB)),
-            ("butter", "tereyagi", Hex(0xFF, 0xE5, 0x9A)),
-            ("strawberry", "cilek", Hex(0xF0, 0x6A, 0x86))
+            ("flour", "flour", "cups_2"), ("egg", "eggs", "pieces_3"), ("sugar", "sugar", "cups_1"), ("cocoa", "cocoa", "spoons_3"),
+            ("milk", "milk", "cups_1"), ("butter", "butter", "grams_100")
+        };
+
+        private static readonly (string id, string hint, string amount)[] StrawberryEntries =
+        {
+            ("flour", "flour", "cups_2"), ("egg", "eggs", "pieces_3"), ("sugar", "sugar", "cups_1"),
+            ("strawberry", "strawberry", "handful_1"), ("milk", "milk", "cups_1"), ("butter", "butter", "grams_100")
         };
 
         private static RecipeStepsLibrary EnsureDataAssets()
         {
-            UIBuilderKit.EnsureFolder(IngredientFolder);
+            UIBuilderKit.EnsureFolder(DataFolder);
 
-            var ingredients = new Dictionary<string, IngredientData>();
-            foreach ((string id, string file, Color tint) in IngredientDefaults)
+            var config = AssetDatabase.LoadAssetAtPath<GameConfig>(GameConfigPath);
+            KitchenSettings kitchen = config != null ? config.kitchen : null;
+            if (kitchen == null)
             {
-                string path = $"{IngredientFolder}/Ingredient_{id}.asset";
-                var data = AssetDatabase.LoadAssetAtPath<IngredientData>(path);
-                if (data == null)
-                {
-                    data = ScriptableObject.CreateInstance<IngredientData>();
-                    data.id = id;
-                    data.nameKey = $"kitchen.counter.ingredient.{id}.name";
-                    data.hintKey = $"kitchen.counter.ingredient.{id}.hint";
-                    data.bowlTint = tint;
-                    AssetDatabase.CreateAsset(data, path);
-                    Debug.Log($"[CounterUIBuilder] '{path}' oluşturuldu.");
-                }
-
-                // Yalnızca boş ikon doldurulur; elle atanmış görsele dokunulmaz (G26).
-                if (data.icon == null)
-                {
-                    Sprite icon = CizimArt.Kitchen($"malzemeler/{file}");
-                    if (icon != null)
-                    {
-                        data.icon = icon;
-                        EditorUtility.SetDirty(data);
-                        Debug.Log($"[CounterUIBuilder] '{path}' ikonu dolduruldu.");
-                    }
-                }
-
-                ingredients[id] = data;
+                Debug.LogWarning($"[CounterUIBuilder] {GameConfigPath} ya da kitchen ayarı yok; eksik tezgâh adımları malzemesiz oluşur.");
             }
 
-            RecipeStepsData chocolate = EnsureSteps("cake_chocolate", ingredients,
-                new[] { ("flour", "cups_2"), ("eggs", "pieces_3"), ("sugar", "cups_1"), ("cocoa", "spoons_3"), ("milk", "cups_1"), ("butter", "grams_100") },
+            RecipeStepsData chocolate = EnsureSteps("cake_chocolate", kitchen, ChocolateEntries,
                 Hex(0xEE, 0xDD, 0xC8), Hex(0x7B, 0x4B, 0x32));
-            RecipeStepsData strawberry = EnsureSteps("cake_strawberry", ingredients,
-                new[] { ("flour", "cups_2"), ("eggs", "pieces_3"), ("sugar", "cups_1"), ("strawberry", "handful_1"), ("milk", "cups_1"), ("butter", "grams_100") },
+            RecipeStepsData strawberry = EnsureSteps("cake_strawberry", kitchen, StrawberryEntries,
                 Hex(0xF7, 0xE6, 0xDA), Hex(0xF2, 0x8B, 0xA4));
 
             var library = AssetDatabase.LoadAssetAtPath<RecipeStepsLibrary>(LibraryPath);
@@ -413,8 +391,8 @@ namespace CutiePie.UI.Editor
             return library;
         }
 
-        private static RecipeStepsData EnsureSteps(string recipeId, Dictionary<string, IngredientData> ingredients,
-            (string ingredient, string amount)[] list, Color start, Color ready)
+        private static RecipeStepsData EnsureSteps(string recipeId, KitchenSettings kitchen,
+            (string id, string hint, string amount)[] list, Color start, Color ready)
         {
             string path = $"{DataFolder}/Steps_{recipeId}.asset";
             var steps = AssetDatabase.LoadAssetAtPath<RecipeStepsData>(path);
@@ -428,15 +406,25 @@ namespace CutiePie.UI.Editor
             steps.mixTurns = 3;
             steps.batterStartColor = start;
             steps.batterReadyColor = ready;
-            steps.ingredients = new IngredientEntry[list.Length];
-            for (int i = 0; i < list.Length; i++)
+            var entries = new List<IngredientEntry>();
+            foreach ((string id, string hint, string amount) in list)
             {
-                steps.ingredients[i] = new IngredientEntry
+                IngredientData ingredient = kitchen != null ? kitchen.FindIngredient(id) : null;
+                if (ingredient == null)
                 {
-                    ingredient = ingredients[list[i].ingredient],
-                    amountKey = $"kitchen.counter.amount.{list[i].amount}"
-                };
+                    Debug.LogWarning($"[CounterUIBuilder] GameConfig.kitchen.ingredients'ta '{id}' yok; '{path}' içinde atlandı.");
+                    continue;
+                }
+
+                entries.Add(new IngredientEntry
+                {
+                    ingredient = ingredient,
+                    amountKey = $"kitchen.counter.amount.{amount}",
+                    hintKey = $"kitchen.counter.ingredient.{hint}.hint"
+                });
             }
+
+            steps.ingredients = entries.ToArray();
 
             AssetDatabase.CreateAsset(steps, path);
             Debug.Log($"[CounterUIBuilder] '{path}' oluşturuldu.");

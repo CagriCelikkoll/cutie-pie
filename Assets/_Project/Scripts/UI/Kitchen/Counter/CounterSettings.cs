@@ -63,6 +63,9 @@ namespace CutiePie.UI
         [Tooltip("Kartın yükselip inme hızı (saniyede yaklaşma oranı).")]
         [Min(0.01f)] public float liftSpeed = 10f;
 
+        [Tooltip("Kartın yüksekliği hedefe bu kadar (piksel) yaklaşınca doğrudan hedefe oturur; titremeyi önler.")]
+        [Min(0f)] public float liftSnapThreshold = 0.05f;
+
         [Tooltip("Kase dışında bırakılan malzemenin karta geri dönüş süresi.")]
         [Min(0.01f)] public float returnDuration = 0.25f;
 

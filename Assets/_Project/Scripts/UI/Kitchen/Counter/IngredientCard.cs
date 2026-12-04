@@ -1,4 +1,5 @@
 using System;
+using CutiePie.Core.Data;
 using CutiePie.Core.Localization;
 using TMPro;
 using UnityEngine;
@@ -8,7 +9,8 @@ using UnityEngine.UI;
 namespace CutiePie.UI
 {
     /// <summary>
-    /// Tezgâh tepsisindeki tek malzeme: görsel, ad, miktar. Sürüklenebilir (uGUI EventSystem; Input System paketi gerekmez).
+    /// Tezgâh tepsisindeki tek malzeme: görsel, ad, miktar. Ad, görsel ve renk Core IngredientData'dan; miktar ve aşçının
+    /// cümlesi tarifin RecipeStepsData kaydından gelir.Sürüklenebilir (uGUI EventSystem; Input System paketi gerekmez).
     /// Kendisi hiçbir şey taşımaz: sürükleme olaylarını yayınlar, CounterPanel sürüklenen görseli yürütür ve kaseye düşüp
     /// düşmediğine karar verir. Kök GridLayoutGroup'a bağlı olduğu için yükselme ve parlama iç gövdede (body) yapılır.
     /// Durumlar: normal, sıradaki (parlar + hafifçe yukarı kalkık), sürükleniyor (görsel soluk), eklendi (✓ + soluk; sürüklenmez).
@@ -22,7 +24,7 @@ namespace CutiePie.UI
 
         [SerializeField] private Image background;
 
-        [Tooltip("Malzeme görseli; IngredientData.icon boşsa malzeme renginde yer tutucu kutu kalır.")]
+        [Tooltip("Malzeme görseli; IngredientData.icon boşsa IngredientData.color renginde yer tutucu kutu kalır.")]
         [SerializeField] private Image icon;
 
         [SerializeField] private LocalizedText nameText;
@@ -36,6 +38,7 @@ namespace CutiePie.UI
         public event Action<IngredientCard, PointerEventData> DragMoved;
         public event Action<IngredientCard, PointerEventData> DragEnded;
 
+        private IngredientData ingredient;
         private IngredientEntry entry;
         private Sprite placeholderSprite;
         private TMP_Text nameLabel;
@@ -45,9 +48,13 @@ namespace CutiePie.UI
         private bool dragging;
         private float lift;
 
+        /// <summary>Tarifteki sunum kaydı (miktar, ipucu); tarifin RecipeStepsData'sında kaydı yoksa null.</summary>
         public IngredientEntry Entry => entry;
 
-        public IngredientData Ingredient => entry != null ? entry.ingredient : null;
+        public IngredientData Ingredient => ingredient;
+
+        /// <summary>Aşçının bu malzemeyi önerdiği cümlenin anahtarı; kayıt yoksa boş.</summary>
+        public string HintKey => entry != null ? entry.hintKey : string.Empty;
 
         public bool IsAdded { get; private set; }
 
@@ -73,7 +80,7 @@ namespace CutiePie.UI
 
             float target = suggested ? settings.suggestedLift : 0f;
             lift = Mathf.Lerp(lift, target, 1f - Mathf.Exp(-settings.liftSpeed * Time.unscaledDeltaTime));
-            if (Mathf.Abs(lift - target) < 0.05f)
+            if (Mathf.Abs(lift - target) < settings.liftSnapThreshold)
             {
                 lift = target;
             }
@@ -89,16 +96,17 @@ namespace CutiePie.UI
             }
         }
 
-        public void Bind(IngredientEntry data)
+        /// <summary>Kartı malzemeye ve (varsa) tarifteki sunum kaydına bağlar.</summary>
+        public void Bind(IngredientData data, IngredientEntry details)
         {
             CaptureDefaults();
-            entry = data;
+            ingredient = data;
+            entry = details;
             IsAdded = false;
             suggested = false;
             dragging = false;
             lift = 0f;
 
-            IngredientData ingredient = Ingredient;
             if (ingredient != null)
             {
                 KitchenUIUtil.SetKey(nameText, ingredient.nameKey);
@@ -148,9 +156,8 @@ namespace CutiePie.UI
                 return;
             }
 
-            IngredientData ingredient = Ingredient;
             Sprite sprite = ingredient != null ? ingredient.icon : null;
-            Color tint = ingredient != null ? ingredient.bowlTint : Color.white;
+            Color tint = ingredient != null ? ingredient.color : Color.white;
             KitchenUIUtil.SetIcon(icon, sprite, placeholderSprite, tint);
 
             float alpha = IsAdded ? settings.addedAlpha : dragging ? settings.draggingAlpha : 1f;

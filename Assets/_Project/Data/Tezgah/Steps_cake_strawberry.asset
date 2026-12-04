@@ -14,18 +14,24 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   recipeId: cake_strawberry
   ingredients:
-  - ingredient: {fileID: 11400000, guid: 0feb56b6a3d3e6542af516af4d643f89, type: 2}
+  - ingredient: {fileID: 11400000, guid: a2f8638b0c8cbe246b35c507f6bb8d35, type: 2}
     amountKey: kitchen.counter.amount.cups_2
-  - ingredient: {fileID: 11400000, guid: dee366e29998cdb4998a6f423040b30e, type: 2}
+    hintKey: kitchen.counter.ingredient.flour.hint
+  - ingredient: {fileID: 11400000, guid: 0a7acb7d257e4c04f9734e539d1e2047, type: 2}
     amountKey: kitchen.counter.amount.pieces_3
-  - ingredient: {fileID: 11400000, guid: 016cdc0a213003d40b126e9c808c9261, type: 2}
+    hintKey: kitchen.counter.ingredient.eggs.hint
+  - ingredient: {fileID: 11400000, guid: cf932b7517b93344d915d486c93d8ef9, type: 2}
     amountKey: kitchen.counter.amount.cups_1
-  - ingredient: {fileID: 11400000, guid: c9f393db461819e4f8afc0d966baa585, type: 2}
+    hintKey: kitchen.counter.ingredient.sugar.hint
+  - ingredient: {fileID: 11400000, guid: 8a9ec6e6d7d3cca49ab8855dc2e58e2b, type: 2}
     amountKey: kitchen.counter.amount.handful_1
-  - ingredient: {fileID: 11400000, guid: b8256a23f5169114395bf116e9417bae, type: 2}
+    hintKey: kitchen.counter.ingredient.strawberry.hint
+  - ingredient: {fileID: 11400000, guid: 8d69cd6897b0efb47978ccf9f7653198, type: 2}
     amountKey: kitchen.counter.amount.cups_1
-  - ingredient: {fileID: 11400000, guid: ac11a07b176a2204ba9fa5625a977659, type: 2}
+    hintKey: kitchen.counter.ingredient.milk.hint
+  - ingredient: {fileID: 11400000, guid: 619311d844b6c2d4a903f0a62ca6083b, type: 2}
     amountKey: kitchen.counter.amount.grams_100
+    hintKey: kitchen.counter.ingredient.butter.hint
   mixTurns: 3
   batterStartColor: {r: 0.96862745, g: 0.9019608, b: 0.85490197, a: 1}
   batterReadyColor: {r: 0.9490196, g: 0.54509807, b: 0.6431373, a: 1}
