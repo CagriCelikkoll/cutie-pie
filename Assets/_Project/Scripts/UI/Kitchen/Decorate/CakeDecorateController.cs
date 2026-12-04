@@ -11,8 +11,11 @@ namespace CutiePie.UI
     /// - Krema satırına dokunmak yalnızca kremayı seçer (alet o kremayla çalışır).
     /// - Üstünü kapla: spatula parmağı takip eder; üst elipsin DecorateArtSettings.coverThreshold kadarı sürülünce üst o kremayla
     ///   kaplanır (sürülürken krema giderek belirir). Yarım kalan sürme aynı kremayla sonraki dokunuşta sürer.
-    /// - Torbayla sık: torba parmağı takip eder; parmak boş bir gül yuvasına (roseSlots) yaklaşınca seçili kremanın gülü çıkar.
-    ///   Tatlar karışabilir; boş yuvalar kesik çizgili daireyle görünür.
+    /// - Torbayla sık: torba basılıyken parmağı takip eder, bırakınca solar. Parmak bir gül yuvasının (roseSlots) yakınında
+    ///   hareket ettikçe o yuvadaki gül azar azar büyür (roseGrowDistance yol = tam boy); parmak dururken büyüme durur, torba
+    ///   gevşer. Yarım gül o boyda kalır, sonra üstünden geçince büyümeye devam eder (kendi tadıyla); parmak kalkınca
+    ///   roseMinSize altındaki güller silinir. Tatlar karışabilir; boş ve yarım yuvalar kesik çizgili daireyle görünür.
+    ///   Bir sürüklemede yapılan her şey tek "Geri al" adımıdır; gül boyları CakeDecorState'te saklanır.
     /// - Geri al: son işlem (bir kaplama, bir torba hareketi, bir süs) geri döner. Temizle: her şey gider (geri alınabilir).
     /// G28-B geçici: süs kartına dokunmak puana giren süsü pastanın ortasına koyar (tek süs); sürükleme C adımında gelir.
     /// </summary>
@@ -40,8 +43,14 @@ namespace CutiePie.UI
         private Vector2 lastPaintPoint;
         private bool hasLastPaintPoint;
 
-        // Torbayla sık: hareket başındaki hâl (tek geri alma kaydı).
+        // Torbayla sık: hareket başındaki hâl (tek geri alma kaydı), parmağın son yeri (dokunma alanının biriminde) ve gülün
+        // son büyüdüğü an (torba ezilmesi buna göre gevşer).
         private CakeDecorState strokeBefore;
+        private Vector2 pipeLocal;
+        private bool hasPipePoint;
+        private float lastGrowTime = float.NegativeInfinity;
+
+        private const int NoSlot = -1;
 
         /// <summary>Hâl, krema seçimi ya da alet değişti (ekran aşçı balonunu ve Tamam'ı yeniler).</summary>
         public event Action Changed;
@@ -79,6 +88,18 @@ namespace CutiePie.UI
             }
         }
 
+        // Gül büyürken torba ezik durur; parmak durunca bagRelaxDuration içinde gevşeyip normal boyuna döner.
+        private void Update()
+        {
+            if (!active || Tool != DecorateTool.Pipe || paintArea == null || !paintArea.IsPressed || art == null)
+            {
+                return;
+            }
+
+            float relax = Mathf.Clamp01((Time.unscaledTime - lastGrowTime) / Mathf.Max(0.01f, art.bagRelaxDuration));
+            paintArea.SetCursorSquash(art.bagSquash * (1f - relax));
+        }
+
         private void OnDestroy()
         {
             if (decorator != null)
@@ -110,6 +131,7 @@ namespace CutiePie.UI
             history.Clear();
             selectedCream = null;
             strokeBefore = null;
+            hasPipePoint = false;
             ResetPaint(null);
 
             if (decorator != null)
@@ -286,6 +308,7 @@ namespace CutiePie.UI
                 return;
             }
 
+            paintArea.SetFadeDuration(art.cursorFadeDuration);
             if (selectedCream == null)
             {
                 paintArea.SetCursor(null, Vector2.zero, Vector2.zero, 0f);
@@ -314,8 +337,9 @@ namespace CutiePie.UI
 
             if (Tool == DecorateTool.Pipe)
             {
+                // Basmak büyütmez; yalnızca hareketin başı kaydedilir.
                 strokeBefore = state.Clone();
-                TryPipe(point);
+                hasPipePoint = paintArea != null && paintArea.TryGetLocalPoint(screenPoint, camera, out pipeLocal);
             }
             else
             {
@@ -333,7 +357,15 @@ namespace CutiePie.UI
 
             if (Tool == DecorateTool.Pipe)
             {
-                TryPipe(point);
+                if (paintArea == null || !paintArea.TryGetLocalPoint(screenPoint, camera, out Vector2 local))
+                {
+                    return;
+                }
+
+                float moved = hasPipePoint ? Vector2.Distance(pipeLocal, local) : 0f;
+                pipeLocal = local;
+                hasPipePoint = true;
+                Pipe(point, moved);
             }
             else
             {
@@ -341,13 +373,19 @@ namespace CutiePie.UI
             }
         }
 
-        // Torba hareketi bitti: sıkılan bütün güller tek geri alma kaydıdır.
+        // Hareket bitti: küçük kalan güller silinir; bu sürüklemede yapılan her şey tek geri alma kaydıdır.
         private void HandleReleased()
         {
             hasLastPaintPoint = false;
+            hasPipePoint = false;
             if (strokeBefore == null)
             {
                 return;
+            }
+
+            if (RemoveSmallRoses())
+            {
+                Render();
             }
 
             history.Record(strokeBefore, state);
@@ -486,20 +524,52 @@ namespace CutiePie.UI
 
         // ------------------------------------------------------------------ Torbayla sık
 
-        // Parmağa en yakın boş yuva, pipeSnapRadius içindeyse seçili kremanın gülünü alır.
-        private void TryPipe(Vector2 point)
+        // Parmak moved kadar (dokunma alanının biriminde) yol aldı: en yakın büyüyebilecek yuvadaki gül (boş yuvada seçili
+        // kremayla yeni, yarım gülde kendi tadıyla) moved / roseGrowDistance kadar büyür. Parmak dururken çağrılmaz.
+        private void Pipe(Vector2 point, float moved)
         {
-            Vector2[] slots = art != null ? art.roseSlots : null;
-            if (slots == null)
+            if (art == null || moved <= 0f)
             {
                 return;
             }
 
-            int best = -1;
+            int slot = FindGrowSlot(point);
+            if (slot == NoSlot)
+            {
+                return;
+            }
+
+            string creamId = state.RoseAt(slot);
+            bool isNew = creamId == null;
+            float size = state.RoseSize(slot) + moved / Mathf.Max(1f, art.roseGrowDistance);
+            if (!state.SetRose(slot, isNew ? selectedCream.id : creamId, size))
+            {
+                return;
+            }
+
+            lastGrowTime = Time.unscaledTime;
+            Render();
+            if (isNew)
+            {
+                // Temizle düğmesi açılır.
+                NotifyChanged();
+            }
+        }
+
+        // Parmağa en yakın, pipeSnapRadius içindeki, tam boya gelmemiş yuva; yoksa NoSlot.
+        private int FindGrowSlot(Vector2 point)
+        {
+            Vector2[] slots = art.roseSlots;
+            if (slots == null)
+            {
+                return NoSlot;
+            }
+
+            int best = NoSlot;
             float bestDistance = art.pipeSnapRadius * art.pipeSnapRadius;
             for (int i = 0; i < slots.Length; i++)
             {
-                if (state.RoseAt(i) != null)
+                if (state.RoseSize(i) >= 1f)
                 {
                     continue;
                 }
@@ -512,11 +582,23 @@ namespace CutiePie.UI
                 }
             }
 
-            if (best >= 0 && state.SetRose(best, selectedCream.id))
+            return best;
+        }
+
+        // roseMinSize altında kalan güller silinir. Silindiyse true.
+        private bool RemoveSmallRoses()
+        {
+            bool removed = false;
+            int count = art != null && art.roseSlots != null ? art.roseSlots.Length : 0;
+            for (int i = 0; i < count; i++)
             {
-                Render();
-                NotifyChanged();
+                if (state.RoseAt(i) != null && state.RoseSize(i) < art.roseMinSize)
+                {
+                    removed |= state.SetRose(i, null);
+                }
             }
+
+            return removed;
         }
 
         // ------------------------------------------------------------------ Görünüm

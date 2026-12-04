@@ -182,6 +182,9 @@ namespace CutiePie.UI
         private Sprite targetPlaceholder;
         private Color targetPlaceholderColor;
 
+        // En uzun kesik çizginin boyu (üst elipsin eni); kaydırmanın merkeze uzaklık sınırı buna göredir.
+        private float cutLinesSpan;
+
         public bool IsVisible => screen != null && screen.activeSelf;
 
         /// <summary>Bir parti üzerinde çalışılıyor (Begin'den kapanışa kadar).</summary>
@@ -492,9 +495,71 @@ namespace CutiePie.UI
                 decorateController.End();
             }
 
+            bool slicing = stage == Stage.Slice || stage == Stage.Flying || stage == Stage.Summary;
             KitchenUIUtil.SetActive(decorateGroup, stage == Stage.Decorate);
-            KitchenUIUtil.SetActive(sliceGroup, stage == Stage.Slice || stage == Stage.Flying || stage == Stage.Summary);
+            KitchenUIUtil.SetActive(sliceGroup, slicing);
             KitchenUIUtil.SetActive(summaryGroup, stage == Stage.Summary);
+
+            // Çizgiler pastanın üst yüzündedir, dilim grubunda değil: kesilmiş düz çizgiler süslerin altında (CakeView.TopMarks),
+            // kesik çizgiler süslerin ve güllerin üstünde (CakeView.TopOverlay).
+            RectTransform linesRoot = CutLinesRoot;
+            if (linesRoot != null)
+            {
+                KitchenUIUtil.SetActive(linesRoot, slicing);
+            }
+
+            RectTransform guidesRoot = CutGuidesRoot;
+            if (guidesRoot != null && guidesRoot != linesRoot)
+            {
+                KitchenUIUtil.SetActive(guidesRoot, slicing);
+            }
+
+            if (slicing)
+            {
+                LayoutCutLines();
+            }
+        }
+
+        private RectTransform CutLinesRoot =>
+            cutLines != null && cutLines.Length > 0 && cutLines[0] != null ? cutLines[0].transform.parent as RectTransform : null;
+
+        private RectTransform CutGuidesRoot =>
+            cutLines != null && cutLines.Length > 0 && cutLines[0] != null && cutLines[0].Guide != null
+                ? cutLines[0].Guide.parent as RectTransform
+                : null;
+
+        // Çizgiler üst elipsin merkezinden CakeFinishSettings.cutAngles açılarıyla geçer, uçları elipsin kenarında biter;
+        // kaydırma alanının merkezi elipsin merkezine taşınır, böylece kaydırma noktaları elips merkezine göre ölçülür.
+        private void LayoutCutLines()
+        {
+            RectTransform root = CutLinesRoot;
+            if (root == null)
+            {
+                return;
+            }
+
+            Rect rect = root.rect;
+            var radii = new Vector2(rect.width * 0.5f, rect.height * 0.5f);
+            float[] angles = settings != null ? settings.cutAngles : null;
+            cutLinesSpan = 0f;
+            for (int i = 0; i < cutLines.Length; i++)
+            {
+                CutLine line = cutLines[i];
+                if (line == null)
+                {
+                    continue;
+                }
+
+                // Ayarda eksikse çizgiler yarım tura eşit dağılır.
+                float angle = angles != null && i < angles.Length ? angles[i] : 180f * i / cutLines.Length;
+                line.Layout(radii, angle);
+                cutLinesSpan = Mathf.Max(cutLinesSpan, line.Length);
+            }
+
+            if (swipeArea != null)
+            {
+                swipeArea.transform.position = root.TransformPoint(rect.center);
+            }
         }
 
         // ------------------------------------------------------------------ Adım 4: süsleme
@@ -553,13 +618,16 @@ namespace CutiePie.UI
                 return null;
             }
 
+            // Kesilmemiş çizgilerden ekrandaki açısı kaydırmaya en yakın olan kesilir (kesilmişler hesaba katılmaz). Uzunluk
+            // sınırı çizginin kendi boyuna göre (kısa dik çizgide kısa kaydırma yeter); merkeze uzaklık sınırı elipsin enine göre.
             float angle = Mathf.Atan2(to.y - from.y, to.x - from.x) * Mathf.Rad2Deg;
             CutLine best = null;
-            float bestDifference = settings.maxSwipeAngle;
+            float bestDifference = float.MaxValue;
             foreach (CutLine line in cutLines)
             {
+                float span = Mathf.Max(cutLinesSpan, line != null ? line.Length : 0f);
                 if (line == null || line.IsCut || !CakeSwipeArea.IsValidSwipe(from, to, line.Length * settings.minSwipeRatio,
-                        line.Length * 0.5f * settings.maxCenterDistanceRatio))
+                        span * 0.5f * settings.maxCenterDistanceRatio))
                 {
                     continue;
                 }
@@ -602,9 +670,11 @@ namespace CutiePie.UI
                 cakeView.transform.localRotation = rotation;
             }
 
-            if (cutLines != null && cutLines.Length > 0 && cutLines[0] != null)
+            // Çizgiler pastanın içindeyse onunla zaten eğilir.
+            RectTransform linesRoot = CutLinesRoot;
+            if (linesRoot != null && (cakeView == null || !linesRoot.IsChildOf(cakeView.transform)))
             {
-                cutLines[0].transform.parent.localRotation = rotation;
+                linesRoot.localRotation = rotation;
             }
         }
 

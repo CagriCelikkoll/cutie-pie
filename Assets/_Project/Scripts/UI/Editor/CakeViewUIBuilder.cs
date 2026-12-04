@@ -8,7 +8,7 @@ namespace CutiePie.UI.Editor
     /// Yalnızca editörde: Prefabs/UI/Kitchen/CakeView.prefab'ı yandan görünüme (G28) yerinde günceller.
     /// "Cutie Pie/UI/Süsle-Dilimle Oluştur" ve "Cutie Pie/UI/Sipariş Ekranını Kur" önce bunu çağırır.
     /// Kök: Box (kutu yer tutucu, kapalı kaydedilir) → Art (AspectRatioFitter, DecorateArtSettings.artSize oranı):
-    /// Stand → Base (gövde) → Cream (üst krema, kapalı kaydedilir) → CreamPaint (sürülen krema) → Roses (güller) → Surface (üst elipsi çevreleyen dikdörtgen) > DecorationTemplate.
+    /// Stand → Base (gövde) → Cream (üst krema, kapalı kaydedilir) → CreamPaint (sürülen krema) → TopMarks (üst yüz çizgileri) → Roses (güller) → Surface → TopOverlay (süslerin de üstü) (üst elipsi çevreleyen dikdörtgen) > DecorationTemplate.
     /// Eski (üstten görünüm) prefab'daki Base, Cream ve Surface silinmeden Art'ın altına taşınır; fileID'ler korunur,
     /// OrderCard / CakeBuilder / CakeFinishPanel içindeki iç içe örnekler kopmaz. Değişiklik yoksa kaydedilmez.
     /// </summary>
@@ -84,13 +84,10 @@ namespace CutiePie.UI.Editor
             Image creamPaint = EnsureLayer(artRoot, "CreamPaint", art.defaultTop, ref changed);
             UIBuilderKit.EnsureActive(creamPaint.gameObject, false, ref changed);
 
-            // Güller: süs yüzeyiyle aynı dikdörtgen (CakeView her çizimde ayardan eşitler), süslerin arkasında.
-            RectTransform roses = UIBuilderKit.EnsureChild(artRoot, "Roses", () => UIBuilderKit.CreateStretched(artRoot, "Roses"),
-                ref changed);
-            UIBuilderKit.SetIfDifferent(ref changed, roses.anchorMin, art.topSurfaceMin, v => roses.anchorMin = v);
-            UIBuilderKit.SetIfDifferent(ref changed, roses.anchorMax, art.topSurfaceMax, v => roses.anchorMax = v);
-            UIBuilderKit.SetIfDifferent(ref changed, roses.offsetMin, Vector2.zero, v => roses.offsetMin = v);
-            UIBuilderKit.SetIfDifferent(ref changed, roses.offsetMax, Vector2.zero, v => roses.offsetMax = v);
+            // Üst yüz katmanı (ör. dilim çizgileri) ve güller: süs yüzeyiyle aynı dikdörtgen (CakeView her çizimde ayardan
+            // eşitler). Sıra: krema < üst yüz çizgileri < güller < süsler.
+            RectTransform topMarks = EnsureSurfaceLayer(artRoot, "TopMarks", art, ref changed);
+            RectTransform roses = EnsureSurfaceLayer(artRoot, "Roses", art, ref changed);
 
             RectTransform surface = UIBuilderKit.EnsureChild(artRoot, "Surface", () => UIBuilderKit.CreateStretched(artRoot, "Surface"),
                 ref changed);
@@ -114,8 +111,12 @@ namespace CutiePie.UI.Editor
             }, ref changed);
             UIBuilderKit.EnsureComponent<CakeDecorationHandle>(decoTf.gameObject, ref changed);
 
+            // En üst katman: süslerin ve güllerin de üstünde (ör. kesilecek yeri gösteren kesik çizgiler).
+            RectTransform topOverlay = EnsureSurfaceLayer(artRoot, "TopOverlay", art, ref changed);
+
             UIBuilderShapes.EnsureSiblingOrder(tf, ref changed, "Box", "Art");
-            UIBuilderShapes.EnsureSiblingOrder(artRoot, ref changed, "Stand", "Base", "Cream", "CreamPaint", "Roses", "Surface");
+            UIBuilderShapes.EnsureSiblingOrder(artRoot, ref changed, "Stand", "Base", "Cream", "CreamPaint", "TopMarks", "Roses",
+                "Surface", "TopOverlay");
 
             var so = new SerializedObject(view);
             UIBuilderKit.EnsureReference(so, "settings", order, ref changed);
@@ -126,6 +127,8 @@ namespace CutiePie.UI.Editor
             UIBuilderKit.EnsureReference(so, "creamImage", cream, ref changed);
             UIBuilderKit.EnsureReference(so, "creamPaintImage", creamPaint, ref changed);
             UIBuilderKit.EnsureReference(so, "roseLayer", roses, ref changed);
+            UIBuilderKit.EnsureReference(so, "topMarks", topMarks, ref changed);
+            UIBuilderKit.EnsureReference(so, "topOverlay", topOverlay, ref changed);
             UIBuilderKit.EnsureReference(so, "surface", surface, ref changed);
             UIBuilderKit.EnsureReference(so, "decorationTemplate", decoTf.GetComponent<Image>(), ref changed);
             so.ApplyModifiedPropertiesWithoutUndo();
@@ -140,6 +143,17 @@ namespace CutiePie.UI.Editor
             UIBuilderKit.SetIfDifferent(ref changed, image.preserveAspect, false, v => image.preserveAspect = v);
             UIBuilderKit.SetIfDifferent(ref changed, image.raycastTarget, false, v => image.raycastTarget = v);
             return image;
+        }
+
+        // Süs yüzeyiyle aynı dikdörtgende boş katman (anchor'ları üst elipsi çevreler).
+        private static RectTransform EnsureSurfaceLayer(RectTransform artRoot, string name, DecorateArtSettings art, ref bool changed)
+        {
+            RectTransform tf = UIBuilderKit.EnsureChild(artRoot, name, () => UIBuilderKit.CreateStretched(artRoot, name), ref changed);
+            UIBuilderKit.SetIfDifferent(ref changed, tf.anchorMin, art.topSurfaceMin, v => tf.anchorMin = v);
+            UIBuilderKit.SetIfDifferent(ref changed, tf.anchorMax, art.topSurfaceMax, v => tf.anchorMax = v);
+            UIBuilderKit.SetIfDifferent(ref changed, tf.offsetMin, Vector2.zero, v => tf.offsetMin = v);
+            UIBuilderKit.SetIfDifferent(ref changed, tf.offsetMax, Vector2.zero, v => tf.offsetMax = v);
+            return tf;
         }
 
         // Eski prefab'da kökte duran katmanı (silmeden) tuvalin altına taşır.

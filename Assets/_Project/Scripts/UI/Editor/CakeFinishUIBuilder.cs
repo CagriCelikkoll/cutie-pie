@@ -48,9 +48,9 @@ namespace CutiePie.UI.Editor
         private static readonly Vector2 CakePosition = new Vector2(0f, -130f);
         private static readonly Vector2 CakeSize = new Vector2(608f, 554f);
 
-        // ---- Dilimle adımının çizgileri ve kaydırma alanı (G25 yerleşimi; yandan görünüme D adımında taşınır).
-        private static readonly Vector2 SliceCenter = new Vector2(0f, -80f);
-        private const float SliceSize = 420f;
+        // ---- Dilimle adımı: çizgiler pastanın üst yüzünde (oyun üst elipse izdüşürür). Yalnızca CakeView'da TopMarks yoksa
+        // çizgiler eski yerinde, bu boyda kalır.
+        private const float LegacyLinesSize = 420f;
 
         // ---- Sütunlar: sol x -920..-384, sağ x 384..920; ikisi de y 288'de başlar, -423'te biter.
         private const float LeftColumnX = -652f;
@@ -118,20 +118,25 @@ namespace CutiePie.UI.Editor
         // Parmağı takip eden aletin kayıttaki boyu (oyunda DecorateArtSettings'teki ölçekle değişir).
         private static readonly Vector2 ToolCursorSize = new Vector2(70f, 281f);
 
-        // ---- Kesik çizgiler: kekin merkezinden geçen 4 çizgi (0°, 45°, 90°, 135°) → 8 dilim.
-        private static readonly float[] CutAngles = { 0f, 45f, 90f, 135f };
+        // ---- Kesik çizgiler: 4 çizgi → 8 dilim. Buradaki açılar yalnızca editör önizlemesi içindir; oyunda açılar
+        // CakeFinishSettings.cutAngles'tan gelir, uzunluk üst elipse göre ayarlanır.
+        private static readonly float[] CutAngles = { 0f, 90f, 35f, -35f };
 
-        // Kek çapı: kutu (420) x taban oranı (0,88) x çizimdeki daire (570/600) = 351; çizgi pastanın dışına taşmaz.
         private const float LineLength = 350f;
         private const float LineHitHeight = 64f;
         private const int DashCount = 9;
         private const float DashFill = 0.6f;
-        private const float DashThickness = 8f;
+
+        // Kesik çizgi süslerin üstünde: biraz kalın, beyaz kenarlı (Outline mesafesi).
+        private const float DashThickness = 10f;
+        private const float DashOutline = 2.5f;
+        private const float GuideThickness = 20f;
         private const float CutThickness = 8f;
         private static readonly Vector2 KnifeSize = new Vector2(180f, 60f);
         
         // Kaydırma alanı: kekin biraz dışından başlanabilsin.
-        private static readonly Vector2 SwipeAreaSize = new Vector2(580f, 580f);
+        // Üst elipsin (yaklaşık 474x103) çevresini rahatça kaplar; yan sütunlara ve üst sıraya taşmaz.
+        private static readonly Vector2 SwipeAreaSize = new Vector2(620f, 300f);
 
         // ---- Dolap hedefi: sağda, dilimler buraya uçar.
         private static readonly Vector2 TargetPosition = new Vector2(700f, -170f);
@@ -318,7 +323,7 @@ namespace CutiePie.UI.Editor
             LocalizedText bubble = CounterUIBuilder.EnsureBubble(content, s, sp, ref changed, BubblePosition, BubbleSize);
             CakeView cake = EnsureCake(content, cakeViewPrefab, ref changed);
             DecorateRefs decorate = EnsureDecorate(content, s, sp, art, cake, ref changed);
-            SliceRefs slice = EnsureSlice(content, s, fs, sp, extra, ref changed);
+            SliceRefs slice = EnsureSlice(content, s, fs, sp, extra, cake, art, ref changed);
             SummaryRefs summary = EnsureSummary(content, s, sp, extra, ref changed);
             CounterUIBuilder.HintBarRefs hint = CounterUIBuilder.EnsureHintBar(content, s, sp, ref changed);
             SliceFlyAnimator fly = EnsureFlyLayer(content, oven, sp, ref changed);
@@ -539,22 +544,33 @@ namespace CutiePie.UI.Editor
         }
 
         private static SliceRefs EnsureSlice(RectTransform content, CounterSettings s, CakeFinishSettings fs, CounterUIBuilder.Sprites sp,
-            ExtraSprites extra, ref bool changed)
+            ExtraSprites extra, CakeView cake, DecorateArtSettings art, ref bool changed)
         {
             RectTransform group = UIBuilderKit.EnsureStretchedChild(content, "Slice", ref changed);
 
-            // Çizgiler kekle aynı merkezde; sonraki çizgi öncekinin üstünde çizilir.
-            RectTransform linesRoot = UIBuilderKit.EnsureRectChild(group, "CutLines", SliceCenter, Vector2.one * SliceSize, ref changed);
+            // Çizgiler pastanın üst yüz katmanında (Cake/Art/TopMarks: kremanın üstünde, güllerin ve süslerin altında); kök
+            // üst elipsi çevreleyen dikdörtgeni kaplar, oyun çizgileri elipse izdüşürür. Eski (dilim grubundaki) kök silinmeden
+            // oraya taşınır. Sonraki çizgi öncekinin üstünde çizilir.
+            RectTransform linesRoot = EnsureCutLinesRoot(group, cake, ref changed);
+
+            // Kesilecek yeri gösteren kesik çizgiler süslerin ve güllerin üstünde (Cake/Art/TopOverlay); yoksa çizgilerle aynı kökte.
+            RectTransform guidesRoot = EnsureCutGuidesRoot(cake, linesRoot, ref changed);
             var lines = new CutLine[CutAngles.Length];
             var names = new string[CutAngles.Length];
+            var guideNames = new string[CutAngles.Length];
             for (int i = 0; i < CutAngles.Length; i++)
             {
                 names[i] = $"CutLine_{i + 1}";
-                lines[i] = EnsureCutLine(linesRoot, names[i], CutAngles[i], fs, extra, ref changed);
+                guideNames[i] = $"CutGuide_{i + 1}";
+                lines[i] = EnsureCutLine(linesRoot, guidesRoot, names[i], guideNames[i], CutAngles[i], fs, extra, ref changed);
             }
 
             UIBuilderShapes.EnsureSiblingOrder(linesRoot, ref changed, names);
-            CakeSwipeArea swipeArea = EnsureSwipeArea(group, fs, extra, ref changed);
+            if (guidesRoot != linesRoot)
+            {
+                UIBuilderShapes.EnsureSiblingOrder(guidesRoot, ref changed, guideNames);
+            }
+            CakeSwipeArea swipeArea = EnsureSwipeArea(group, fs, extra, TopCenter(art), ref changed);
 
             RectTransform targetInner = UIBuilderShapes.EnsureBorderedBox(group, "CabinetTarget", TargetPosition, TargetSize, TargetBorder,
                 sp.Rounded, s.pinkBorderColor, s.trayColor, ref changed);
@@ -568,9 +584,67 @@ namespace CutiePie.UI.Editor
             return new SliceRefs(group.gameObject, lines, (RectTransform)targetInner.parent, targetIcon, swipeArea);
         }
 
-        // Kök: çizgi yönünde döndürülmüş kutu. Çocuklar: çizgi parçaları, kesilmiş çizgi (Filled).
-        private static CutLine EnsureCutLine(RectTransform parent, string name, float angle, CakeFinishSettings fs, ExtraSprites extra,
-            ref bool changed)
+        // Çizgilerin kökü: pastanın TopMarks katmanını kaplar (yoksa eski yerinde, dilim grubunda kalır). Kapalı kaydedilir;
+        // panel dilimleme adımında açar.
+        private static RectTransform EnsureCutLinesRoot(RectTransform group, CakeView cake, ref bool changed)
+        {
+            RectTransform topMarks = cake != null ? cake.TopMarks : null;
+            if (topMarks == null)
+            {
+                Debug.LogWarning("[CakeFinishUIBuilder] CakeView'da TopMarks yok; çizgiler dilim grubunda kalıyor.");
+                return UIBuilderKit.EnsureRectChild(group, "CutLines", Vector2.zero, Vector2.one * LegacyLinesSize, ref changed);
+            }
+
+            Transform legacy = UIBuilderKit.FindChild(group, "CutLines");
+            if (legacy != null && UIBuilderKit.FindChild(topMarks, "CutLines") == null)
+            {
+                legacy.SetParent(topMarks, false);
+                changed = true;
+            }
+
+            return EnsureHiddenStretchedChild(topMarks, "CutLines", ref changed);
+        }
+
+        // Kesik çizgilerin kökü: pastanın TopOverlay katmanını kaplar (süslerin üstü). TopOverlay yoksa çizgilerin kökü kullanılır.
+        private static RectTransform EnsureCutGuidesRoot(CakeView cake, RectTransform linesRoot, ref bool changed)
+        {
+            RectTransform overlay = cake != null ? cake.TopOverlay : null;
+            if (overlay == null)
+            {
+                Debug.LogWarning("[CakeFinishUIBuilder] CakeView'da TopOverlay yok; kesik çizgiler süslerin altında kalıyor.");
+                return linesRoot;
+            }
+
+            return EnsureHiddenStretchedChild(overlay, "CutGuides", ref changed);
+        }
+
+        // Üst kutuyu kaplayan, döndürülmemiş, kapalı kaydedilen kök (panel dilimleme adımında açar).
+        private static RectTransform EnsureHiddenStretchedChild(RectTransform parent, string name, ref bool changed)
+        {
+            RectTransform root = UIBuilderKit.EnsureChild(parent, name, () => UIBuilderKit.CreateStretched(parent, name), ref changed);
+            UIBuilderKit.EnsureStretchedRect(root, 0f, ref changed);
+            if (root.localRotation != Quaternion.identity)
+            {
+                root.localRotation = Quaternion.identity;
+                changed = true;
+            }
+
+            UIBuilderKit.EnsureScale(root, Vector3.one, ref changed);
+            UIBuilderKit.EnsureActive(root.gameObject, false, ref changed);
+            return root;
+        }
+
+        // Üst elipsin merkezi, tasarım alanında (pasta çizimi kutusunu tam doldurur: CakeSize, artSize ile aynı oranda).
+        private static Vector2 TopCenter(DecorateArtSettings art)
+        {
+            Vector2 center = (art.topSurfaceMin + art.topSurfaceMax) * 0.5f - new Vector2(0.5f, 0.5f);
+            return CakePosition + Vector2.Scale(center, CakeSize);
+        }
+
+        // Kök: çizgi yönünde döndürülmüş kutu; çocuğu kesilmiş çizgi (Filled). Kesik çizgi parçaları (Dashes) ayrı kutuda
+        // (guide, süslerin üstündeki kökte); eski çizgideki Dashes silinmeden oraya taşınır. Açı ve boyu oyun ayarlar.
+        private static CutLine EnsureCutLine(RectTransform parent, RectTransform guidesRoot, string name, string guideName, float angle,
+            CakeFinishSettings fs, ExtraSprites extra, ref bool changed)
         {
             RectTransform tf = UIBuilderKit.EnsureRectChild(parent, name, Vector2.zero, new Vector2(LineLength, LineHitHeight),
                 ref changed);
@@ -590,14 +664,38 @@ namespace CutiePie.UI.Editor
 
             CutLine line = UIBuilderKit.EnsureComponent<CutLine>(tf.gameObject, ref changed);
 
-            RectTransform dashes = UIBuilderKit.EnsureRectChild(tf, "Dashes", Vector2.zero, new Vector2(LineLength, DashThickness),
+            // Kesik çizginin kutusu: guidesRoot çizgilerin kökü değilse orada, aynı açıda.
+            RectTransform guide = guidesRoot != parent
+                ? UIBuilderKit.EnsureRectChild(guidesRoot, guideName, Vector2.zero, new Vector2(LineLength, GuideThickness), ref changed)
+                : tf;
+            if (guide != tf && Quaternion.Angle(guide.localRotation, rotation) > 0.01f)
+            {
+                guide.localRotation = rotation;
+                changed = true;
+            }
+
+            Transform legacyDashes = UIBuilderKit.FindChild(tf, "Dashes");
+            if (guide != tf && legacyDashes != null && UIBuilderKit.FindChild(guide, "Dashes") == null)
+            {
+                legacyDashes.SetParent(guide, false);
+                changed = true;
+            }
+
+            // Kesik çizgi biraz kalın ve beyaz kenarlı: hiçbir süsün üstünde kaybolmasın.
+            RectTransform dashes = UIBuilderKit.EnsureRectChild(guide, "Dashes", Vector2.zero, new Vector2(LineLength, DashThickness),
                 ref changed);
             float step = LineLength / DashCount;
             for (int d = 0; d < DashCount; d++)
             {
                 var position = new Vector2(-LineLength * 0.5f + step * (d + 0.5f), 0f);
-                UIBuilderShapes.EnsureImage(dashes, $"Dash_{d + 1}", position, new Vector2(step * DashFill, DashThickness), null,
-                    fs.dashColor, false, true, ref changed);
+                Image dash = UIBuilderShapes.EnsureImage(dashes, $"Dash_{d + 1}", position, new Vector2(step * DashFill, DashThickness),
+                    null, fs.dashColor, false, true, ref changed);
+                UIBuilderKit.SetIfDifferent(ref changed, dash.raycastTarget, false, v => dash.raycastTarget = v);
+                Outline outline = UIBuilderKit.EnsureComponent<Outline>(dash.gameObject, ref changed);
+                UIBuilderKit.SetIfDifferent(ref changed, outline.effectColor, Color.white, v => outline.effectColor = v);
+                UIBuilderKit.SetIfDifferent(ref changed, outline.effectDistance, Vector2.one * DashOutline,
+                    v => outline.effectDistance = v);
+                UIBuilderKit.SetIfDifferent(ref changed, outline.useGraphicAlpha, false, v => outline.useGraphicAlpha = v);
             }
 
             Image cut = UIBuilderShapes.EnsureImage(tf, "Cut", Vector2.zero, new Vector2(LineLength, CutThickness), extra.Solid,
@@ -619,14 +717,17 @@ namespace CutiePie.UI.Editor
             var so = new SerializedObject(line);
             UIBuilderKit.EnsureReference(so, "dashes", dashes.gameObject, ref changed);
             UIBuilderKit.EnsureReference(so, "cut", cut, ref changed);
+            UIBuilderKit.EnsureReference(so, "guide", guide != tf ? guide : null, ref changed);
             so.ApplyModifiedPropertiesWithoutUndo();
             return line;
         }
 
-        // Kekle aynı merkezde görünmez kaydırma alanı + parmağı izleyen bıçak (kapalı kaydedilir; yerini ve açısını oyun sürer).
-        private static CakeSwipeArea EnsureSwipeArea(RectTransform group, CakeFinishSettings fs, ExtraSprites extra, ref bool changed)
+        // Üst elipsle aynı merkezde görünmez kaydırma alanı + parmağı izleyen bıçak (kapalı kaydedilir; yerini ve açısını oyun
+        // sürer). Panel dilimleme başında alanı elipsin gerçek merkezine yeniden taşır.
+        private static CakeSwipeArea EnsureSwipeArea(RectTransform group, CakeFinishSettings fs, ExtraSprites extra, Vector2 center,
+            ref bool changed)
         {
-            RectTransform tf = UIBuilderKit.EnsureRectChild(group, "SwipeArea", SliceCenter, SwipeAreaSize, ref changed);
+            RectTransform tf = UIBuilderKit.EnsureRectChild(group, "SwipeArea", center, SwipeAreaSize, ref changed);
             if (tf.GetComponent<Image>() == null)
             {
                 Image hit = tf.gameObject.AddComponent<Image>();

@@ -44,6 +44,14 @@ namespace CutiePie.UI
         [Tooltip("Güllerin ve gül yuvası hayaletlerinin katmanı (süs yüzeyiyle aynı dikdörtgen, süslerin arkasında).")]
         [SerializeField] private RectTransform roseLayer;
 
+        [Tooltip("Kremanın üstünde, güllerin ve süslerin altında boş katman (süs yüzeyiyle aynı dikdörtgen). " +
+                 "Ekranlar üst yüze çizilecek şeyleri (ör. dilim çizgileri) buraya koyar.")]
+        [SerializeField] private RectTransform topMarks;
+
+        [Tooltip("Süslerin ve güllerin de üstünde boş katman (süs yüzeyiyle aynı dikdörtgen). Hiçbir süsün kapatmaması gereken " +
+                 "işaretler (ör. kesilecek yeri gösteren kesik çizgiler) buraya konur.")]
+        [SerializeField] private RectTransform topOverlay;
+
         [Tooltip("Süslerin konduğu yüzey: üst elipsi çevreleyen dikdörtgen (CakeBuild pasta koordinatının referans dikdörtgeni).")]
         [SerializeField] private RectTransform surface;
 
@@ -75,6 +83,12 @@ namespace CutiePie.UI
 
         /// <summary>Çizim eşlemesi (sürüklenen süsün görünümü için).</summary>
         public DecorateArtSettings Art => art;
+
+        /// <summary>Üst yüz katmanı: üst elipsi çevreleyen dikdörtgen, kremanın üstünde, güllerin ve süslerin altında.</summary>
+        public RectTransform TopMarks => topMarks;
+
+        /// <summary>En üst katman: üst elipsi çevreleyen dikdörtgen, güllerin ve süslerin de üstünde.</summary>
+        public RectTransform TopOverlay => topOverlay;
 
         private void Awake() => CaptureDefaults();
 
@@ -272,11 +286,18 @@ namespace CutiePie.UI
             surface.anchorMax = art.topSurfaceMax;
             surface.offsetMin = surface.offsetMax = Vector2.zero;
 
-            if (roseLayer != null)
+            FitToSurface(roseLayer);
+            FitToSurface(topMarks);
+            FitToSurface(topOverlay);
+        }
+
+        private void FitToSurface(RectTransform tf)
+        {
+            if (tf != null)
             {
-                roseLayer.anchorMin = art.topSurfaceMin;
-                roseLayer.anchorMax = art.topSurfaceMax;
-                roseLayer.offsetMin = roseLayer.offsetMax = Vector2.zero;
+                tf.anchorMin = art.topSurfaceMin;
+                tf.anchorMax = art.topSurfaceMax;
+                tf.offsetMin = tf.offsetMax = Vector2.zero;
             }
         }
 
@@ -338,7 +359,8 @@ namespace CutiePie.UI
 
         // ------------------------------------------------------------------ Güller
 
-        // Dolu yuvada kremanın gülü; boş yuvada (hayaletler açıksa) kesik çizgili daire. Arkadaki (y büyük) önce çizilir.
+        // Dolu yuvada kremanın gülü, kendi boyunda (CakeDecorState.RoseSize; tabanı yüzeye oturur, oradan büyür). Hayaletler
+        // açıksa boş ya da yarım yuvada kesik çizgili daire (yuvanın ortasında). Arkadaki (y büyük) önce çizilir.
         private void RenderRoses(CakeDecorState decor, KitchenSettings kitchen)
         {
             int shown = 0;
@@ -355,38 +377,22 @@ namespace CutiePie.UI
                 foreach (int slot in roseOrder)
                 {
                     string creamId = decor != null ? decor.RoseAt(slot) : null;
-                    Sprite sprite;
-                    Color color = Color.white;
-                    if (creamId != null)
+                    float size = decor != null ? decor.RoseSize(slot) : 0f;
+                    if (showRoseGhosts && size < 1f && art.roseGhost != null)
                     {
-                        sprite = art.RoseSprite(creamId);
-                        if (sprite == null)
-                        {
-                            // Çizimi olmayan krema: hayalet daire kremanın rengiyle.
-                            sprite = art.roseGhost;
-                            CakePartData part = Find(kitchen, creamId);
-                            color = part != null ? part.color : Color.white;
-                        }
-                    }
-                    else
-                    {
-                        sprite = showRoseGhosts ? art.roseGhost : null;
+                        ShowRose(shown++, art.roseGhost, Color.white, slots[slot], GhostPivot, 1f);
                     }
 
-                    if (sprite == null)
+                    if (creamId == null || size <= 0f)
                     {
                         continue;
                     }
 
-                    Image image = GetRose(shown);
-                    shown++;
-                    Vector2 pixels = sprite.rect.size * art.roseScale;
-                    Vector2 surfaceArt = SurfaceArtSize();
-                    var fraction = new Vector2(pixels.x / surfaceArt.x, pixels.y / surfaceArt.y);
-                    PlaceDecoration(image.rectTransform, slots[slot], fraction, art.rosePivotY);
-                    image.rectTransform.SetAsLastSibling();
-                    SetArt(image, sprite, color);
-                    KitchenUIUtil.SetActive(image, true);
+                    Sprite sprite = RoseSprite(creamId, kitchen, out Color color);
+                    if (sprite != null)
+                    {
+                        ShowRose(shown++, sprite, color, slots[slot], art.rosePivot, size);
+                    }
                 }
             }
 
@@ -396,18 +402,61 @@ namespace CutiePie.UI
             }
         }
 
+        private void ShowRose(int index, Sprite sprite, Color color, Vector2 slot, Vector2 pivot, float scale)
+        {
+            Image image = GetRose(index);
+            RectTransform tf = image.rectTransform;
+            tf.pivot = pivot;
+            PlaceDecoration(tf, slot, RoseFraction(sprite), pivot);
+            tf.localScale = Vector3.one * Mathf.Clamp01(scale);
+            tf.SetAsLastSibling();
+            SetArt(image, sprite, color);
+            KitchenUIUtil.SetActive(image, true);
+        }
+
+        // Gül yuvası hayaleti (kesik çizgili daire) yuvanın ortasına oturur.
+        private static readonly Vector2 GhostPivot = new Vector2(0.5f, 0.5f);
+
+        // Kremanın gülü; çizimi olmayan krema için hayalet daire kremanın rengiyle.
+        private Sprite RoseSprite(string creamId, KitchenSettings kitchen, out Color color)
+        {
+            color = Color.white;
+            Sprite sprite = art != null ? art.RoseSprite(creamId) : null;
+            if (sprite != null || art == null)
+            {
+                return sprite;
+            }
+
+            CakePartData part = Find(kitchen, creamId);
+            color = part != null ? part.color : Color.white;
+            return art.roseGhost;
+        }
+
+        // Gülün yüzeye oranlı boyu: çizimin piksel boyu × roseScale, tuvale oranlanıp yüzeye çevrilir.
+        private Vector2 RoseFraction(Sprite sprite)
+        {
+            Vector2 pixels = sprite.rect.size * art.roseScale;
+            Vector2 surfaceArt = SurfaceArtSize();
+            return new Vector2(pixels.x / surfaceArt.x, pixels.y / surfaceArt.y);
+        }
+
         private Image GetRose(int index)
         {
             while (roses.Count <= index)
             {
-                var go = new GameObject($"Rose_{roses.Count + 1}", typeof(RectTransform), typeof(Image));
-                go.transform.SetParent(roseLayer, false);
-                var image = go.GetComponent<Image>();
-                image.raycastTarget = false;
-                roses.Add(image);
+                roses.Add(CreateRoseImage($"Rose_{roses.Count + 1}"));
             }
 
             return roses[index];
+        }
+
+        private Image CreateRoseImage(string name)
+        {
+            var go = new GameObject(name, typeof(RectTransform), typeof(Image));
+            go.transform.SetParent(roseLayer, false);
+            var image = go.GetComponent<Image>();
+            image.raycastTarget = false;
+            return image;
         }
 
         // Tuvali dolduran katman: oran Art kutusundan gelir, preserveAspect gerekmez.
@@ -502,10 +551,14 @@ namespace CutiePie.UI
         }
 
         // Anchor kutusu: oturma noktası pivotY yüksekliğinde; offset sıfır, yüzeyle birlikte ölçeklenir.
-        private static void PlaceDecoration(RectTransform tf, Vector2 position, Vector2 fraction, float pivotY)
+        private static void PlaceDecoration(RectTransform tf, Vector2 position, Vector2 fraction, float pivotY) =>
+            PlaceDecoration(tf, position, fraction, new Vector2(0.5f, pivotY));
+
+        // pivot: çizimde yüzeye oturan nokta (çizime oranlı, 0,0 sol alt).
+        private static void PlaceDecoration(RectTransform tf, Vector2 position, Vector2 fraction, Vector2 pivot)
         {
             var point = new Vector2(Mathf.Clamp01(position.x), Mathf.Clamp01(position.y));
-            Vector2 min = point - new Vector2(fraction.x * 0.5f, fraction.y * pivotY);
+            Vector2 min = point - Vector2.Scale(fraction, pivot);
             tf.anchorMin = min;
             tf.anchorMax = min + fraction;
             tf.offsetMin = tf.offsetMax = Vector2.zero;

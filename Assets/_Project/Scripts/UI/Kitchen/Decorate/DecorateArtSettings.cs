@@ -157,14 +157,31 @@ namespace CutiePie.UI
             new Vector2(0.909f, 0.633f), new Vector2(0.753f, 0.848f)
         };
 
-        [Tooltip("Gülün pastadaki boyu: çizimin piksel boyu × bu oran, pasta tuvali pikseli cinsinden.")]
-        [Min(0.01f)] public float roseScale = 0.55f;
+        [Tooltip("Gülün pastadaki tam boyu: çizimin piksel boyu × bu oran, pasta tuvali pikseli cinsinden.")]
+        [Min(0.01f)] public float roseScale = 0.7f;
 
-        [Tooltip("Gülün yuvaya oturduğu nokta, çizimin altından yukarı oranı.")]
-        [Range(0f, 1f)] public float rosePivotY = 0.3f;
+        [Tooltip("Gülde yuvaya (pastanın yüzeyine) oturan nokta, çizime oranlı (0,0 sol alt): katlı kremanın tabanı. " +
+                 "Gül bu noktadan büyür.")]
+        public Vector2 rosePivot = new Vector2(0.5f, 0.18f);
 
-        [Tooltip("Parmak bir boş yuvaya bu kadar yaklaşınca (elips uzayında) gül sıkılır.")]
+        [Tooltip("Parmak bir yuvaya bu kadar yakınken (elips uzayında) hareket ettikçe o yuvadaki gül büyür.")]
         [Range(0.05f, 1f)] public float pipeSnapRadius = 0.3f;
+
+        [Tooltip("Gülün 0'dan tam boya gelmesi için parmağın yuvanın yakınında gezinmesi gereken yol (tasarım alanı pikseli). " +
+                 "Parmak dururken gül büyümez.")]
+        [Min(1f)] public float roseGrowDistance = 80f;
+
+        [Tooltip("Parmak kalkınca bu boyun altında kalan güller silinir (0–1).")]
+        [Range(0f, 1f)] public float roseMinSize = 0.25f;
+
+        [Tooltip("Gül büyürken torbanın ezilme miktarı (0 = hiç; 0,15 = boyu %15 kısalır, eni %15 genişler).")]
+        [Range(0f, 0.5f)] public float bagSquash = 0.15f;
+
+        [Tooltip("Parmak durunca ezilmiş torbanın gevşeyip normal boyuna dönme süresi (saniye).")]
+        [Min(0.01f)] public float bagRelaxDuration = 0.15f;
+
+        [Tooltip("Parmak kalkınca aletin (torba / spatula) solarak kaybolma süresi (saniye).")]
+        [Min(0f)] public float cursorFadeDuration = 0.2f;
 
         [Tooltip("Krema torbası çiziminin tasarım alanındaki ölçeği (çizim pikseli × bu).")]
         [Min(0.01f)] public float bagScale = 0.36f;

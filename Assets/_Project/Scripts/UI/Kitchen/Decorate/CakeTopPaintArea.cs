@@ -20,6 +20,11 @@ namespace CutiePie.UI
         private int pointerId = NoPointer;
         private bool cursorEnabled;
 
+        // Parmak kalkınca alet solarak kaybolur (gerçek zamanla).
+        private float fadeDuration;
+        private float fadeLeft;
+        private bool fading;
+
         /// <summary>Basıldı: ekran noktası, olayın kamerası (Overlay Canvas'ta null).</summary>
         public event Action<Vector2, Camera> Pressed;
 
@@ -33,7 +38,48 @@ namespace CutiePie.UI
 
         private void Awake() => KitchenUIUtil.SetActive(cursor, false);
 
-        private void OnDisable() => Cancel();
+        // Kapanınca solma beklenmez: alet hemen gizlenir.
+        private void OnDisable()
+        {
+            Cancel();
+            HideCursor();
+        }
+
+        private void Update()
+        {
+            if (!fading)
+            {
+                return;
+            }
+
+            fadeLeft -= Time.unscaledDeltaTime;
+            if (fadeLeft <= 0f || fadeDuration <= 0f)
+            {
+                HideCursor();
+                return;
+            }
+
+            SetCursorAlpha(fadeLeft / fadeDuration);
+        }
+
+        /// <summary>Ekran noktası, alanın kendi biriminde (tasarım alanı pikseli); parmağın aldığı yolu ölçmek için.</summary>
+        public bool TryGetLocalPoint(Vector2 screenPoint, Camera camera, out Vector2 local) =>
+            RectTransformUtility.ScreenPointToLocalPointInRectangle((RectTransform)transform, screenPoint, camera, out local);
+
+        /// <summary>Parmak kalkınca aletin solma süresi (saniye); 0 ise hemen gizlenir.</summary>
+        public void SetFadeDuration(float seconds) => fadeDuration = Mathf.Max(0f, seconds);
+
+        /// <summary>
+        /// Aleti ezer (krema sıkılırken): boyu amount kadar kısalır, eni amount kadar genişler; 0 normal boy. Parmağın durduğu
+        /// nokta (pivot) yerinde kalır.
+        /// </summary>
+        public void SetCursorSquash(float amount)
+        {
+            if (cursor != null)
+            {
+                cursor.rectTransform.localScale = new Vector3(1f + amount, 1f - amount, 1f);
+            }
+        }
 
         /// <summary>
         /// Basılıyken gösterilecek alet: çizim, tasarım alanı biriminde boy, parmağın durduğu nokta (çizime oranlı) ve eğiklik.
@@ -57,11 +103,11 @@ namespace CutiePie.UI
             tf.localRotation = Quaternion.Euler(0f, 0f, angle);
             if (!cursorEnabled)
             {
-                KitchenUIUtil.SetActive(cursor, false);
+                HideCursor();
             }
         }
 
-        /// <summary>Basılı hareketi bitirir (Released yayınlanır) ve aleti gizler.</summary>
+        /// <summary>Basılı hareketi bitirir (Released yayınlanır); alet SetFadeDuration süresinde solarak kaybolur.</summary>
         public void Cancel()
         {
             if (pointerId == NoPointer)
@@ -70,7 +116,17 @@ namespace CutiePie.UI
             }
 
             pointerId = NoPointer;
-            KitchenUIUtil.SetActive(cursor, false);
+            SetCursorSquash(0f);
+            if (cursor != null && cursor.gameObject.activeSelf && fadeDuration > 0f && isActiveAndEnabled)
+            {
+                fading = true;
+                fadeLeft = fadeDuration;
+            }
+            else
+            {
+                HideCursor();
+            }
+
             Released?.Invoke();
         }
 
@@ -81,6 +137,10 @@ namespace CutiePie.UI
                 return;
             }
 
+            // Önceki dokunuşun solması kesilir; alet tam görünür, normal boyda.
+            fading = false;
+            SetCursorAlpha(1f);
+            SetCursorSquash(0f);
             pointerId = eventData.pointerId;
             Pressed?.Invoke(eventData.position, eventData.pressEventCamera);
 
@@ -122,6 +182,24 @@ namespace CutiePie.UI
 
             cursor.rectTransform.localPosition = local;
             KitchenUIUtil.SetActive(cursor, true);
+        }
+
+        private void HideCursor()
+        {
+            fading = false;
+            SetCursorAlpha(1f);
+            SetCursorSquash(0f);
+            KitchenUIUtil.SetActive(cursor, false);
+        }
+
+        private void SetCursorAlpha(float alpha)
+        {
+            if (cursor != null)
+            {
+                Color color = cursor.color;
+                color.a = Mathf.Clamp01(alpha);
+                cursor.color = color;
+            }
         }
     }
 }

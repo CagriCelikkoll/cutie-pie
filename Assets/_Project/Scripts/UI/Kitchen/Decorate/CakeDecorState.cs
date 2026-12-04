@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using CutiePie.Core.Data;
+using UnityEngine;
 
 namespace CutiePie.UI
 {
@@ -18,6 +19,9 @@ namespace CutiePie.UI
 
         /// <summary>Gül yuvaları (DecorateArtSettings.roseSlots sırası); değer kremanın id'si, boşsa yuva boştur.</summary>
         public List<string> roses = new List<string>();
+
+        /// <summary>Güllerin boyu (0–1, roses ile aynı sıra); kaydı olmayan dolu yuvanın gülü tam boydur.</summary>
+        public List<float> roseSizes = new List<float>();
 
         /// <summary>Konulan süsler; decorationId DecorateArtSettings.DecorationArt.DecorationId'dir.</summary>
         public List<DecorationPlacement> decorations = new List<DecorationPlacement>();
@@ -48,8 +52,21 @@ namespace CutiePie.UI
         public string RoseAt(int slot) =>
             slot >= 0 && slot < roses.Count && !string.IsNullOrEmpty(roses[slot]) ? roses[slot] : null;
 
-        /// <summary>Yuvaya gül koyar (liste gerekirse uzar). Değiştiyse true.</summary>
-        public bool SetRose(int slot, string creamId)
+        /// <summary>Yuvadaki gülün boyu (0–1); yuva boşsa 0.</summary>
+        public float RoseSize(int slot)
+        {
+            if (RoseAt(slot) == null)
+            {
+                return 0f;
+            }
+
+            return slot < roseSizes.Count ? Mathf.Clamp01(roseSizes[slot]) : 1f;
+        }
+
+        /// <summary>
+        /// Yuvaya verilen boyda gül koyar (liste gerekirse uzar); creamId null ise yuva boşalır. Değiştiyse true.
+        /// </summary>
+        public bool SetRose(int slot, string creamId, float size = 1f)
         {
             if (slot < 0)
             {
@@ -61,12 +78,19 @@ namespace CutiePie.UI
                 roses.Add(null);
             }
 
-            if (roses[slot] == creamId)
+            while (roseSizes.Count <= slot)
+            {
+                roseSizes.Add(1f);
+            }
+
+            float newSize = string.IsNullOrEmpty(creamId) ? 0f : Mathf.Clamp01(size);
+            if (roses[slot] == creamId && Mathf.Approximately(roseSizes[slot], newSize))
             {
                 return false;
             }
 
             roses[slot] = creamId;
+            roseSizes[slot] = newSize;
             return true;
         }
 
@@ -74,6 +98,7 @@ namespace CutiePie.UI
         {
             coverCreamId = null;
             roses.Clear();
+            roseSizes.Clear();
             decorations.Clear();
         }
 
@@ -94,6 +119,7 @@ namespace CutiePie.UI
 
             coverCreamId = other.coverCreamId;
             roses.AddRange(other.roses);
+            roseSizes.AddRange(other.roseSizes);
             foreach (DecorationPlacement placement in other.decorations)
             {
                 if (placement != null)
@@ -114,7 +140,7 @@ namespace CutiePie.UI
             int slots = Math.Max(roses.Count, other.roses.Count);
             for (int i = 0; i < slots; i++)
             {
-                if (RoseAt(i) != other.RoseAt(i))
+                if (RoseAt(i) != other.RoseAt(i) || !Mathf.Approximately(RoseSize(i), other.RoseSize(i)))
                 {
                     return false;
                 }
