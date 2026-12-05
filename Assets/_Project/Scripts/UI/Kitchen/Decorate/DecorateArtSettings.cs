@@ -99,7 +99,8 @@ namespace CutiePie.UI
         [Tooltip("Üst yüzey dikdörtgeninin sağ üstü, tuvale oranlı (0–1, y yukarı).")]
         public Vector2 topSurfaceMax = new Vector2(0.89f, 0.935f);
 
-        [Tooltip("Süs bırakılırken elipsin dışına en fazla bu kadar (yarıçap oranı) taşan nokta kabul edilir; daha uzağı pastanın dışıdır.")]
+        [Tooltip("Sipariş ekranı (CakeBuilder): süs bırakılırken elipsin dışına en fazla bu kadar (yarıçap oranı) taşan nokta " +
+                 "kabul edilir; daha uzağı pastanın dışıdır. Süsle ekranı decorationSnapDistance'ı kullanır.")]
         [Range(0f, 0.5f)] public float dropMargin = 0.08f;
 
         [Header("Gövde")]
@@ -119,6 +120,27 @@ namespace CutiePie.UI
 
         [Header("Süsler (ızgara sırası)")]
         public DecorationArt[] decorations = new DecorationArt[0];
+
+        [Header("Süsleri sürükleme (G28-C)")]
+        [Tooltip("Pastaya en fazla bu kadar süs konabilir; dolunca aşçı \"Pasta doldu!\" der.")]
+        [Min(1)] public int maxDecorations = 15;
+
+        [Tooltip("Süs üst elipsin dışına bırakılırsa ama kenara bu kadar yakınsa (pasta tuvali pikseli) kenardaki en yakın " +
+                 "noktaya oturur; daha uzağa bırakılan yeni süs konmaz, pastadan sürüklenen süs silinir.")]
+        [Min(0f)] public float decorationSnapDistance = 60f;
+
+        [Tooltip("Sürüklenen süs parmağın bu kadar üstünde durur (tasarım alanı pikseli), parmak süsü kapatmasın.")]
+        [Min(0f)] public float dragLift = 90f;
+
+        [Tooltip("Pastadaki süs tutulunca önce parmağın altında kalır; parmak bu kadar yol alınca (tasarım alanı pikseli) " +
+                 "süs yavaşça parmağın üstüne (dragLift) çıkar.")]
+        [Min(1f)] public float dragLiftBlend = 40f;
+
+        [Tooltip("Sürüklenen süsün pastadaki boyuna göre büyüklüğü.")]
+        [Min(0.1f)] public float dragScale = 1.1f;
+
+        [Tooltip("Pastanın dışına bırakılan süsün küçülüp solarak kaybolma süresi (saniye).")]
+        [Min(0f)] public float removeDuration = 0.2f;
 
         [Header("Aletler ve düğmeler")]
         public Sprite coverIcon;

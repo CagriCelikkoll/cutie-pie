@@ -64,6 +64,7 @@ namespace CutiePie.UI
         private readonly List<Image> roses = new List<Image>();
         private readonly List<int> roseOrder = new List<int>();
         private bool interactive;
+        private int shownDecorations;
         private bool showRoseGhosts;
         private CakeDecorState lastDecor;
         private KitchenSettings lastKitchen;
@@ -242,8 +243,10 @@ namespace CutiePie.UI
         /// <summary>
         /// Pastayı çizer. build null ise boş pasta çizilir; kitchen null ise parçalar bulunamaz (varsayılan çizim kalır).
         /// decor verilirse kenardaki güller de çizilir (yalnızca ekranda yaşayan süsleme hâli); null ise gül yoktur.
+        /// G28-C: decor verilirse süsler de ondan çizilir (yalnızca görsel süsler dahil; CakeBuild'de yalnızca puanlılar var);
+        /// hiddenDecoration o listedeki bir süsün sırasıysa o süs çizilmez (sürüklenirken).
         /// </summary>
-        public void Render(CakeBuild build, KitchenSettings kitchen, CakeDecorState decor = null)
+        public void Render(CakeBuild build, KitchenSettings kitchen, CakeDecorState decor = null, int hiddenDecoration = -1)
         {
             CaptureDefaults();
             ApplySurfaceLayout();
@@ -269,7 +272,96 @@ namespace CutiePie.UI
             RenderBody(Find(kitchen, build.baseId));
             RenderCream(Find(kitchen, build.creamId));
             RenderRoses(decor, kitchen);
-            RenderDecorations(build.decorations, kitchen);
+            RenderDecorations(decor != null ? decor.decorations : build.decorations, kitchen, hiddenDecoration);
+        }
+
+        /// <summary>Üst yüzeyin pasta tuvali pikseli cinsinden boyu (süs bırakma payı bu birimdedir).</summary>
+        public Vector2 SurfaceArtPixels => SurfaceArtSize();
+
+        /// <summary>
+        /// Ekran noktasının altındaki en öndeki süsün sırası (Render'a verilen süs listesinde). Süs çiziminin kutusu sayılır;
+        /// gizli (sürüklenen) süs sayılmaz. Yoksa false.
+        /// </summary>
+        public bool TryHitDecoration(Vector2 screenPoint, Camera camera, out int index)
+        {
+            index = -1;
+            for (int i = shownDecorations - 1; i >= 0; i--)
+            {
+                Image image = decorations[i];
+                if (image != null && image.gameObject.activeSelf &&
+                    RectTransformUtility.RectangleContainsScreenPoint(image.rectTransform, screenPoint, camera))
+                {
+                    index = handles[i].DecorationIndex;
+                    return index >= 0;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>Süs yüzeyine oranlı noktanın (0,0 sol alt) dünya konumu.</summary>
+        public Vector3 SurfaceToWorld(Vector2 normalized)
+        {
+            if (surface == null)
+            {
+                return transform.position;
+            }
+
+            return surface.TransformPoint(Rect.NormalizedToPoint(surface.rect, normalized));
+        }
+
+        /// <summary>
+        /// Sürüklenen süs görselini pastadaki süsle aynı görünüme ve (scale ile çarpılmış) ekran boyuna getirir; pivot süsün
+        /// yüzeye oturduğu noktadır, böylece görselin konumu bırakılacak noktadır. Süs bulunamazsa false.
+        /// </summary>
+        public bool ApplyDecorationGhost(Image ghost, string decorationId, KitchenSettings kitchen, float scale)
+        {
+            CaptureDefaults();
+            DecorateArtSettings.DecorationArt entry = art != null ? art.FindDecoration(decorationId) : null;
+            CakePartData part = Find(kitchen, decorationId);
+            if (ghost == null || surface == null || (entry == null && part == null))
+            {
+                return false;
+            }
+
+            Sprite sprite = DecorationSprite(entry, part);
+            RectTransform tf = ghost.rectTransform;
+            var parent = tf.parent as RectTransform;
+            Vector3 surfaceScale = surface.lossyScale;
+            Vector3 parentScale = parent != null ? parent.lossyScale : Vector3.one;
+            Vector2 fraction = DecorationFraction(entry, sprite);
+            Rect rect = surface.rect;
+            var size = new Vector2(
+                fraction.x * rect.width * SafeRatio(surfaceScale.x, parentScale.x),
+                fraction.y * rect.height * SafeRatio(surfaceScale.y, parentScale.y));
+
+            tf.anchorMin = tf.anchorMax = new Vector2(0.5f, 0.5f);
+            tf.pivot = new Vector2(0.5f, entry != null ? entry.pivotY : 0.5f);
+            tf.sizeDelta = size * Mathf.Max(0f, scale);
+            tf.localRotation = Quaternion.identity;
+            tf.localScale = Vector3.one;
+            ApplyPart(ghost, sprite, decorationLook, part != null ? part.color : Color.white);
+            if (sprite != null)
+            {
+                ghost.preserveAspect = false;
+            }
+
+            ghost.raycastTarget = false;
+            return true;
+        }
+
+        private static float SafeRatio(float a, float b) => Mathf.Approximately(b, 0f) ? 1f : a / b;
+
+        // Pastadaki süs resmi: eşlemedeki (onCake, yoksa icon), yoksa Core parçasının resmi.
+        private static Sprite DecorationSprite(DecorateArtSettings.DecorationArt entry, CakePartData part)
+        {
+            Sprite sprite = entry != null ? entry.CakeSprite : null;
+            if (sprite == null && part != null)
+            {
+                sprite = part.sprite;
+            }
+
+            return sprite;
         }
 
         // ------------------------------------------------------------------ Katmanlar
@@ -477,7 +569,8 @@ namespace CutiePie.UI
 
         // ------------------------------------------------------------------ Süsler
 
-        private void RenderDecorations(List<DecorationPlacement> list, KitchenSettings kitchen)
+        // Süs eşlemesi (DecorateArtSettings) ya da Core parçası olan her süs çizilir; ikisi de yoksa atlanır.
+        private void RenderDecorations(List<DecorationPlacement> list, KitchenSettings kitchen, int hiddenDecoration)
         {
             int shown = 0;
             drawOrder.Clear();
@@ -486,18 +579,24 @@ namespace CutiePie.UI
                 for (int index = 0; index < list.Count; index++)
                 {
                     DecorationPlacement placement = list[index];
-                    if (placement != null && Find(kitchen, placement.decorationId) != null)
+                    if (placement != null && index != hiddenDecoration &&
+                        (FindArt(placement.decorationId) != null || Find(kitchen, placement.decorationId) != null))
                     {
                         drawOrder.Add(index);
                     }
                 }
 
-                // Arkadaki (y büyük) süs önce çizilir; önündeki onu örter.
-                drawOrder.Sort((a, b) => list[b].position.y.CompareTo(list[a].position.y));
+                // Arkadaki (y büyük) süs önce çizilir; önündeki onu örter. Aynı yükseklikte önce konan önce çizilir.
+                drawOrder.Sort((a, b) =>
+                {
+                    int byDepth = list[b].position.y.CompareTo(list[a].position.y);
+                    return byDepth != 0 ? byDepth : a.CompareTo(b);
+                });
 
                 foreach (int index in drawOrder)
                 {
                     DecorationPlacement placement = list[index];
+                    DecorateArtSettings.DecorationArt entry = FindArt(placement.decorationId);
                     CakePartData part = Find(kitchen, placement.decorationId);
 
                     Image image = GetDecoration(shown);
@@ -505,13 +604,13 @@ namespace CutiePie.UI
                     image.raycastTarget = interactive;
                     shown++;
 
-                    Sprite sprite = art != null ? art.DecorationCakeSprite(part) : part.sprite;
-                    DecorateArtSettings.DecorationArt entry = art != null ? art.FindDecoration(part.id) : null;
+                    // Süs tabanından (pivotY) yüzeye oturur.
+                    Sprite sprite = DecorationSprite(entry, part);
                     PlaceDecoration(image.rectTransform, placement.position, DecorationFraction(entry, sprite),
                         entry != null ? entry.pivotY : 0.5f);
                     image.rectTransform.SetAsLastSibling();
 
-                    ApplyPart(image, sprite, decorationLook, part.color);
+                    ApplyPart(image, sprite, decorationLook, part != null ? part.color : Color.white);
                     if (sprite != null)
                     {
                         // Oran anchor kutusundan gelir (tuvalle aynı oranda).
@@ -522,11 +621,15 @@ namespace CutiePie.UI
                 }
             }
 
+            shownDecorations = shown;
             for (int i = shown; i < decorations.Count; i++)
             {
                 KitchenUIUtil.SetActive(decorations[i], false);
             }
         }
+
+        private DecorateArtSettings.DecorationArt FindArt(string decorationId) =>
+            art != null ? art.FindDecoration(decorationId) : null;
 
         // Süsün yüzeye oranlı boyu. Çizimi varsa piksel boyu × ölçek, tuvale oranlanıp yüzeye çevrilir (tuval oranı sabit
         // olduğundan ekranda çizimin kendi oranı korunur); yoksa yüzey genişliğinin decorationSizeRatio'su kadar kare.

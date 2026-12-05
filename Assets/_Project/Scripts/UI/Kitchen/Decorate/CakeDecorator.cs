@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using CutiePie.Core.Data;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace CutiePie.UI
@@ -73,6 +74,13 @@ namespace CutiePie.UI
         /// <summary>Süs kartına dokunuldu.</summary>
         public event Action<DecorateArtSettings.DecorationArt> DecorationClicked;
 
+        /// <summary>Süs kartından sürükleme başladı (G28-C).</summary>
+        public event Action<DecorateArtSettings.DecorationArt, PointerEventData> DecorationDragStarted;
+
+        public event Action<PointerEventData> DecorationDragged;
+
+        public event Action<PointerEventData> DecorationDragEnded;
+
         /// <summary>Alet değişti (düğmeye dokunuldu).</summary>
         public event Action<DecorateTool> ToolChanged;
 
@@ -125,6 +133,9 @@ namespace CutiePie.UI
                 if (tile != null)
                 {
                     tile.Clicked -= HandleDecorationClicked;
+                    tile.DragStarted -= HandleTileDragStarted;
+                    tile.Dragged -= HandleTileDragged;
+                    tile.DragEnded -= HandleTileDragEnded;
                 }
             }
         }
@@ -167,6 +178,9 @@ namespace CutiePie.UI
                     tile.name = $"Decoration_{decoration.DecorationId}";
                     tile.Bind(decoration);
                     tile.Clicked += HandleDecorationClicked;
+                    tile.DragStarted += HandleTileDragStarted;
+                    tile.Dragged += HandleTileDragged;
+                    tile.DragEnded += HandleTileDragEnded;
                     KitchenUIUtil.SetActive(tile, true);
                     decorationTiles.Add(tile);
                 }
@@ -255,6 +269,18 @@ namespace CutiePie.UI
                 DecorationClicked?.Invoke(tile.Decoration);
             }
         }
+
+        private void HandleTileDragStarted(DecorationTile tile, PointerEventData eventData)
+        {
+            if (tile != null && tile.Decoration != null)
+            {
+                DecorationDragStarted?.Invoke(tile.Decoration, eventData);
+            }
+        }
+
+        private void HandleTileDragged(DecorationTile tile, PointerEventData eventData) => DecorationDragged?.Invoke(eventData);
+
+        private void HandleTileDragEnded(DecorationTile tile, PointerEventData eventData) => DecorationDragEnded?.Invoke(eventData);
 
         private void HandleUndoClicked() => UndoClicked?.Invoke();
 

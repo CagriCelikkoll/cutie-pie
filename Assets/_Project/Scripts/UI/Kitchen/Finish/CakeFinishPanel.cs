@@ -27,8 +27,10 @@ namespace CutiePie.UI
     /// G28: pasta yandan çizilir (CakeView); kontroller CakeDecorator'dadır (krema listesi KitchenSettings.GetParts(Cream),
     /// süs ızgarası DecorateArtSettings). Tat adları ve resimler DecorateArtSettings'ten gelir.
     /// Süsleme işleyişi CakeDecorateController'dadır (krema seç → üstünü kapla / torbayla sık, geri al, temizle).
-    /// Tamam: üst kaplanmış ve en az bir süs konmuş olmalı. Puan: krema = kapak kreması; süs = tarifteki süs konduysa o,
-    /// değilse konan ilk puanlı süs. G28-B geçici: süs kartına dokunmak puanlı süsü ortaya koyar (sürükleme C adımında).
+    /// Tamam: üst kaplanmış ve en az bir süs (yalnızca görsel olanlar da sayılır) konmuş olmalı. Puan: krema = kapak kreması;
+    /// süs = tarifteki süs pastadaysa o, değilse pastadaki ilk puanlı süs, o da yoksa null; fazladan süsler bonusu bozmaz.
+    /// G28-C: süsler ızgaradan pastaya sürüklenir, pastada taşınır, dışarı bırakılınca silinir; pasta dolunca aşçı
+    /// "Pasta doldu!" der. Dilimleme ve özette pasta, süslemenin son hâliyle (bütün süsler aynı yerde) çizili kalır.
     /// Animasyonlar gerçek zamanla akar.
     /// </summary>
     public class CakeFinishPanel : MonoBehaviour
@@ -62,7 +64,8 @@ namespace CutiePie.UI
         private const string KeyProgressSlice = "kitchen.finish.progress.slice";
         private const string KeyBarDoDecorate = "kitchen.finish.bar.do.decorate";
         private const string KeyHintPickCream = "kitchen.finish.hint.pick_cream";
-        private const string KeyHintPickTopping = "kitchen.finish.hint.pick_topping";
+        private const string KeyHintDrag = "kitchen.decorate.hint.drag";
+        private const string KeyHintFull = "kitchen.decorate.hint.full";
         private const string KeyHintCover = "kitchen.decorate.hint.cover";
         private const string KeyHintPipe = "kitchen.decorate.hint.pipe";
         private const string KeyHintPerfect = "kitchen.finish.hint.perfect";
@@ -279,6 +282,7 @@ namespace CutiePie.UI
             if (decorateController != null)
             {
                 decorateController.Changed += HandleDecorChanged;
+                decorateController.CakeFull += HandleCakeFull;
             }
 
             // Parti gelene kadar ekran kapalı.
@@ -309,6 +313,7 @@ namespace CutiePie.UI
             if (decorateController != null)
             {
                 decorateController.Changed -= HandleDecorChanged;
+                decorateController.CakeFull -= HandleCakeFull;
             }
         }
 
@@ -645,6 +650,15 @@ namespace CutiePie.UI
             if (stage == Stage.Decorate)
             {
                 RefreshAll();
+            }
+        }
+
+        // Pasta dolu: aşçı bir sonraki değişikliğe kadar "Pasta doldu!" der.
+        private void HandleCakeFull()
+        {
+            if (stage == Stage.Decorate)
+            {
+                KitchenUIUtil.SetKey(chefBubbleText, KeyHintFull);
             }
         }
 
@@ -1080,7 +1094,8 @@ namespace CutiePie.UI
             ShowHintBar(StepDecorate, KeyBarDoDecorate, (float)chosen / DecorateChoices);
             KitchenUIUtil.SetInteractable(doneButton, chosen >= DecorateChoices);
 
-            // Krema seçili değilse önce o; Tamam'a hazırsa tarif ipucu; değilse seçili alete ve kremaya göre yönerge.
+            // Tamam'a hazırsa tarif ipucu; değilse sırayla: krema seç → üstü kapla (ya da torbayla sık) → süsleri sürükle.
+            // Süs yanlış yere bırakılınca ayrıca bir şey denmez.
             CakePartData cream = decorateController != null ? decorateController.SelectedCream : null;
             if (chosen >= DecorateChoices)
             {
@@ -1096,6 +1111,10 @@ namespace CutiePie.UI
                         recipe.IsPerfectDecoration(SelectedCreamId, toppingId) ? KeyHintPerfect : KeyHintNotPerfect);
                 }
             }
+            else if (IsCovered && !HasDecoration)
+            {
+                KitchenUIUtil.SetKey(chefBubbleText, KeyHintDrag);
+            }
             else if (cream == null)
             {
                 KitchenUIUtil.SetKey(chefBubbleText, KeyHintPickCream);
@@ -1104,13 +1123,10 @@ namespace CutiePie.UI
             {
                 KitchenUIUtil.SetKey(chefBubbleText, KeyHintPipe, new LocalizedKeyArg(CreamNameKey(cream)));
             }
-            else if (!IsCovered)
-            {
-                KitchenUIUtil.SetKey(chefBubbleText, KeyHintCover, new LocalizedKeyArg(CreamNameKey(cream)));
-            }
             else
             {
-                KitchenUIUtil.SetKey(chefBubbleText, KeyHintPickTopping);
+                // Üst henüz kaplı değil (süs konmuş olsa da Tamam için kaplama gerekir).
+                KitchenUIUtil.SetKey(chefBubbleText, KeyHintCover, new LocalizedKeyArg(CreamNameKey(cream)));
             }
         }
 

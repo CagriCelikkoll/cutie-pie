@@ -118,6 +118,9 @@ namespace CutiePie.UI.Editor
         // Parmağı takip eden aletin kayıttaki boyu (oyunda DecorateArtSettings'teki ölçekle değişir).
         private static readonly Vector2 ToolCursorSize = new Vector2(70f, 281f);
 
+        // Sürüklenen süsün kayıttaki boyu (oyunda pastadaki süsün boyuna getirilir).
+        private static readonly Vector2 DragGhostSize = new Vector2(100f, 100f);
+
         // ---- Kesik çizgiler: 4 çizgi → 8 dilim. Buradaki açılar yalnızca editör önizlemesi içindir; oyunda açılar
         // CakeFinishSettings.cutAngles'tan gelir, uzunluk üst elipse göre ayarlanır.
         private static readonly float[] CutAngles = { 0f, 90f, 35f, -35f };
@@ -475,12 +478,19 @@ namespace CutiePie.UI.Editor
             };
             CakeDecorator decorator = DecorateUIBuilder.EnsureDecorator(group, layout, s, sp, art, ref changed);
 
+            // Sürüklenen süs (G28-C): grubun en önünde, tıklama almaz, kapalı kaydedilir; boyu ve görünümü oyunda pastadaki süsten gelir.
+            Image dragGhost = UIBuilderShapes.EnsureImage(group, "DragDecoration", Vector2.zero, DragGhostSize, null, Color.white, false,
+                false, ref changed);
+            UIBuilderKit.SetIfDifferent(ref changed, dragGhost.raycastTarget, false, v => dragGhost.raycastTarget = v);
+            UIBuilderKit.EnsureActive(dragGhost.gameObject, false, ref changed);
+
             CakeDecorateController controller = UIBuilderKit.EnsureComponent<CakeDecorateController>(group.gameObject, ref changed);
             var controllerSo = new SerializedObject(controller);
             UIBuilderKit.EnsureReference(controllerSo, "art", art, ref changed);
             UIBuilderKit.EnsureReference(controllerSo, "decorator", decorator, ref changed);
             UIBuilderKit.EnsureReference(controllerSo, "cakeView", cake, ref changed);
             UIBuilderKit.EnsureReference(controllerSo, "paintArea", paintArea, ref changed);
+            UIBuilderKit.EnsureReference(controllerSo, "dragGhost", dragGhost, ref changed);
             controllerSo.ApplyModifiedPropertiesWithoutUndo();
 
             RectTransform card = UIBuilderShapes.EnsureBorderedBox(group, "RecipeCard", RecipeCardPosition, RecipeCardSize, PanelBorder,
@@ -516,7 +526,7 @@ namespace CutiePie.UI.Editor
                 s.trayBorderColor, s.trayColor, s.textColor, ref changed);
 
             UIBuilderShapes.EnsureSiblingOrder(group, ref changed, "PaintArea", "CoverButton", "PipeButton", "CreamPanel", "ToppingPanel",
-                "RecipeCard", "UndoButton", "ClearButton", "DoneButton", "ToolCursor");
+                "RecipeCard", "UndoButton", "ClearButton", "DoneButton", "ToolCursor", "DragDecoration");
             UIBuilderKit.EnsureActive(group.gameObject, true, ref changed);
 
             return new DecorateRefs(group.gameObject, decorator, controller, card.parent.gameObject, creamSwatch,

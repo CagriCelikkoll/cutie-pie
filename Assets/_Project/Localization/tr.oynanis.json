@@ -173,6 +173,8 @@
     { "key": "kitchen.decorate.deco.cherry", "value": "Kiraz" },
     { "key": "kitchen.decorate.deco.candle", "value": "Mum" },
     { "key": "kitchen.decorate.hint.cover", "value": "{0} ile pastanın üstünü kapla!" },
-    { "key": "kitchen.decorate.hint.pipe", "value": "{0} ile torbayla kenarı süsle!" }
+    { "key": "kitchen.decorate.hint.pipe", "value": "{0} ile torbayla kenarı süsle!" },
+    { "key": "kitchen.decorate.hint.drag", "value": "Şimdi süsleri pastaya sürükle!" },
+    { "key": "kitchen.decorate.hint.full", "value": "Pasta doldu!" }
   ]
 }

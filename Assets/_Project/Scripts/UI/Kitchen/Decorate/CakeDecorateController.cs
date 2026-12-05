@@ -1,6 +1,9 @@
 using System;
+using System.Collections;
 using CutiePie.Core.Data;
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
 
 namespace CutiePie.UI
 {
@@ -16,8 +19,13 @@ namespace CutiePie.UI
     ///   gevşer. Yarım gül o boyda kalır, sonra üstünden geçince büyümeye devam eder (kendi tadıyla); parmak kalkınca
     ///   roseMinSize altındaki güller silinir. Tatlar karışabilir; boş ve yarım yuvalar kesik çizgili daireyle görünür.
     ///   Bir sürüklemede yapılan her şey tek "Geri al" adımıdır; gül boyları CakeDecorState'te saklanır.
-    /// - Geri al: son işlem (bir kaplama, bir torba hareketi, bir süs) geri döner. Temizle: her şey gider (geri alınabilir).
-    /// G28-B geçici: süs kartına dokunmak puana giren süsü pastanın ortasına koyar (tek süs); sürükleme C adımında gelir.
+    /// - Süsler (G28-C): süs kartından sürüklenen süs parmağın biraz üstünde (dragLift) onu takip eder; pastanın üst yüzüne
+    ///   (elips; kenara decorationSnapDistance kadar yakınsa kenara çekilerek) bırakılınca konur. Kart ızgarada kalır, aynı
+    ///   süsten birden fazla konabilir. Pastadaki süse basıp sürükleyince yeri değişir (bu dokunma alanı üzerinden; alet ve
+    ///   krema seçimi gerekmez); pastanın dışına bırakılırsa küçülüp solarak silinir. En fazla maxDecorations süs; dolunca
+    ///   CakeFull yayınlanır. Kurallar CakeDecorState.DropDecoration'dadır.
+    /// - Geri al: son işlem (bir kaplama, bir torba hareketi, bir süs koyma / taşıma / silme) geri döner. Temizle: her şey
+    ///   gider (geri alınabilir).
     /// </summary>
     public class CakeDecorateController : MonoBehaviour
     {
@@ -25,6 +33,9 @@ namespace CutiePie.UI
         [SerializeField] private CakeDecorator decorator;
         [SerializeField] private CakeView cakeView;
         [SerializeField] private CakeTopPaintArea paintArea;
+
+        [Tooltip("Sürüklenen süsün görseli (tıklama almaz; süsleme grubunun en önünde, kapalı durur).")]
+        [SerializeField] private Image dragGhost;
 
         private static readonly Vector2 TopCenter = new Vector2(0.5f, 0.5f);
 
@@ -52,8 +63,33 @@ namespace CutiePie.UI
 
         private const int NoSlot = -1;
 
+        // Süs sürükleme: ızgaradan (yeni süs, dragIndex = NewDecoration) ya da pastadan (dragIndex = süsün sırası).
+        private enum DragSource
+        {
+            None,
+            Grid,
+            Cake
+        }
+
+        private DragSource dragSource = DragSource.None;
+        private string dragDecorationId;
+        private int dragIndex = CakeDecorState.NewDecoration;
+        private int dragPointerId;
+        private Vector2 dragScreen;
+        private Camera dragCamera;
+
+        // Görselin parmağa göre yeri (sürükleme katmanının biriminde): pastadan tutulan süs önce tutulduğu yerde kalır
+        // (grabOffset), parmak dragLiftBlend yol alınca parmağın üstüne (dragLift) çıkar.
+        private Vector2 grabOffset;
+        private Vector2 dragStartLocal;
+        private float liftBlend;
+        private Coroutine fadeRoutine;
+
         /// <summary>Hâl, krema seçimi ya da alet değişti (ekran aşçı balonunu ve Tamam'ı yeniler).</summary>
         public event Action Changed;
+
+        /// <summary>Pasta dolu (maxDecorations): yeni süs konamadı. Ekran aşçıya "Pasta doldu!" dedirtir.</summary>
+        public event Action CakeFull;
 
         public CakeDecorState State => state;
 
@@ -66,15 +102,18 @@ namespace CutiePie.UI
 
         private void Awake()
         {
-            if (art == null || decorator == null || cakeView == null || paintArea == null)
+            if (art == null || decorator == null || cakeView == null || paintArea == null || dragGhost == null)
             {
                 Debug.LogError("[CakeDecorateController] Referanslar eksik; 'Cutie Pie/UI/Süsle-Dilimle Oluştur' menüsünü çalıştırın.", this);
             }
 
+            KitchenUIUtil.SetActive(dragGhost, false);
             if (decorator != null)
             {
                 decorator.CreamClicked += HandleCreamClicked;
-                decorator.DecorationClicked += HandleDecorationClicked;
+                decorator.DecorationDragStarted += HandleGridDragStarted;
+                decorator.DecorationDragged += HandleGridDragged;
+                decorator.DecorationDragEnded += HandleGridDragEnded;
                 decorator.ToolChanged += HandleToolChanged;
                 decorator.UndoClicked += HandleUndo;
                 decorator.ClearClicked += HandleClear;
@@ -105,7 +144,9 @@ namespace CutiePie.UI
             if (decorator != null)
             {
                 decorator.CreamClicked -= HandleCreamClicked;
-                decorator.DecorationClicked -= HandleDecorationClicked;
+                decorator.DecorationDragStarted -= HandleGridDragStarted;
+                decorator.DecorationDragged -= HandleGridDragged;
+                decorator.DecorationDragEnded -= HandleGridDragEnded;
                 decorator.ToolChanged -= HandleToolChanged;
                 decorator.UndoClicked -= HandleUndo;
                 decorator.ClearClicked -= HandleClear;
@@ -127,6 +168,8 @@ namespace CutiePie.UI
             kitchen = kitchenSettings;
             baseId = cakeBaseId;
             active = true;
+            AbortDrag();
+            HideGhost();
             state.Clear();
             history.Clear();
             selectedCream = null;
@@ -150,7 +193,10 @@ namespace CutiePie.UI
             NotifyChanged();
         }
 
-        /// <summary>Süsleme bitti (Tamam ya da çıkış): basılı hareket iptal, hayaletler ve sürülen krema gizlenir. Hâl korunur.</summary>
+        /// <summary>
+        /// Süsleme bitti (Tamam ya da çıkış): basılı hareket ve süs sürükleme iptal (süs yerinde kalır), hayaletler ve sürülen
+        /// krema gizlenir. Hâl korunur; pasta son hâliyle çizili kalır (dilimleme ve özet aynı süsleri gösterir).
+        /// </summary>
         public void End()
         {
             active = false;
@@ -158,6 +204,10 @@ namespace CutiePie.UI
             {
                 paintArea.Cancel();
             }
+
+            // Pastadan tutulan süs (Cancel → Released içinde) ya da ızgaradan gelen süs: sürükleme iptal, görsel gizlenir.
+            AbortDrag();
+            HideGhost();
 
             ResetPaint(null);
             if (cakeView != null)
@@ -175,6 +225,7 @@ namespace CutiePie.UI
                 return;
             }
 
+            AbortDrag();
             CakeDecorState before = state.Clone();
             state.coverCreamId = frosting.id;
             state.decorations.Clear();
@@ -207,20 +258,14 @@ namespace CutiePie.UI
         /// <summary>
         /// Fırın puanına giden süs: tarifteki süs konduysa o, değilse konan ilk puanlı süs; hiç yoksa null.
         /// </summary>
-        public string ScoredToppingId(RecipeData recipe)
+        public string ScoredToppingId(RecipeData recipe) =>
+            state.ScoredToppingId(IsScoredDecoration, recipe != null && recipe.perfectTopping != null ? recipe.perfectTopping.id : null);
+
+        // Süs Core'daki bir Decoration parçasına bağlıysa puana girer (CakeBuild'e yazılır).
+        private bool IsScoredDecoration(string decorationId)
         {
-            string first = null;
-            foreach (DecorationPlacement placement in ToBuild().decorations)
-            {
-                if (recipe != null && recipe.perfectTopping != null && placement.decorationId == recipe.perfectTopping.id)
-                {
-                    return placement.decorationId;
-                }
-
-                first ??= placement.decorationId;
-            }
-
-            return first;
+            CakePartData part = kitchen != null ? kitchen.FindPart(decorationId) : null;
+            return part != null && part.type == CakePartType.Decoration;
         }
 
         // ------------------------------------------------------------------ Kontroller
@@ -234,22 +279,6 @@ namespace CutiePie.UI
 
             selectedCream = cream;
             ApplyToolLook();
-            NotifyChanged();
-        }
-
-        // G28-B geçici: puana giren süs pastanın ortasına konur (tek süs). Yalnızca görsel süsler C adımında (sürükleme) çalışır.
-        private void HandleDecorationClicked(DecorateArtSettings.DecorationArt decoration)
-        {
-            if (!active || decoration == null || !decoration.IsScored)
-            {
-                return;
-            }
-
-            CakeDecorState before = state.Clone();
-            state.decorations.Clear();
-            state.decorations.Add(new DecorationPlacement { decorationId = decoration.DecorationId, position = TopCenter });
-            history.Record(before, state);
-            Render();
             NotifyChanged();
         }
 
@@ -291,8 +320,8 @@ namespace CutiePie.UI
             NotifyChanged();
         }
 
-        // Parmak pastadayken geri alma / temizleme beklenir (yarım torba hareketi kaydı bozulmasın).
-        private bool IsPainting => paintArea != null && paintArea.IsPressed;
+        // Parmak pastadayken ya da süs sürüklenirken geri alma / temizleme beklenir (yarım hareketin kaydı bozulmasın).
+        private bool IsPainting => (paintArea != null && paintArea.IsPressed) || dragSource != DragSource.None;
 
         // Alet çizimi (seçili kremanın torbası ya da spatula) ve gül hayaletleri.
         private void ApplyToolLook()
@@ -330,6 +359,13 @@ namespace CutiePie.UI
 
         private void HandlePressed(Vector2 screenPoint, Camera camera)
         {
+            // Pastadaki süse basıldıysa (alet ve krema fark etmez) süs taşınır; alet çizimi gizlenir.
+            if (active && dragSource == DragSource.None && cakeView != null &&
+                cakeView.TryHitDecoration(screenPoint, camera, out int hit) && BeginCakeDrag(hit, screenPoint, camera))
+            {
+                return;
+            }
+
             if (!active || selectedCream == null || !TryGetEllipsePoint(screenPoint, camera, out Vector2 point))
             {
                 return;
@@ -350,6 +386,12 @@ namespace CutiePie.UI
 
         private void HandleMoved(Vector2 screenPoint, Camera camera)
         {
+            if (dragSource == DragSource.Cake)
+            {
+                MoveDrag(screenPoint, camera);
+                return;
+            }
+
             if (!active || selectedCream == null || !TryGetEllipsePoint(screenPoint, camera, out Vector2 point))
             {
                 return;
@@ -376,6 +418,21 @@ namespace CutiePie.UI
         // Hareket bitti: küçük kalan güller silinir; bu sürüklemede yapılan her şey tek geri alma kaydıdır.
         private void HandleReleased()
         {
+            if (dragSource == DragSource.Cake)
+            {
+                // Süsleme bittiyse (End) süs yerinde kalır; değilse son parmak noktasına bırakılır.
+                if (active)
+                {
+                    FinishDrag();
+                }
+                else
+                {
+                    AbortDrag();
+                }
+
+                return;
+            }
+
             hasLastPaintPoint = false;
             hasPipePoint = false;
             if (strokeBefore == null)
@@ -601,13 +658,261 @@ namespace CutiePie.UI
             return removed;
         }
 
+        // ------------------------------------------------------------------ Süsleri sürükleme (G28-C)
+
+        // Izgaradaki karttan: pasta doluysa sürükleme başlamaz, aşçı "Pasta doldu!" der.
+        private void HandleGridDragStarted(DecorateArtSettings.DecorationArt decoration, PointerEventData eventData)
+        {
+            if (!active || decoration == null || dragSource != DragSource.None || (paintArea != null && paintArea.IsPressed))
+            {
+                return;
+            }
+
+            if (art != null && state.IsFull(art.maxDecorations))
+            {
+                CakeFull?.Invoke();
+                return;
+            }
+
+            string decorationId = decoration.DecorationId;
+            if (!ShowGhost(decorationId))
+            {
+                return;
+            }
+
+            dragSource = DragSource.Grid;
+            dragDecorationId = decorationId;
+            dragIndex = CakeDecorState.NewDecoration;
+            dragPointerId = eventData.pointerId;
+
+            // Izgaradan gelen süs baştan parmağın üstündedir.
+            grabOffset = LiftOffset;
+            liftBlend = 1f;
+            TryGetDragLocal(eventData.position, eventData.pressEventCamera, out dragStartLocal);
+            MoveDrag(eventData.position, eventData.pressEventCamera);
+        }
+
+        private void HandleGridDragged(PointerEventData eventData)
+        {
+            if (dragSource == DragSource.Grid && eventData.pointerId == dragPointerId)
+            {
+                MoveDrag(eventData.position, eventData.pressEventCamera);
+            }
+        }
+
+        private void HandleGridDragEnded(PointerEventData eventData)
+        {
+            if (dragSource != DragSource.Grid || eventData.pointerId != dragPointerId)
+            {
+                return;
+            }
+
+            MoveDrag(eventData.position, eventData.pressEventCamera);
+            FinishDrag();
+        }
+
+        // Pastadaki süs tutuldu: süs pastada gizlenir, yerine aynı görünümdeki sürükleme görseli tutulduğu yerde belirir.
+        private bool BeginCakeDrag(int index, Vector2 screenPoint, Camera camera)
+        {
+            if (index < 0 || index >= state.decorations.Count || state.decorations[index] == null)
+            {
+                return false;
+            }
+
+            DecorationPlacement placement = state.decorations[index];
+            if (!ShowGhost(placement.decorationId) || !TryGetDragLocal(screenPoint, camera, out dragStartLocal))
+            {
+                HideGhost();
+                return false;
+            }
+
+            dragSource = DragSource.Cake;
+            dragDecorationId = placement.decorationId;
+            dragIndex = index;
+
+            RectTransform parent = GhostParent;
+            Vector3 seatWorld = cakeView.SurfaceToWorld(placement.position);
+            grabOffset = (Vector2)parent.InverseTransformPoint(seatWorld) - dragStartLocal;
+            liftBlend = 0f;
+
+            if (paintArea != null)
+            {
+                paintArea.SetCursor(null, Vector2.zero, Vector2.zero, 0f);
+            }
+
+            Render();
+            MoveDrag(screenPoint, camera);
+            return true;
+        }
+
+        private void MoveDrag(Vector2 screenPoint, Camera camera)
+        {
+            dragScreen = screenPoint;
+            dragCamera = camera;
+            if (dragGhost == null || !TryGetDragLocal(screenPoint, camera, out Vector2 local))
+            {
+                return;
+            }
+
+            // Pastadan tutulan süs, parmak yol aldıkça tutulduğu yerden parmağın üstüne çıkar (geri inmez).
+            if (liftBlend < 1f && art != null)
+            {
+                float progress = Vector2.Distance(local, dragStartLocal) / Mathf.Max(1f, art.dragLiftBlend);
+                liftBlend = Mathf.Max(liftBlend, Mathf.Clamp01(progress));
+            }
+
+            dragGhost.rectTransform.localPosition = local + Vector2.Lerp(grabOffset, LiftOffset, liftBlend);
+        }
+
+        // Bırakma: görselin oturma noktası (pivot) pastanın neresine geldiyse kural CakeDecorState.DropDecoration'dadır.
+        // Koyma, taşıma ve silme ayrı birer geri alma adımıdır. Pastadaki süse yalnızca dokunulduysa (parmak kıpırdamadı)
+        // hiçbir şey değişmez.
+        private void FinishDrag()
+        {
+            DragSource source = dragSource;
+            dragSource = DragSource.None;
+            if (source == DragSource.None)
+            {
+                return;
+            }
+
+            if (source == DragSource.Cake)
+            {
+                ApplyToolLook();
+                if (liftBlend <= 0f)
+                {
+                    HideGhost();
+                    Render();
+                    return;
+                }
+            }
+
+            CakeDecorState before = state.Clone();
+            DecorDropResult result = DecorDropResult.None;
+            Vector2 seatScreen = RectTransformUtility.WorldToScreenPoint(dragCamera, dragGhost.rectTransform.position);
+            if (art != null && cakeView != null && cakeView.TryGetSurfacePoint(seatScreen, dragCamera, out Vector2 surfacePoint))
+            {
+                result = state.DropDecoration(dragDecorationId, dragIndex, surfacePoint, cakeView.SurfaceArtPixels,
+                    art.decorationSnapDistance, art.maxDecorations);
+            }
+
+            // Konan / taşınan süs pastada belirir; konamayan ya da silinen süs bırakıldığı yerde küçülüp solar.
+            if (result == DecorDropResult.Removed || result == DecorDropResult.Outside || result == DecorDropResult.Full)
+            {
+                FadeOutGhost();
+            }
+            else
+            {
+                HideGhost();
+            }
+
+            history.Record(before, state);
+            Render();
+            NotifyChanged();
+            if (result == DecorDropResult.Full)
+            {
+                CakeFull?.Invoke();
+            }
+        }
+
+        // Sürükleme hiçbir şey değiştirmeden biter (süsleme bitti / yeni pasta); pastadan tutulan süs yerinde yeniden görünür.
+        private void AbortDrag()
+        {
+            DragSource source = dragSource;
+            dragSource = DragSource.None;
+            if (source == DragSource.None)
+            {
+                return;
+            }
+
+            HideGhost();
+            if (source == DragSource.Cake)
+            {
+                ApplyToolLook();
+                Render();
+            }
+        }
+
+        private bool ShowGhost(string decorationId)
+        {
+            StopFade();
+            if (dragGhost == null || cakeView == null || GhostParent == null ||
+                !cakeView.ApplyDecorationGhost(dragGhost, decorationId, kitchen, art != null ? art.dragScale : 1f))
+            {
+                return false;
+            }
+
+            dragGhost.rectTransform.SetAsLastSibling();
+            KitchenUIUtil.SetActive(dragGhost, true);
+            return true;
+        }
+
+        private void HideGhost()
+        {
+            StopFade();
+            KitchenUIUtil.SetActive(dragGhost, false);
+        }
+
+        private void FadeOutGhost()
+        {
+            StopFade();
+            if (dragGhost == null || art == null || art.removeDuration <= 0f || !isActiveAndEnabled)
+            {
+                HideGhost();
+                return;
+            }
+
+            fadeRoutine = StartCoroutine(FadeGhost(art.removeDuration));
+        }
+
+        // Görsel küçülerek ve solarak kaybolur (gerçek zamanla).
+        private IEnumerator FadeGhost(float duration)
+        {
+            RectTransform tf = dragGhost.rectTransform;
+            Vector3 startScale = tf.localScale;
+            Color color = dragGhost.color;
+            float startAlpha = color.a;
+            for (float t = 0f; t < duration; t += Time.unscaledDeltaTime)
+            {
+                float k = 1f - t / duration;
+                tf.localScale = startScale * k;
+                color.a = startAlpha * k;
+                dragGhost.color = color;
+                yield return null;
+            }
+
+            fadeRoutine = null;
+            KitchenUIUtil.SetActive(dragGhost, false);
+        }
+
+        private void StopFade()
+        {
+            if (fadeRoutine != null)
+            {
+                StopCoroutine(fadeRoutine);
+                fadeRoutine = null;
+            }
+        }
+
+        private RectTransform GhostParent => dragGhost != null ? dragGhost.rectTransform.parent as RectTransform : null;
+
+        private Vector2 LiftOffset => new Vector2(0f, art != null ? art.dragLift : 0f);
+
+        private bool TryGetDragLocal(Vector2 screenPoint, Camera camera, out Vector2 local)
+        {
+            local = Vector2.zero;
+            RectTransform parent = GhostParent;
+            return parent != null && RectTransformUtility.ScreenPointToLocalPointInRectangle(parent, screenPoint, camera, out local);
+        }
+
         // ------------------------------------------------------------------ Görünüm
 
+        // Pastadan sürüklenen süs, sürüklenirken pastada çizilmez.
         private void Render()
         {
             if (cakeView != null)
             {
-                cakeView.Render(ToBuild(), kitchen, state);
+                cakeView.Render(ToBuild(), kitchen, state, dragSource == DragSource.Cake ? dragIndex : -1);
             }
         }
 
@@ -615,8 +920,8 @@ namespace CutiePie.UI
         {
             if (decorator != null)
             {
-                string decorationId = state.decorations.Count > 0 ? state.decorations[0].decorationId : null;
-                decorator.ShowSelection(selectedCream != null ? selectedCream.id : null, decorationId);
+                // Aynı süsten birden fazla konabildiği için ızgarada seçili kart yoktur.
+                decorator.ShowSelection(selectedCream != null ? selectedCream.id : null, null);
                 decorator.SetHistoryAvailable(active && history.Count > 0, active && !state.IsEmpty);
             }
 

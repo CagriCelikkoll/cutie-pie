@@ -1,6 +1,7 @@
 using System;
 using CutiePie.Core.Localization;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace CutiePie.UI
@@ -9,8 +10,10 @@ namespace CutiePie.UI
     /// Süsleme ekranındaki "Süsler" ızgarasının tek kartı (G28): süs resmi + adı. Süs DecorateArtSettings.DecorationArt'tır;
     /// Core parçasına bağlı olabilir (puana girer) ya da yalnızca görsel olabilir. Kart CakeDecorator'daki kapalı şablondan
     /// kopyalanır; dokununca Clicked yayınlanır.
+    /// G28-C: karttan sürükleme olayları (uGUI EventSystem) yayınlanır; kart ızgarada kalır, sürüklenen görseli ve bırakmayı
+    /// CakeDecorateController yürütür.
     /// </summary>
-    public class DecorationTile : MonoBehaviour
+    public class DecorationTile : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler
     {
         [SerializeField] private Button button;
 
@@ -28,6 +31,16 @@ namespace CutiePie.UI
 
         /// <summary>Karta dokunuldu.</summary>
         public event Action<DecorationTile> Clicked;
+
+        /// <summary>Karttan sürükleme başladı (sol tuş ya da dokunma).</summary>
+        public event Action<DecorationTile, PointerEventData> DragStarted;
+
+        public event Action<DecorationTile, PointerEventData> Dragged;
+
+        /// <summary>Parmak / fare bırakıldı.</summary>
+        public event Action<DecorationTile, PointerEventData> DragEnded;
+
+        private bool dragging;
 
         /// <summary>Kartın gösterdiği süs.</summary>
         public DecorateArtSettings.DecorationArt Decoration { get; private set; }
@@ -75,6 +88,35 @@ namespace CutiePie.UI
         }
 
         public void SetAvailable(bool available) => KitchenUIUtil.SetInteractable(button, available);
+
+        public void OnBeginDrag(PointerEventData eventData)
+        {
+            dragging = Decoration != null && eventData.button == PointerEventData.InputButton.Left &&
+                       (button == null || button.IsInteractable());
+            if (dragging)
+            {
+                DragStarted?.Invoke(this, eventData);
+            }
+        }
+
+        public void OnDrag(PointerEventData eventData)
+        {
+            if (dragging)
+            {
+                Dragged?.Invoke(this, eventData);
+            }
+        }
+
+        public void OnEndDrag(PointerEventData eventData)
+        {
+            if (!dragging)
+            {
+                return;
+            }
+
+            dragging = false;
+            DragEnded?.Invoke(this, eventData);
+        }
 
         private void HandleClick()
         {

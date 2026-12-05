@@ -5,6 +5,28 @@ using UnityEngine;
 
 namespace CutiePie.UI
 {
+    /// <summary>Süs bırakmanın sonucu (CakeDecorState.DropDecoration).</summary>
+    public enum DecorDropResult
+    {
+        /// <summary>Hiçbir şey değişmedi (süs aynı yere bırakıldı ya da geçersiz istek).</summary>
+        None,
+
+        /// <summary>Izgaradan gelen yeni süs pastaya kondu.</summary>
+        Added,
+
+        /// <summary>Pastadaki süsün yeri değişti.</summary>
+        Moved,
+
+        /// <summary>Pastadaki süs pastanın dışına bırakıldı ve silindi.</summary>
+        Removed,
+
+        /// <summary>Pasta dolu (en fazla süs sayısı); yeni süs konmadı.</summary>
+        Full,
+
+        /// <summary>Yeni süs pastanın dışına bırakıldı; konmadı.</summary>
+        Outside
+    }
+
     /// <summary>
     /// Süslenen pastanın ekran tarafındaki tam hâli (G28): üstü kaplayan krema, kenardaki gül yuvaları ve süsler.
     /// Core'un CakeBuild sözleşmesi değişmez; puana giren kısım (kapak kreması + Core parçasına bağlı süsler) oradan okunur,
@@ -92,6 +114,130 @@ namespace CutiePie.UI
             roses[slot] = creamId;
             roseSizes[slot] = newSize;
             return true;
+        }
+
+        // ------------------------------------------------------------------ Süsler (G28-C)
+
+        /// <summary>DropDecoration'da "ızgaradan gelen yeni süs" anlamındaki sıra.</summary>
+        public const int NewDecoration = -1;
+
+        private static readonly Vector2 SurfaceCenter = new Vector2(0.5f, 0.5f);
+
+        /// <summary>Pastada en fazla süs var mı.</summary>
+        public bool IsFull(int maxDecorations) => decorations.Count >= Math.Max(0, maxDecorations);
+
+        /// <summary>
+        /// Süs bırakma. surfacePoint süsün yüzeye oturacağı nokta, süs yüzeyine oranlı (0–1 yüzeyin içi; dışı da olabilir).
+        /// Nokta üst elipsin içindeyse olduğu gibi, elipsin dışında ama kenara snapDistance kadar yakınsa kenardaki en yakın
+        /// noktaya çekilerek kullanılır (TryResolveTopPoint). surfaceSize yüzeyin boyu (snapDistance ile aynı birimde).
+        /// - movingIndex NewDecoration: decorationId'li yeni süs konur (Added); pasta doluysa Full, nokta pastada değilse Outside.
+        /// - movingIndex pastadaki süsün sırası: süs oraya taşınır (Moved; aynı yerse None); nokta pastada değilse süs silinir
+        ///   (Removed). Taşınan süsün sırası değişmez (puandaki "ilk süs" bozulmaz).
+        /// </summary>
+        public DecorDropResult DropDecoration(string decorationId, int movingIndex, Vector2 surfacePoint, Vector2 surfaceSize,
+            float snapDistance, int maxDecorations)
+        {
+            bool onCake = TryResolveTopPoint(surfacePoint, surfaceSize, snapDistance, out Vector2 position);
+            if (movingIndex != NewDecoration)
+            {
+                if (movingIndex < 0 || movingIndex >= decorations.Count || decorations[movingIndex] == null)
+                {
+                    return DecorDropResult.None;
+                }
+
+                if (!onCake)
+                {
+                    decorations.RemoveAt(movingIndex);
+                    return DecorDropResult.Removed;
+                }
+
+                DecorationPlacement moving = decorations[movingIndex];
+                if (moving.position == position)
+                {
+                    return DecorDropResult.None;
+                }
+
+                decorations[movingIndex] = new DecorationPlacement { decorationId = moving.decorationId, position = position };
+                return DecorDropResult.Moved;
+            }
+
+            if (string.IsNullOrEmpty(decorationId))
+            {
+                return DecorDropResult.None;
+            }
+
+            if (!onCake)
+            {
+                return DecorDropResult.Outside;
+            }
+
+            if (IsFull(maxDecorations))
+            {
+                return DecorDropResult.Full;
+            }
+
+            decorations.Add(new DecorationPlacement { decorationId = decorationId, position = position });
+            return DecorDropResult.Added;
+        }
+
+        /// <summary>
+        /// Yüzeye oranlı noktayı üst elipse oturtur. Elipsin içindeyse aynen döner; dışındaysa ama elipsin yarıçapları
+        /// snapDistance kadar büyütülmüş hâlinin içindeyse merkezden geçen doğru üzerinde kenara çekilir; daha uzaksa false.
+        /// surfaceSize sıfırsa pay yoktur (yalnızca elipsin içi geçerli).
+        /// </summary>
+        public static bool TryResolveTopPoint(Vector2 surfacePoint, Vector2 surfaceSize, float snapDistance, out Vector2 position)
+        {
+            position = surfacePoint;
+            Vector2 offset = surfacePoint - SurfaceCenter;
+            bool sized = surfaceSize.x > 0f && surfaceSize.y > 0f;
+            Vector2 size = sized ? surfaceSize : Vector2.one;
+            float a = size.x * 0.5f;
+            float b = size.y * 0.5f;
+            float dx = offset.x * size.x;
+            float dy = offset.y * size.y;
+
+            float inside = dx * dx / (a * a) + dy * dy / (b * b);
+            if (inside <= 1f)
+            {
+                return true;
+            }
+
+            float margin = sized ? Mathf.Max(0f, snapDistance) : 0f;
+            float outer = dx * dx / ((a + margin) * (a + margin)) + dy * dy / ((b + margin) * (b + margin));
+            if (outer > 1f)
+            {
+                return false;
+            }
+
+            Vector2 edge = SurfaceCenter + offset / Mathf.Sqrt(inside);
+            position = new Vector2(Mathf.Clamp01(edge.x), Mathf.Clamp01(edge.y));
+            return true;
+        }
+
+        /// <summary>
+        /// Fırın puanına giden süs: tarifin süsü (recipeToppingId) pastadaysa o; değilse pastadaki ilk puanlı süs; o da yoksa
+        /// null. isScored, süsün puana girip girmediğini (Core parçasına bağlı mı) söyler. Fazladan süsler sonucu bozmaz.
+        /// </summary>
+        public string ScoredToppingId(Predicate<string> isScored, string recipeToppingId)
+        {
+            string first = null;
+            foreach (DecorationPlacement placement in decorations)
+            {
+                string id = placement != null ? placement.decorationId : null;
+                if (string.IsNullOrEmpty(id) || isScored == null || !isScored(id))
+                {
+                    continue;
+                }
+
+                if (!string.IsNullOrEmpty(recipeToppingId) && id == recipeToppingId)
+                {
+                    return id;
+                }
+
+                first ??= id;
+            }
+
+            return first;
         }
 
         public void Clear()
