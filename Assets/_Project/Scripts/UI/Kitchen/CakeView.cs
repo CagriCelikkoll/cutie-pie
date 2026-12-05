@@ -289,6 +289,13 @@ namespace CutiePie.UI
             FitToSurface(roseLayer);
             FitToSurface(topMarks);
             FitToSurface(topOverlay);
+
+            // En üst katman her zaman tuvalin son çocuğu: sonradan eklenen bir şey kesik çizgileri örtmesin.
+            if (topOverlay != null && topOverlay.parent != null &&
+                topOverlay.GetSiblingIndex() != topOverlay.parent.childCount - 1)
+            {
+                topOverlay.SetAsLastSibling();
+            }
         }
 
         private void FitToSurface(RectTransform tf)

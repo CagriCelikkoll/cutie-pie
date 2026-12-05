@@ -790,6 +790,7 @@ GameObject:
   - component: {fileID: 6643735179517693579}
   - component: {fileID: 2568805942367294512}
   - component: {fileID: 4399364196229603345}
+  - component: {fileID: 536599841210564835}
   m_Layer: 0
   m_Name: Dash_1
   m_TagString: Untagged
@@ -814,7 +815,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: -155.55556, y: 0}
-  m_SizeDelta: {x: 23.333334, y: 8}
+  m_SizeDelta: {x: 23.333334, y: 10}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &2568805942367294512
 CanvasRenderer:
@@ -854,6 +855,21 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!114 &536599841210564835
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 312847026429354578}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e19747de3f5aca642ab2be37e372fb86, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  m_EffectColor: {r: 1, g: 1, b: 1, a: 1}
+  m_EffectDistance: {x: 2.5, y: 2.5}
+  m_UseGraphicAlpha: 0
 --- !u!1 &374404689023725869
 GameObject:
   m_ObjectHideFlags: 0
@@ -907,6 +923,7 @@ GameObject:
   - component: {fileID: 1305228911775119803}
   - component: {fileID: 215165421669810470}
   - component: {fileID: 7215464866612537103}
+  - component: {fileID: 8449905863377112979}
   m_Layer: 0
   m_Name: Dash_4
   m_TagString: Untagged
@@ -931,7 +948,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: -38.888885, y: 0}
-  m_SizeDelta: {x: 23.333334, y: 8}
+  m_SizeDelta: {x: 23.333334, y: 10}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &215165421669810470
 CanvasRenderer:
@@ -971,6 +988,21 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!114 &8449905863377112979
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 429100191643758911}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e19747de3f5aca642ab2be37e372fb86, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  m_EffectColor: {r: 1, g: 1, b: 1, a: 1}
+  m_EffectDistance: {x: 2.5, y: 2.5}
+  m_UseGraphicAlpha: 0
 --- !u!1 &464103493713323653
 GameObject:
   m_ObjectHideFlags: 0
@@ -1414,6 +1446,7 @@ GameObject:
   - component: {fileID: 8112290486483331390}
   - component: {fileID: 3423089687690627391}
   - component: {fileID: 1185257824224640479}
+  - component: {fileID: 2409208562538078143}
   m_Layer: 0
   m_Name: Dash_2
   m_TagString: Untagged
@@ -1438,7 +1471,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: -116.666664, y: 0}
-  m_SizeDelta: {x: 23.333334, y: 8}
+  m_SizeDelta: {x: 23.333334, y: 10}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &3423089687690627391
 CanvasRenderer:
@@ -1478,6 +1511,21 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!114 &2409208562538078143
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 593294605266918620}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e19747de3f5aca642ab2be37e372fb86, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  m_EffectColor: {r: 1, g: 1, b: 1, a: 1}
+  m_EffectDistance: {x: 2.5, y: 2.5}
+  m_UseGraphicAlpha: 0
 --- !u!1 &599405246829509793
 GameObject:
   m_ObjectHideFlags: 0
@@ -2192,6 +2240,7 @@ GameObject:
   - component: {fileID: 5704493731293123971}
   - component: {fileID: 8118834728011503946}
   - component: {fileID: 7925136088808254009}
+  - component: {fileID: 5920115470803632331}
   m_Layer: 0
   m_Name: Dash_6
   m_TagString: Untagged
@@ -2216,7 +2265,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: 38.888893, y: 0}
-  m_SizeDelta: {x: 23.333334, y: 8}
+  m_SizeDelta: {x: 23.333334, y: 10}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &8118834728011503946
 CanvasRenderer:
@@ -2256,6 +2305,21 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!114 &5920115470803632331
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 818178376116063111}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e19747de3f5aca642ab2be37e372fb86, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  m_EffectColor: {r: 1, g: 1, b: 1, a: 1}
+  m_EffectDistance: {x: 2.5, y: 2.5}
+  m_UseGraphicAlpha: 0
 --- !u!1 &966337843679843351
 GameObject:
   m_ObjectHideFlags: 0
@@ -2267,6 +2331,7 @@ GameObject:
   - component: {fileID: 4142060768989003220}
   - component: {fileID: 2377371087196150540}
   - component: {fileID: 752173375673927732}
+  - component: {fileID: 6581791943165822139}
   m_Layer: 0
   m_Name: Dash_7
   m_TagString: Untagged
@@ -2291,7 +2356,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: 77.77778, y: 0}
-  m_SizeDelta: {x: 23.333334, y: 8}
+  m_SizeDelta: {x: 23.333334, y: 10}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &2377371087196150540
 CanvasRenderer:
@@ -2331,6 +2396,21 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!114 &6581791943165822139
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 966337843679843351}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e19747de3f5aca642ab2be37e372fb86, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  m_EffectColor: {r: 1, g: 1, b: 1, a: 1}
+  m_EffectDistance: {x: 2.5, y: 2.5}
+  m_UseGraphicAlpha: 0
 --- !u!1 &992145108149763145
 GameObject:
   m_ObjectHideFlags: 0
@@ -2368,12 +2448,12 @@ RectTransform:
   - {fileID: 3197282452800596579}
   - {fileID: 3529463998093518087}
   - {fileID: 3397894438603151674}
-  m_Father: {fileID: 5919977762411347381}
+  m_Father: {fileID: 5709914459078018148}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 350, y: 8}
+  m_SizeDelta: {x: 350, y: 10}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!1 &1014464253363013184
 GameObject:
@@ -2461,6 +2541,7 @@ GameObject:
   - component: {fileID: 5029531291839699007}
   - component: {fileID: 742028275619657464}
   - component: {fileID: 2526763761163582205}
+  - component: {fileID: 8929333835938634166}
   m_Layer: 0
   m_Name: Dash_4
   m_TagString: Untagged
@@ -2485,7 +2566,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: -38.888885, y: 0}
-  m_SizeDelta: {x: 23.333334, y: 8}
+  m_SizeDelta: {x: 23.333334, y: 10}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &742028275619657464
 CanvasRenderer:
@@ -2525,6 +2606,21 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!114 &8929333835938634166
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1134392257615366384}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e19747de3f5aca642ab2be37e372fb86, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  m_EffectColor: {r: 1, g: 1, b: 1, a: 1}
+  m_EffectDistance: {x: 2.5, y: 2.5}
+  m_UseGraphicAlpha: 0
 --- !u!1 &1157010487245718767
 GameObject:
   m_ObjectHideFlags: 0
@@ -2670,6 +2766,7 @@ GameObject:
   - component: {fileID: 7632213604523562790}
   - component: {fileID: 6677303509712926085}
   - component: {fileID: 4052308170200546825}
+  - component: {fileID: 3469460944142461607}
   m_Layer: 0
   m_Name: Dash_3
   m_TagString: Untagged
@@ -2694,7 +2791,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: -77.77778, y: 0}
-  m_SizeDelta: {x: 23.333334, y: 8}
+  m_SizeDelta: {x: 23.333334, y: 10}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &6677303509712926085
 CanvasRenderer:
@@ -2734,6 +2831,21 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!114 &3469460944142461607
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1258967599869926879}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e19747de3f5aca642ab2be37e372fb86, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  m_EffectColor: {r: 1, g: 1, b: 1, a: 1}
+  m_EffectDistance: {x: 2.5, y: 2.5}
+  m_UseGraphicAlpha: 0
 --- !u!1 &1439745080541022061
 GameObject:
   m_ObjectHideFlags: 0
@@ -2820,6 +2932,7 @@ GameObject:
   - component: {fileID: 6686408552439763905}
   - component: {fileID: 6224362424903978380}
   - component: {fileID: 3627909299181023640}
+  - component: {fileID: 8193600270695148089}
   m_Layer: 0
   m_Name: Dash_7
   m_TagString: Untagged
@@ -2844,7 +2957,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: 77.77778, y: 0}
-  m_SizeDelta: {x: 23.333334, y: 8}
+  m_SizeDelta: {x: 23.333334, y: 10}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &6224362424903978380
 CanvasRenderer:
@@ -2884,6 +2997,21 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!114 &8193600270695148089
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1519844096619149692}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e19747de3f5aca642ab2be37e372fb86, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  m_EffectColor: {r: 1, g: 1, b: 1, a: 1}
+  m_EffectDistance: {x: 2.5, y: 2.5}
+  m_UseGraphicAlpha: 0
 --- !u!1 &1544894823651601560
 GameObject:
   m_ObjectHideFlags: 0
@@ -3140,6 +3268,7 @@ GameObject:
   - component: {fileID: 4215845173740158678}
   - component: {fileID: 5583110929984840206}
   - component: {fileID: 6658731223131140241}
+  - component: {fileID: 7598638439443199499}
   m_Layer: 0
   m_Name: Dash_6
   m_TagString: Untagged
@@ -3164,7 +3293,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: 38.888893, y: 0}
-  m_SizeDelta: {x: 23.333334, y: 8}
+  m_SizeDelta: {x: 23.333334, y: 10}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &5583110929984840206
 CanvasRenderer:
@@ -3204,6 +3333,57 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!114 &7598638439443199499
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1616908514964031265}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e19747de3f5aca642ab2be37e372fb86, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  m_EffectColor: {r: 1, g: 1, b: 1, a: 1}
+  m_EffectDistance: {x: 2.5, y: 2.5}
+  m_UseGraphicAlpha: 0
+--- !u!1 &1700231529966517686
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 621699727989308344}
+  m_Layer: 0
+  m_Name: CutGuide_2
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &621699727989308344
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1700231529966517686}
+  m_LocalRotation: {x: 0, y: 0, z: 0.7071068, w: 0.7071068}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 5994590461320858667}
+  m_Father: {fileID: 4443301544369337006}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0.5, y: 0.5}
+  m_AnchorMax: {x: 0.5, y: 0.5}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 350, y: 20}
+  m_Pivot: {x: 0.5, y: 0.5}
 --- !u!1 &1717767477395474286
 GameObject:
   m_ObjectHideFlags: 0
@@ -3422,6 +3602,7 @@ GameObject:
   - component: {fileID: 4661523627221239037}
   - component: {fileID: 3400399142499678704}
   - component: {fileID: 5709982972038898036}
+  - component: {fileID: 2984639784513819876}
   m_Layer: 0
   m_Name: Dash_5
   m_TagString: Untagged
@@ -3446,7 +3627,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: 0.0000019073486, y: 0}
-  m_SizeDelta: {x: 23.333334, y: 8}
+  m_SizeDelta: {x: 23.333334, y: 10}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &3400399142499678704
 CanvasRenderer:
@@ -3486,6 +3667,21 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!114 &2984639784513819876
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1862198401610526186}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e19747de3f5aca642ab2be37e372fb86, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  m_EffectColor: {r: 1, g: 1, b: 1, a: 1}
+  m_EffectDistance: {x: 2.5, y: 2.5}
+  m_UseGraphicAlpha: 0
 --- !u!1 &1937512365124442674
 GameObject:
   m_ObjectHideFlags: 0
@@ -3497,6 +3693,7 @@ GameObject:
   - component: {fileID: 1579594237128804773}
   - component: {fileID: 8095827265548785394}
   - component: {fileID: 7967243439189550564}
+  - component: {fileID: 7773786961306510001}
   m_Layer: 0
   m_Name: Dash_3
   m_TagString: Untagged
@@ -3521,7 +3718,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: -77.77778, y: 0}
-  m_SizeDelta: {x: 23.333334, y: 8}
+  m_SizeDelta: {x: 23.333334, y: 10}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &8095827265548785394
 CanvasRenderer:
@@ -3561,6 +3758,21 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!114 &7773786961306510001
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1937512365124442674}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e19747de3f5aca642ab2be37e372fb86, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  m_EffectColor: {r: 1, g: 1, b: 1, a: 1}
+  m_EffectDistance: {x: 2.5, y: 2.5}
+  m_UseGraphicAlpha: 0
 --- !u!1 &1984047214229252903
 GameObject:
   m_ObjectHideFlags: 0
@@ -3720,6 +3932,7 @@ GameObject:
   - component: {fileID: 9129481394185592890}
   - component: {fileID: 7019152610986831626}
   - component: {fileID: 4577951342882547718}
+  - component: {fileID: 8646952526496563012}
   m_Layer: 0
   m_Name: Dash_2
   m_TagString: Untagged
@@ -3744,7 +3957,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: -116.666664, y: 0}
-  m_SizeDelta: {x: 23.333334, y: 8}
+  m_SizeDelta: {x: 23.333334, y: 10}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &7019152610986831626
 CanvasRenderer:
@@ -3784,6 +3997,21 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!114 &8646952526496563012
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2069648668434433016}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e19747de3f5aca642ab2be37e372fb86, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  m_EffectColor: {r: 1, g: 1, b: 1, a: 1}
+  m_EffectDistance: {x: 2.5, y: 2.5}
+  m_UseGraphicAlpha: 0
 --- !u!1 &2095904036510902622
 GameObject:
   m_ObjectHideFlags: 0
@@ -4485,12 +4713,11 @@ RectTransform:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2300483260954153665}
-  m_LocalRotation: {x: 0, y: 0, z: 0.92387956, w: 0.38268346}
+  m_LocalRotation: {x: 0, y: 0, z: -0.3007058, w: 0.95371693}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 1311888541449713920}
   - {fileID: 7449076760255002484}
   - {fileID: 5606038912836741783}
   m_Father: {fileID: 3163183359274536530}
@@ -4552,7 +4779,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   dashes: {fileID: 992145108149763145}
   cut: {fileID: 3983338811764104768}
-  baseAngle: 135
+  guide: {fileID: 5709914459078018148}
 --- !u!1 &2331933590129467870
 GameObject:
   m_ObjectHideFlags: 0
@@ -4939,12 +5166,12 @@ RectTransform:
   - {fileID: 6686408552439763905}
   - {fileID: 2923032580910321566}
   - {fileID: 2048832094206386807}
-  m_Father: {fileID: 867772004712751879}
+  m_Father: {fileID: 630577145607262310}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 350, y: 8}
+  m_SizeDelta: {x: 350, y: 10}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!1 &2721606480331721540
 GameObject:
@@ -5428,12 +5655,11 @@ RectTransform:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2835122309082459591}
-  m_LocalRotation: {x: 0, y: 0, z: 0.38268346, w: 0.9238795}
+  m_LocalRotation: {x: 0, y: 0, z: 0.7071068, w: 0.7071068}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 5994590461320858667}
   - {fileID: 970135217119725708}
   - {fileID: 6604243820110454467}
   m_Father: {fileID: 3163183359274536530}
@@ -5495,7 +5721,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   dashes: {fileID: 5555374642065351031}
   cut: {fileID: 7714879869728651099}
-  baseAngle: 45
+  guide: {fileID: 621699727989308344}
 --- !u!1 &2843726915563571869
 GameObject:
   m_ObjectHideFlags: 0
@@ -5731,6 +5957,7 @@ GameObject:
   - component: {fileID: 9110191474799795156}
   - component: {fileID: 33231243380441000}
   - component: {fileID: 6370652331753709352}
+  - component: {fileID: 7759894467842384964}
   m_Layer: 0
   m_Name: Dash_1
   m_TagString: Untagged
@@ -5755,7 +5982,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: -155.55556, y: 0}
-  m_SizeDelta: {x: 23.333334, y: 8}
+  m_SizeDelta: {x: 23.333334, y: 10}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &33231243380441000
 CanvasRenderer:
@@ -5795,6 +6022,21 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!114 &7759894467842384964
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2997522644958477752}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e19747de3f5aca642ab2be37e372fb86, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  m_EffectColor: {r: 1, g: 1, b: 1, a: 1}
+  m_EffectDistance: {x: 2.5, y: 2.5}
+  m_UseGraphicAlpha: 0
 --- !u!1 &3014646094386409606
 GameObject:
   m_ObjectHideFlags: 0
@@ -6611,6 +6853,7 @@ GameObject:
   - component: {fileID: 4207528240034741344}
   - component: {fileID: 3266183838411670179}
   - component: {fileID: 8681826788045798116}
+  - component: {fileID: 4890190850576380239}
   m_Layer: 0
   m_Name: Dash_6
   m_TagString: Untagged
@@ -6635,7 +6878,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: 38.888893, y: 0}
-  m_SizeDelta: {x: 23.333334, y: 8}
+  m_SizeDelta: {x: 23.333334, y: 10}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &3266183838411670179
 CanvasRenderer:
@@ -6675,6 +6918,21 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!114 &4890190850576380239
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3394131419425487952}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e19747de3f5aca642ab2be37e372fb86, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  m_EffectColor: {r: 1, g: 1, b: 1, a: 1}
+  m_EffectDistance: {x: 2.5, y: 2.5}
+  m_UseGraphicAlpha: 0
 --- !u!1 &3426726124590846573
 GameObject:
   m_ObjectHideFlags: 0
@@ -7050,7 +7308,6 @@ RectTransform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 7931478530000175347}
   - {fileID: 2202795525830693356}
   - {fileID: 3171023465042711648}
   m_Father: {fileID: 3163183359274536530}
@@ -7112,7 +7369,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   dashes: {fileID: 2658453251005415634}
   cut: {fileID: 5272043044817296847}
-  baseAngle: 0
+  guide: {fileID: 630577145607262310}
 --- !u!1 &3686766425082904532
 GameObject:
   m_ObjectHideFlags: 0
@@ -7124,6 +7381,7 @@ GameObject:
   - component: {fileID: 1285450392464502256}
   - component: {fileID: 2325692693849966445}
   - component: {fileID: 9143783120492779596}
+  - component: {fileID: 6877036287944137959}
   m_Layer: 0
   m_Name: Dash_4
   m_TagString: Untagged
@@ -7148,7 +7406,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: -38.888885, y: 0}
-  m_SizeDelta: {x: 23.333334, y: 8}
+  m_SizeDelta: {x: 23.333334, y: 10}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &2325692693849966445
 CanvasRenderer:
@@ -7188,6 +7446,21 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!114 &6877036287944137959
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3686766425082904532}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e19747de3f5aca642ab2be37e372fb86, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  m_EffectColor: {r: 1, g: 1, b: 1, a: 1}
+  m_EffectDistance: {x: 2.5, y: 2.5}
+  m_UseGraphicAlpha: 0
 --- !u!1 &3759667794722605513
 GameObject:
   m_ObjectHideFlags: 0
@@ -7333,6 +7606,7 @@ GameObject:
   - component: {fileID: 4851952033730722287}
   - component: {fileID: 2655201283396330122}
   - component: {fileID: 4035401287892023673}
+  - component: {fileID: 1339521681898186473}
   m_Layer: 0
   m_Name: Dash_5
   m_TagString: Untagged
@@ -7357,7 +7631,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: 0.0000019073486, y: 0}
-  m_SizeDelta: {x: 23.333334, y: 8}
+  m_SizeDelta: {x: 23.333334, y: 10}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &2655201283396330122
 CanvasRenderer:
@@ -7397,6 +7671,21 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!114 &1339521681898186473
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3777857794390276326}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e19747de3f5aca642ab2be37e372fb86, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  m_EffectColor: {r: 1, g: 1, b: 1, a: 1}
+  m_EffectDistance: {x: 2.5, y: 2.5}
+  m_UseGraphicAlpha: 0
 --- !u!1 &3797619596066263149
 GameObject:
   m_ObjectHideFlags: 0
@@ -7445,6 +7734,7 @@ GameObject:
   - component: {fileID: 3197282452800596579}
   - component: {fileID: 7697425832264188320}
   - component: {fileID: 6139877903055738203}
+  - component: {fileID: 7423457803173844346}
   m_Layer: 0
   m_Name: Dash_7
   m_TagString: Untagged
@@ -7469,7 +7759,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: 77.77778, y: 0}
-  m_SizeDelta: {x: 23.333334, y: 8}
+  m_SizeDelta: {x: 23.333334, y: 10}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &7697425832264188320
 CanvasRenderer:
@@ -7509,6 +7799,21 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!114 &7423457803173844346
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3829826523766913097}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e19747de3f5aca642ab2be37e372fb86, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  m_EffectColor: {r: 1, g: 1, b: 1, a: 1}
+  m_EffectDistance: {x: 2.5, y: 2.5}
+  m_UseGraphicAlpha: 0
 --- !u!1 &3844491911380550745
 GameObject:
   m_ObjectHideFlags: 0
@@ -7816,6 +8121,7 @@ GameObject:
   - component: {fileID: 6870366032217240779}
   - component: {fileID: 2836663118013042113}
   - component: {fileID: 312493480973901511}
+  - component: {fileID: 1002243547759527977}
   m_Layer: 0
   m_Name: Dash_4
   m_TagString: Untagged
@@ -7840,7 +8146,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: -38.888885, y: 0}
-  m_SizeDelta: {x: 23.333334, y: 8}
+  m_SizeDelta: {x: 23.333334, y: 10}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &2836663118013042113
 CanvasRenderer:
@@ -7880,6 +8186,21 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!114 &1002243547759527977
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3913449110190985094}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e19747de3f5aca642ab2be37e372fb86, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  m_EffectColor: {r: 1, g: 1, b: 1, a: 1}
+  m_EffectDistance: {x: 2.5, y: 2.5}
+  m_UseGraphicAlpha: 0
 --- !u!1 &3950079399064637107
 GameObject:
   m_ObjectHideFlags: 0
@@ -8173,6 +8494,7 @@ GameObject:
   - component: {fileID: 7199221635750620768}
   - component: {fileID: 8127953519044384155}
   - component: {fileID: 5252501707290189547}
+  - component: {fileID: 3336396615975627121}
   m_Layer: 0
   m_Name: Dash_8
   m_TagString: Untagged
@@ -8197,7 +8519,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: 116.66667, y: 0}
-  m_SizeDelta: {x: 23.333334, y: 8}
+  m_SizeDelta: {x: 23.333334, y: 10}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &8127953519044384155
 CanvasRenderer:
@@ -8237,6 +8559,21 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!114 &3336396615975627121
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4076121481264803565}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e19747de3f5aca642ab2be37e372fb86, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  m_EffectColor: {r: 1, g: 1, b: 1, a: 1}
+  m_EffectDistance: {x: 2.5, y: 2.5}
+  m_UseGraphicAlpha: 0
 --- !u!1 &4144096213190716466
 GameObject:
   m_ObjectHideFlags: 0
@@ -8248,6 +8585,7 @@ GameObject:
   - component: {fileID: 2971838221705429088}
   - component: {fileID: 5858963832683608375}
   - component: {fileID: 1668804713623660238}
+  - component: {fileID: 2638297763935474373}
   m_Layer: 0
   m_Name: Dash_3
   m_TagString: Untagged
@@ -8272,7 +8610,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: -77.77778, y: 0}
-  m_SizeDelta: {x: 23.333334, y: 8}
+  m_SizeDelta: {x: 23.333334, y: 10}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &5858963832683608375
 CanvasRenderer:
@@ -8312,6 +8650,57 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!114 &2638297763935474373
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4144096213190716466}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e19747de3f5aca642ab2be37e372fb86, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  m_EffectColor: {r: 1, g: 1, b: 1, a: 1}
+  m_EffectDistance: {x: 2.5, y: 2.5}
+  m_UseGraphicAlpha: 0
+--- !u!1 &4155906302542183912
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 5709914459078018148}
+  m_Layer: 0
+  m_Name: CutGuide_4
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &5709914459078018148
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4155906302542183912}
+  m_LocalRotation: {x: 0, y: 0, z: -0.3007058, w: 0.95371693}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 1311888541449713920}
+  m_Father: {fileID: 4443301544369337006}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0.5, y: 0.5}
+  m_AnchorMax: {x: 0.5, y: 0.5}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 350, y: 20}
+  m_Pivot: {x: 0.5, y: 0.5}
 --- !u!1 &4158635484724299373
 GameObject:
   m_ObjectHideFlags: 0
@@ -8338,12 +8727,11 @@ RectTransform:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 4158635484724299373}
-  m_LocalRotation: {x: 0, y: 0, z: 0.7071068, w: 0.7071068}
+  m_LocalRotation: {x: 0, y: 0, z: 0.3007058, w: 0.95371693}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 8639719981825737883}
   - {fileID: 4954874590322807204}
   - {fileID: 243628546767881894}
   m_Father: {fileID: 3163183359274536530}
@@ -8405,7 +8793,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   dashes: {fileID: 8664703302770063107}
   cut: {fileID: 8640812456892689294}
-  baseAngle: 90
+  guide: {fileID: 5443943155204825575}
 --- !u!1 &4248833803886675269
 GameObject:
   m_ObjectHideFlags: 0
@@ -10046,6 +10434,7 @@ GameObject:
   - component: {fileID: 9208367275905072621}
   - component: {fileID: 1955657984612410388}
   - component: {fileID: 8652439891423766151}
+  - component: {fileID: 1463330909110283657}
   m_Layer: 0
   m_Name: Dash_1
   m_TagString: Untagged
@@ -10070,7 +10459,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: -155.55556, y: 0}
-  m_SizeDelta: {x: 23.333334, y: 8}
+  m_SizeDelta: {x: 23.333334, y: 10}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &1955657984612410388
 CanvasRenderer:
@@ -10110,6 +10499,21 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!114 &1463330909110283657
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5035293549051597616}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e19747de3f5aca642ab2be37e372fb86, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  m_EffectColor: {r: 1, g: 1, b: 1, a: 1}
+  m_EffectDistance: {x: 2.5, y: 2.5}
+  m_UseGraphicAlpha: 0
 --- !u!1 &5045107090861584764
 GameObject:
   m_ObjectHideFlags: 0
@@ -10121,6 +10525,7 @@ GameObject:
   - component: {fileID: 3717422483604373871}
   - component: {fileID: 5728590989556913082}
   - component: {fileID: 5771811173575927227}
+  - component: {fileID: 8985161232655421290}
   m_Layer: 0
   m_Name: Dash_5
   m_TagString: Untagged
@@ -10145,7 +10550,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: 0.0000019073486, y: 0}
-  m_SizeDelta: {x: 23.333334, y: 8}
+  m_SizeDelta: {x: 23.333334, y: 10}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &5728590989556913082
 CanvasRenderer:
@@ -10185,6 +10590,21 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!114 &8985161232655421290
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5045107090861584764}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e19747de3f5aca642ab2be37e372fb86, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  m_EffectColor: {r: 1, g: 1, b: 1, a: 1}
+  m_EffectDistance: {x: 2.5, y: 2.5}
+  m_UseGraphicAlpha: 0
 --- !u!1 &5083136077546731249
 GameObject:
   m_ObjectHideFlags: 0
@@ -11123,6 +11543,7 @@ GameObject:
   - component: {fileID: 6582565972835816516}
   - component: {fileID: 3595999290417726961}
   - component: {fileID: 5291070222646346952}
+  - component: {fileID: 3486811699833792239}
   m_Layer: 0
   m_Name: Dash_9
   m_TagString: Untagged
@@ -11147,7 +11568,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: 155.55556, y: 0}
-  m_SizeDelta: {x: 23.333334, y: 8}
+  m_SizeDelta: {x: 23.333334, y: 10}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &3595999290417726961
 CanvasRenderer:
@@ -11187,6 +11608,21 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!114 &3486811699833792239
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5446115334608468273}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e19747de3f5aca642ab2be37e372fb86, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  m_EffectColor: {r: 1, g: 1, b: 1, a: 1}
+  m_EffectDistance: {x: 2.5, y: 2.5}
+  m_UseGraphicAlpha: 0
 --- !u!1 &5453762638283315154
 GameObject:
   m_ObjectHideFlags: 0
@@ -11452,12 +11888,12 @@ RectTransform:
   - {fileID: 1591525280523521698}
   - {fileID: 7199221635750620768}
   - {fileID: 7622972453711166362}
-  m_Father: {fileID: 5111784099455511749}
+  m_Father: {fileID: 621699727989308344}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 350, y: 8}
+  m_SizeDelta: {x: 350, y: 10}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!1 &5565576001130309214
 GameObject:
@@ -12732,6 +13168,7 @@ GameObject:
   - component: {fileID: 1847693272622159870}
   - component: {fileID: 8176132339518413100}
   - component: {fileID: 1014041195828385027}
+  - component: {fileID: 61690155115432901}
   m_Layer: 0
   m_Name: Dash_2
   m_TagString: Untagged
@@ -12756,7 +13193,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: -116.666664, y: 0}
-  m_SizeDelta: {x: 23.333334, y: 8}
+  m_SizeDelta: {x: 23.333334, y: 10}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &8176132339518413100
 CanvasRenderer:
@@ -12796,6 +13233,21 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!114 &61690155115432901
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6163914042907403724}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e19747de3f5aca642ab2be37e372fb86, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  m_EffectColor: {r: 1, g: 1, b: 1, a: 1}
+  m_EffectDistance: {x: 2.5, y: 2.5}
+  m_UseGraphicAlpha: 0
 --- !u!1 &6267252823596369455
 GameObject:
   m_ObjectHideFlags: 0
@@ -13007,6 +13459,7 @@ GameObject:
   - component: {fileID: 5200332656540359740}
   - component: {fileID: 3495451383518521604}
   - component: {fileID: 7974230903105149780}
+  - component: {fileID: 8601016911706412000}
   m_Layer: 0
   m_Name: Dash_6
   m_TagString: Untagged
@@ -13031,7 +13484,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: 38.888893, y: 0}
-  m_SizeDelta: {x: 23.333334, y: 8}
+  m_SizeDelta: {x: 23.333334, y: 10}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &3495451383518521604
 CanvasRenderer:
@@ -13071,6 +13524,21 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!114 &8601016911706412000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6379732998275924788}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e19747de3f5aca642ab2be37e372fb86, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  m_EffectColor: {r: 1, g: 1, b: 1, a: 1}
+  m_EffectDistance: {x: 2.5, y: 2.5}
+  m_UseGraphicAlpha: 0
 --- !u!1 &6412866760463994342
 GameObject:
   m_ObjectHideFlags: 0
@@ -13233,6 +13701,7 @@ GameObject:
   - component: {fileID: 599382983521421224}
   - component: {fileID: 1439343036615075106}
   - component: {fileID: 2661867259463192858}
+  - component: {fileID: 377691315319994865}
   m_Layer: 0
   m_Name: Dash_1
   m_TagString: Untagged
@@ -13257,7 +13726,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: -155.55556, y: 0}
-  m_SizeDelta: {x: 23.333334, y: 8}
+  m_SizeDelta: {x: 23.333334, y: 10}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &1439343036615075106
 CanvasRenderer:
@@ -13297,6 +13766,57 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!114 &377691315319994865
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6521793471730098087}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e19747de3f5aca642ab2be37e372fb86, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  m_EffectColor: {r: 1, g: 1, b: 1, a: 1}
+  m_EffectDistance: {x: 2.5, y: 2.5}
+  m_UseGraphicAlpha: 0
+--- !u!1 &6535012422404680810
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 5443943155204825575}
+  m_Layer: 0
+  m_Name: CutGuide_3
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &5443943155204825575
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6535012422404680810}
+  m_LocalRotation: {x: 0, y: 0, z: 0.3007058, w: 0.95371693}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 8639719981825737883}
+  m_Father: {fileID: 4443301544369337006}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0.5, y: 0.5}
+  m_AnchorMax: {x: 0.5, y: 0.5}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 350, y: 20}
+  m_Pivot: {x: 0.5, y: 0.5}
 --- !u!1 &6556194032195828898
 GameObject:
   m_ObjectHideFlags: 0
@@ -13826,6 +14346,7 @@ GameObject:
   - component: {fileID: 7622972453711166362}
   - component: {fileID: 2855219878787981238}
   - component: {fileID: 2184514290149972503}
+  - component: {fileID: 8688973166810254056}
   m_Layer: 0
   m_Name: Dash_9
   m_TagString: Untagged
@@ -13850,7 +14371,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: 155.55556, y: 0}
-  m_SizeDelta: {x: 23.333334, y: 8}
+  m_SizeDelta: {x: 23.333334, y: 10}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &2855219878787981238
 CanvasRenderer:
@@ -13890,6 +14411,21 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!114 &8688973166810254056
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6890943820109750407}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e19747de3f5aca642ab2be37e372fb86, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  m_EffectColor: {r: 1, g: 1, b: 1, a: 1}
+  m_EffectDistance: {x: 2.5, y: 2.5}
+  m_UseGraphicAlpha: 0
 --- !u!1 &6943554096092221585
 GameObject:
   m_ObjectHideFlags: 0
@@ -13976,6 +14512,7 @@ GameObject:
   - component: {fileID: 3397894438603151674}
   - component: {fileID: 3573179335153386041}
   - component: {fileID: 7842749647266668905}
+  - component: {fileID: 6982217276682445949}
   m_Layer: 0
   m_Name: Dash_9
   m_TagString: Untagged
@@ -14000,7 +14537,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: 155.55556, y: 0}
-  m_SizeDelta: {x: 23.333334, y: 8}
+  m_SizeDelta: {x: 23.333334, y: 10}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &3573179335153386041
 CanvasRenderer:
@@ -14040,6 +14577,21 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!114 &6982217276682445949
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6948079170011267972}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e19747de3f5aca642ab2be37e372fb86, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  m_EffectColor: {r: 1, g: 1, b: 1, a: 1}
+  m_EffectDistance: {x: 2.5, y: 2.5}
+  m_UseGraphicAlpha: 0
 --- !u!1 &7032083611478062202
 GameObject:
   m_ObjectHideFlags: 0
@@ -14202,6 +14754,7 @@ GameObject:
   - component: {fileID: 2923032580910321566}
   - component: {fileID: 4352045659422055096}
   - component: {fileID: 3857692088127217363}
+  - component: {fileID: 8517524545988572914}
   m_Layer: 0
   m_Name: Dash_8
   m_TagString: Untagged
@@ -14226,7 +14779,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: 116.66667, y: 0}
-  m_SizeDelta: {x: 23.333334, y: 8}
+  m_SizeDelta: {x: 23.333334, y: 10}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &4352045659422055096
 CanvasRenderer:
@@ -14266,6 +14819,21 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!114 &8517524545988572914
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7078632311891109875}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e19747de3f5aca642ab2be37e372fb86, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  m_EffectColor: {r: 1, g: 1, b: 1, a: 1}
+  m_EffectDistance: {x: 2.5, y: 2.5}
+  m_UseGraphicAlpha: 0
 --- !u!1 &7084264826789772846
 GameObject:
   m_ObjectHideFlags: 0
@@ -14277,6 +14845,7 @@ GameObject:
   - component: {fileID: 7488527093676572630}
   - component: {fileID: 6746541706586270267}
   - component: {fileID: 8664023869085065040}
+  - component: {fileID: 8260329152290305640}
   m_Layer: 0
   m_Name: Dash_8
   m_TagString: Untagged
@@ -14301,7 +14870,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: 116.66667, y: 0}
-  m_SizeDelta: {x: 23.333334, y: 8}
+  m_SizeDelta: {x: 23.333334, y: 10}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &6746541706586270267
 CanvasRenderer:
@@ -14341,6 +14910,21 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!114 &8260329152290305640
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7084264826789772846}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e19747de3f5aca642ab2be37e372fb86, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  m_EffectColor: {r: 1, g: 1, b: 1, a: 1}
+  m_EffectDistance: {x: 2.5, y: 2.5}
+  m_UseGraphicAlpha: 0
 --- !u!1 &7141318172472327254
 GameObject:
   m_ObjectHideFlags: 0
@@ -14430,6 +15014,7 @@ GameObject:
   - component: {fileID: 3529463998093518087}
   - component: {fileID: 4328092774524677437}
   - component: {fileID: 1517329486054989915}
+  - component: {fileID: 7076280863711868577}
   m_Layer: 0
   m_Name: Dash_8
   m_TagString: Untagged
@@ -14454,7 +15039,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: 116.66667, y: 0}
-  m_SizeDelta: {x: 23.333334, y: 8}
+  m_SizeDelta: {x: 23.333334, y: 10}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &4328092774524677437
 CanvasRenderer:
@@ -14494,6 +15079,21 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!114 &7076280863711868577
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7189535550521575780}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e19747de3f5aca642ab2be37e372fb86, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  m_EffectColor: {r: 1, g: 1, b: 1, a: 1}
+  m_EffectDistance: {x: 2.5, y: 2.5}
+  m_UseGraphicAlpha: 0
 --- !u!1 &7198575628460077494
 GameObject:
   m_ObjectHideFlags: 0
@@ -15461,6 +16061,7 @@ GameObject:
   - component: {fileID: 8665553715498719936}
   - component: {fileID: 1229137962136646382}
   - component: {fileID: 3776270280249480600}
+  - component: {fileID: 7244613003559412150}
   m_Layer: 0
   m_Name: Dash_2
   m_TagString: Untagged
@@ -15485,7 +16086,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: -116.666664, y: 0}
-  m_SizeDelta: {x: 23.333334, y: 8}
+  m_SizeDelta: {x: 23.333334, y: 10}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &1229137962136646382
 CanvasRenderer:
@@ -15525,6 +16126,21 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!114 &7244613003559412150
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7726216894938388119}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e19747de3f5aca642ab2be37e372fb86, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  m_EffectColor: {r: 1, g: 1, b: 1, a: 1}
+  m_EffectDistance: {x: 2.5, y: 2.5}
+  m_UseGraphicAlpha: 0
 --- !u!1 &7806619349171009862
 GameObject:
   m_ObjectHideFlags: 0
@@ -15755,6 +16371,7 @@ GameObject:
   - component: {fileID: 4888652614399582850}
   - component: {fileID: 7795961692529537754}
   - component: {fileID: 4120911372922558681}
+  - component: {fileID: 112312900906796064}
   m_Layer: 0
   m_Name: Dash_3
   m_TagString: Untagged
@@ -15779,7 +16396,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: -77.77778, y: 0}
-  m_SizeDelta: {x: 23.333334, y: 8}
+  m_SizeDelta: {x: 23.333334, y: 10}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &7795961692529537754
 CanvasRenderer:
@@ -15819,6 +16436,21 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!114 &112312900906796064
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7933551444304759223}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e19747de3f5aca642ab2be37e372fb86, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  m_EffectColor: {r: 1, g: 1, b: 1, a: 1}
+  m_EffectDistance: {x: 2.5, y: 2.5}
+  m_UseGraphicAlpha: 0
 --- !u!1 &7941560998941621247
 GameObject:
   m_ObjectHideFlags: 0
@@ -16128,6 +16760,7 @@ GameObject:
   - component: {fileID: 1591525280523521698}
   - component: {fileID: 1699317002944260857}
   - component: {fileID: 3938876563378202292}
+  - component: {fileID: 5802798755532704028}
   m_Layer: 0
   m_Name: Dash_7
   m_TagString: Untagged
@@ -16152,7 +16785,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: 77.77778, y: 0}
-  m_SizeDelta: {x: 23.333334, y: 8}
+  m_SizeDelta: {x: 23.333334, y: 10}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &1699317002944260857
 CanvasRenderer:
@@ -16192,6 +16825,21 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!114 &5802798755532704028
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8219695531170329094}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e19747de3f5aca642ab2be37e372fb86, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  m_EffectColor: {r: 1, g: 1, b: 1, a: 1}
+  m_EffectDistance: {x: 2.5, y: 2.5}
+  m_UseGraphicAlpha: 0
 --- !u!1 &8267237977622523133
 GameObject:
   m_ObjectHideFlags: 0
@@ -16426,6 +17074,7 @@ GameObject:
   - component: {fileID: 5395418616719457421}
   - component: {fileID: 208793148347484903}
   - component: {fileID: 6297480145732831590}
+  - component: {fileID: 1611806875286582052}
   m_Layer: 0
   m_Name: Dash_5
   m_TagString: Untagged
@@ -16450,7 +17099,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: 0.0000019073486, y: 0}
-  m_SizeDelta: {x: 23.333334, y: 8}
+  m_SizeDelta: {x: 23.333334, y: 10}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &208793148347484903
 CanvasRenderer:
@@ -16490,6 +17139,21 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!114 &1611806875286582052
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8382551935540015642}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e19747de3f5aca642ab2be37e372fb86, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  m_EffectColor: {r: 1, g: 1, b: 1, a: 1}
+  m_EffectDistance: {x: 2.5, y: 2.5}
+  m_UseGraphicAlpha: 0
 --- !u!1 &8488975563395696215
 GameObject:
   m_ObjectHideFlags: 0
@@ -16501,6 +17165,7 @@ GameObject:
   - component: {fileID: 2048832094206386807}
   - component: {fileID: 4136872707615930379}
   - component: {fileID: 5890162110095838113}
+  - component: {fileID: 4330750991103368012}
   m_Layer: 0
   m_Name: Dash_9
   m_TagString: Untagged
@@ -16525,7 +17190,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: 155.55556, y: 0}
-  m_SizeDelta: {x: 23.333334, y: 8}
+  m_SizeDelta: {x: 23.333334, y: 10}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &4136872707615930379
 CanvasRenderer:
@@ -16565,6 +17230,21 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!114 &4330750991103368012
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8488975563395696215}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e19747de3f5aca642ab2be37e372fb86, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  m_EffectColor: {r: 1, g: 1, b: 1, a: 1}
+  m_EffectDistance: {x: 2.5, y: 2.5}
+  m_UseGraphicAlpha: 0
 --- !u!1 &8535250905770324330
 GameObject:
   m_ObjectHideFlags: 0
@@ -16799,12 +17479,51 @@ RectTransform:
   - {fileID: 4142060768989003220}
   - {fileID: 7488527093676572630}
   - {fileID: 6582565972835816516}
-  m_Father: {fileID: 3490285517497139279}
+  m_Father: {fileID: 5443943155204825575}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 350, y: 8}
+  m_SizeDelta: {x: 350, y: 10}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!1 &8678696458948700491
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 4443301544369337006}
+  m_Layer: 0
+  m_Name: CutGuides
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 0
+--- !u!224 &4443301544369337006
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8678696458948700491}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 630577145607262310}
+  - {fileID: 621699727989308344}
+  - {fileID: 5443943155204825575}
+  - {fileID: 5709914459078018148}
+  m_Father: {fileID: 3974470756265377040}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0, y: 0}
+  m_AnchorMax: {x: 1, y: 1}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!1 &8699656090744407559
 GameObject:
@@ -16881,6 +17600,42 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!1 &8752830963310115511
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 630577145607262310}
+  m_Layer: 0
+  m_Name: CutGuide_1
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &630577145607262310
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8752830963310115511}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 7931478530000175347}
+  m_Father: {fileID: 4443301544369337006}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0.5, y: 0.5}
+  m_AnchorMax: {x: 0.5, y: 0.5}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 350, y: 20}
+  m_Pivot: {x: 0.5, y: 0.5}
 --- !u!1 &8800983083311129658
 GameObject:
   m_ObjectHideFlags: 0
@@ -17909,6 +18664,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 5508552559975360807, guid: 356645c29769e904e9454e0977085526, type: 3}
       insertIndex: -1
       addedObject: {fileID: 3163183359274536530}
+    - targetCorrespondingSourceObject: {fileID: 3216845414358936720, guid: 356645c29769e904e9454e0977085526, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 4443301544369337006}
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 356645c29769e904e9454e0977085526, type: 3}
 --- !u!114 &261295600986133692 stripped
@@ -17925,6 +18683,11 @@ MonoBehaviour:
 --- !u!224 &2978398253119920580 stripped
 RectTransform:
   m_CorrespondingSourceObject: {fileID: 3664182604771231812, guid: 356645c29769e904e9454e0977085526, type: 3}
+  m_PrefabInstance: {fileID: 1985154792134365568}
+  m_PrefabAsset: {fileID: 0}
+--- !u!224 &3974470756265377040 stripped
+RectTransform:
+  m_CorrespondingSourceObject: {fileID: 3216845414358936720, guid: 356645c29769e904e9454e0977085526, type: 3}
   m_PrefabInstance: {fileID: 1985154792134365568}
   m_PrefabAsset: {fileID: 0}
 --- !u!224 &6340752277995993255 stripped

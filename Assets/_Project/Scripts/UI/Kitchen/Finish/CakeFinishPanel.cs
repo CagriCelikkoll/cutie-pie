@@ -185,6 +185,9 @@ namespace CutiePie.UI
         // En uzun kesik çizginin boyu (üst elipsin eni); kaydırmanın merkeze uzaklık sınırı buna göredir.
         private float cutLinesSpan;
 
+        // Bu dilimleme girişinde kesik çizgi katmanı doğrulandı mı (konsola bir kez yazılır).
+        private bool cutLayerChecked;
+
         public bool IsVisible => screen != null && screen.activeSelf;
 
         /// <summary>Bir parti üzerinde çalışılıyor (Begin'den kapanışa kadar).</summary>
@@ -517,7 +520,79 @@ namespace CutiePie.UI
             if (slicing)
             {
                 LayoutCutLines();
+                if (!cutLayerChecked)
+                {
+                    cutLayerChecked = true;
+                    CheckCutGuideLayer();
+                }
             }
+            else
+            {
+                cutLayerChecked = false;
+            }
+        }
+
+        // Dilimlemeye her girişte bir kez: kesik çizgilerin süslerin ve güllerin üstünde çizildiğini doğrular ve konsola yazar.
+        // uGUI'de çizim sırası kardeş sırasıdır; TopOverlay tuvalin (Art) son çocuğuysa ve her çizginin parçaları onun
+        // içindeyse, Roses ve Surface altına sonradan eklenen hiçbir gül/süs onları örtemez.
+        private void CheckCutGuideLayer()
+        {
+            RectTransform overlay = cakeView != null ? cakeView.TopOverlay : null;
+            if (overlay == null)
+            {
+                Debug.LogWarning("[CakeFinishPanel] CakeView'da TopOverlay yok; kesik çizgiler süslerin altında kalır. " +
+                                 "'Cutie Pie/UI/Süsle-Dilimle Oluştur' menüsünü yeniden çalıştırın.", this);
+                return;
+            }
+
+            Transform canvasRoot = overlay.parent;
+            bool overlayLast = canvasRoot != null && overlay.GetSiblingIndex() == canvasRoot.childCount - 1;
+
+            int total = 0;
+            int above = 0;
+            string below = string.Empty;
+            for (int i = 0; i < cutLines.Length; i++)
+            {
+                CutLine line = cutLines[i];
+                if (line == null)
+                {
+                    continue;
+                }
+
+                total++;
+                Transform dashes = line.Dashes;
+                if (dashes != null && dashes.IsChildOf(overlay))
+                {
+                    above++;
+                }
+                else
+                {
+                    below += (below.Length > 0 ? ", " : string.Empty) + line.name + " (" + line.Angle.ToString("0") + "°)";
+                }
+            }
+
+            // Ayrı Canvas'ın sıralaması kardeş sırasını bozar: pastanın içinde sıralamayı ezen Canvas olmamalı.
+            string sortingCanvases = string.Empty;
+            foreach (Canvas canvas in cakeView.GetComponentsInChildren<Canvas>(true))
+            {
+                if (canvas.overrideSorting)
+                {
+                    sortingCanvases += (sortingCanvases.Length > 0 ? ", " : string.Empty) + canvas.name;
+                }
+            }
+
+            if (overlayLast && above == total && sortingCanvases.Length == 0)
+            {
+                Debug.Log("[CakeFinishPanel] Kesik çizgiler süslerin üstünde: " + above + "/" + total + " çizgi TopOverlay içinde, " +
+                          "TopOverlay '" + canvasRoot.name + "' altında son sırada (" + overlay.GetSiblingIndex() + ").", this);
+                return;
+            }
+
+            Debug.LogWarning("[CakeFinishPanel] Kesik çizgiler süslerin altında kalabilir: TopOverlay son sırada mı = " + overlayLast +
+                             ", TopOverlay içindeki çizgi = " + above + "/" + total +
+                             (below.Length > 0 ? ", dışarıdakiler: " + below : string.Empty) +
+                             (sortingCanvases.Length > 0 ? ", sıralamayı ezen Canvas: " + sortingCanvases : string.Empty) +
+                             ". 'Cutie Pie/UI/Süsle-Dilimle Oluştur' menüsünü yeniden çalıştırın.", this);
         }
 
         private RectTransform CutLinesRoot =>

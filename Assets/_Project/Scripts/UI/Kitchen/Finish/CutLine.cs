@@ -38,6 +38,9 @@ namespace CutiePie.UI
         /// <summary>Kesik çizginin kutusu (süslerin üstündeki katmanda); yoksa null.</summary>
         public RectTransform Guide => guide;
 
+        /// <summary>Kesik çizgi parçalarının kutusu (katman doğrulaması için); yoksa null.</summary>
+        public Transform Dashes => dashes != null ? dashes.transform : null;
+
         /// <summary>
         /// Çizgiyi yarıçapları radii (x yatay, y dikey; üst kutunun biriminde) olan elipsin merkezine, ekranda angle derece
         /// açıyla yerleştirir; uçları elipsin kenarındadır. Çizgi parçaları yeni boya dağıtılır.

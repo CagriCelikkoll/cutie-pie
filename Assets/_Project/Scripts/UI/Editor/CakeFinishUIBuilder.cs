@@ -570,6 +570,8 @@ namespace CutiePie.UI.Editor
             {
                 UIBuilderShapes.EnsureSiblingOrder(guidesRoot, ref changed, guideNames);
             }
+
+            LogCutGuideLayer(cake, lines);
             CakeSwipeArea swipeArea = EnsureSwipeArea(group, fs, extra, TopCenter(art), ref changed);
 
             RectTransform targetInner = UIBuilderShapes.EnsureBorderedBox(group, "CabinetTarget", TargetPosition, TargetSize, TargetBorder,
@@ -616,6 +618,34 @@ namespace CutiePie.UI.Editor
             }
 
             return EnsureHiddenStretchedChild(overlay, "CutGuides", ref changed);
+        }
+
+        // Kurulumdan sonra doğrulama: her çizginin kesik parçaları TopOverlay içinde ve TopOverlay tuvalin son çocuğu olmalı
+        // (uGUI'de sonra gelen kardeş üstte çizilir; güller Roses, süsler Surface altına eklenir).
+        private static void LogCutGuideLayer(CakeView cake, CutLine[] lines)
+        {
+            RectTransform overlay = cake != null ? cake.TopOverlay : null;
+            bool overlayLast = overlay != null && overlay.parent != null &&
+                               overlay.GetSiblingIndex() == overlay.parent.childCount - 1;
+            int above = 0;
+            foreach (CutLine line in lines)
+            {
+                if (overlay != null && line != null && line.Dashes != null && line.Dashes.IsChildOf(overlay))
+                {
+                    above++;
+                }
+            }
+
+            if (overlayLast && above == lines.Length)
+            {
+                Debug.Log($"[CakeFinishUIBuilder] Kesik çizgiler süslerin üstünde: {above}/{lines.Length} çizgi " +
+                          $"{overlay.parent.name}/{overlay.name}/CutGuides içinde, TopOverlay son sırada.");
+            }
+            else
+            {
+                Debug.LogWarning($"[CakeFinishUIBuilder] Kesik çizgi katmanı hatalı: TopOverlay var mı = {overlay != null}, " +
+                                 $"son sırada mı = {overlayLast}, TopOverlay içindeki çizgi = {above}/{lines.Length}.");
+            }
         }
 
         // Üst kutuyu kaplayan, döndürülmemiş, kapalı kaydedilen kök (panel dilimleme adımında açar).

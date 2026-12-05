@@ -118,6 +118,9 @@ namespace CutiePie.UI.Editor
             UIBuilderShapes.EnsureSiblingOrder(artRoot, ref changed, "Stand", "Base", "Cream", "CreamPaint", "TopMarks", "Roses",
                 "Surface", "TopOverlay");
 
+            // Listede olmayan eski bir çocuk kalsa da en üst katman en sonda (en önde) çizilir.
+            UIBuilderShapes.EnsureLast(artRoot, "TopOverlay", ref changed);
+
             var so = new SerializedObject(view);
             UIBuilderKit.EnsureReference(so, "settings", order, ref changed);
             UIBuilderKit.EnsureReference(so, "art", art, ref changed);
