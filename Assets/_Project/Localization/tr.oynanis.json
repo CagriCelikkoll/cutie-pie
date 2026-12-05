@@ -175,6 +175,7 @@
     { "key": "kitchen.decorate.hint.cover", "value": "{0} ile pastanın üstünü kapla!" },
     { "key": "kitchen.decorate.hint.pipe", "value": "{0} ile torbayla kenarı süsle!" },
     { "key": "kitchen.decorate.hint.drag", "value": "Şimdi süsleri pastaya sürükle!" },
-    { "key": "kitchen.decorate.hint.full", "value": "Pasta doldu!" }
+    { "key": "kitchen.decorate.hint.full", "value": "Pasta doldu!" },
+    { "key": "order.decorate.ready", "value": "Harika! İleri'ye bas." }
   ]
 }

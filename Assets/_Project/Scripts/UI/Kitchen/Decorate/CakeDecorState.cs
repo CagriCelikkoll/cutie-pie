@@ -240,6 +240,32 @@ namespace CutiePie.UI
             return first;
         }
 
+        /// <summary>
+        /// Puan için CakeBuild (G28-D): taban, kapak kreması (creamId), puanlı süsler konumlarıyla ve kutu. Güller ve yalnızca
+        /// görsel süsler yazılmaz. isScored null ise hiçbir süs yazılmaz.
+        /// </summary>
+        public CakeBuild ToBuild(string baseId, string boxId, Predicate<string> isScored)
+        {
+            var build = new CakeBuild { baseId = baseId, creamId = coverCreamId, boxId = boxId };
+            foreach (DecorationPlacement placement in decorations)
+            {
+                string id = placement != null ? placement.decorationId : null;
+                if (!string.IsNullOrEmpty(id) && isScored != null && isScored(id))
+                {
+                    build.decorations.Add(new DecorationPlacement { decorationId = id, position = placement.position });
+                }
+            }
+
+            return build;
+        }
+
+        /// <summary>Süs Core'daki bir Decoration parçasına bağlıysa puana girer (CakeBuild'e yazılır).</summary>
+        public static bool IsScoredDecoration(KitchenSettings kitchen, string decorationId)
+        {
+            CakePartData part = kitchen != null ? kitchen.FindPart(decorationId) : null;
+            return part != null && part.type == CakePartType.Decoration;
+        }
+
         public void Clear()
         {
             coverCreamId = null;

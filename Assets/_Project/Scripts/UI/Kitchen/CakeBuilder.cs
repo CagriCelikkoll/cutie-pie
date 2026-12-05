@@ -6,7 +6,6 @@ using CutiePie.Core.Localization;
 using CutiePie.Kitchen;
 using TMPro;
 using UnityEngine;
-using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace CutiePie.UI
@@ -14,15 +13,20 @@ namespace CutiePie.UI
     /// <summary>
     /// Özel sipariş pasta yapım ekranı (G20, Prefabs/UI/Kitchen/CakeBuilder.prefab). OrderBoard.prefab'ın içinde iç içe durur,
     /// kendi alt Canvas'ı vardır (sıralama 6) ve açılınca tüm ekranı kaplar.
-    /// Yerleşim: solda fiş (hedef pasta hep görünür), ortada oyuncunun pastası, altta adımın seçenekleri, iki yanda Geri / İleri.
-    /// Adımlar: 1 Taban → 2 Krema rengi → 3 Süs (süsler pastaya sürüklenir, en fazla KitchenSettings.maxDecorations,
-    /// konulmuş süse dokununca geri alınır) → 4 Kutu → Onayla.
-    /// - Seçeneğe dokununca pastada görünür; İleri seçim yoksa kapalıdır, süs adımında hep açıktır. Son adımda İleri yerine Onayla.
-    /// - Her adımda Geri; ilk adımda Geri panoya döner. Taslak (seçimler) fiş başına saklanır: onaylanana ya da fiş panodan
-    ///   kalkana kadar korunur.
+    /// Yerleşim: solda fiş (hedef pasta hep görünür), ortada oyuncunun pastası, iki yanda Geri / İleri.
+    /// Adımlar (G28-D): 1 Taban → 2 Süsle → 3 Kutu → Onayla.
+    /// - Taban ve Kutu: alttaki seçenek şeridinden seçilir; İleri seçim yoksa kapalıdır. Son adımda İleri yerine Onayla.
+    /// - Süsle: Süsle/Dilimle ekranıyla aynı kontroller (CakeDecorator + CakeDecorateController): krema listesi, Üstünü kapla,
+    ///   Torbayla sık, süs ızgarası (sürükleme, taşıma, dışarı bırakınca silme), Geri al, Temizle. Başlık aşçı balonu gibi
+    ///   yönerge verir. İleri: üst kaplı + en az bir süs.
+    /// - Puan (CustomOrderScoring) CakeBuild'den: kapak kreması = creamId, puanlı süsler (Core'daki Decoration parçaları)
+    ///   konumlarıyla. Güller ve yalnızca görsel süsler CakeBuild'e yazılmaz, puanı etkilemez; ama Kutu adımında ve sonuçta
+    ///   pasta onlarla birlikte (CakeDecorState) çizilir.
+    /// - Her adımda Geri; ilk adımda Geri panoya döner. Taslak (taban, süsleme hâli, kutu) fiş başına saklanır: onaylanana ya
+    ///   da fiş panodan kalkana kadar korunur (süslemenin geri alma geçmişi adımdan çıkınca sıfırlanır).
     /// - Onayla: ICustomOrderService.Complete hemen çağrılır (altın verilir), sonuç kartı o sonuçla oynar, "Panoya dön" ekranı kapatır.
     /// - Yapılan fiş panodan başka yolla kalkarsa (Kaydı Sil, test menüsü) ekran kapanır.
-    /// Süs koordinatı CakeBuild sözleşmesine uyar (CakeView.TryGetCakePosition). Animasyonlar gerçek zamanlıdır.
+    /// Süs koordinatı CakeBuild sözleşmesine uyar (pastanın üst yüzeyine oranlı). Animasyonlar gerçek zamanlıdır.
     /// </summary>
     public class CakeBuilder : MonoBehaviour
     {
@@ -30,21 +34,25 @@ namespace CutiePie.UI
         public enum Step
         {
             Base = 0,
-            Cream = 1,
-            Decoration = 2,
-            Box = 3
+            Decorate = 1,
+            Box = 2
         }
 
-        private const int StepCount = 4;
+        private const int StepCount = 3;
 
         private const string KeyStepCounter = "order.builder.step_counter";
         private const string KeyStepBase = "order.step.base";
-        private const string KeyStepCream = "order.step.cream";
-        private const string KeyStepDecoration = "order.step.decor";
         private const string KeyStepBox = "order.step.box";
-        private const string KeyDecorationCount = "order.decor.count";
         private const string KeyNext = "order.builder.next";
         private const string KeyConfirm = "order.builder.confirm";
+
+        // Süsle adımının başlığı (aşçı balonu gibi yönerge).
+        private const string KeyHintPickCream = "kitchen.finish.hint.pick_cream";
+        private const string KeyHintCover = "kitchen.decorate.hint.cover";
+        private const string KeyHintPipe = "kitchen.decorate.hint.pipe";
+        private const string KeyHintDrag = "kitchen.decorate.hint.drag";
+        private const string KeyHintFull = "kitchen.decorate.hint.full";
+        private const string KeyHintReady = "order.decorate.ready";
 
         [SerializeField] private OrderUISettings settings;
 
@@ -62,12 +70,20 @@ namespace CutiePie.UI
         [Header("Oyuncunun pastası")]
         [SerializeField] private CakeView buildCake;
 
-        [Tooltip("Süs adımında görünen sayaç ve ipucu.")]
-        [SerializeField] private GameObject decorationInfo;
+        [Header("Süsle adımı (G28-D)")]
+        [Tooltip("Süsleme kontrollerinin grubu; yalnızca Süsle adımında açık.")]
+        [SerializeField] private GameObject decorateGroup;
 
-        [SerializeField] private LocalizedText decorationCountText;
+        [SerializeField] private CakeDecorator decorator;
+        [SerializeField] private CakeDecorateController decorateController;
+
+        [Tooltip("Tat adları (Data/Tezgah/DecorateArtSettings.asset).")]
+        [SerializeField] private DecorateArtSettings art;
 
         [Header("Seçenekler")]
+        [Tooltip("Alttaki seçenek şeridi (Taban ve Kutu adımlarında açık).")]
+        [SerializeField] private GameObject optionBar;
+
         [Tooltip("Seçenek kartlarının eklendiği kap (HorizontalLayoutGroup).")]
         [SerializeField] private RectTransform optionContainer;
 
@@ -80,32 +96,33 @@ namespace CutiePie.UI
         [SerializeField] private Image nextButtonImage;
         [SerializeField] private LocalizedText nextLabel;
 
-        [Header("Sürükleme")]
-        [Tooltip("Sürüklenen süsün çizildiği en üst katman (tıklama almaz).")]
-        [SerializeField] private RectTransform dragLayer;
-
-        [SerializeField] private Image dragGhost;
-
         [Header("Sonuç")]
         [SerializeField] private OrderResultView resultView;
 
         /// <summary>Ekran kapandı (panoya dönüldü).</summary>
         public event Action Closed;
 
-        private readonly Dictionary<string, CakeBuild> drafts = new Dictionary<string, CakeBuild>();
+        /// <summary>Bir fişin yarım kalan pastası: taban, süsleme hâli (kapak kreması, güller, bütün süsler) ve kutu.</summary>
+        private sealed class Draft
+        {
+            public string baseId;
+            public string boxId;
+            public readonly CakeDecorState decor = new CakeDecorState();
+        }
+
+        private readonly Dictionary<string, Draft> drafts = new Dictionary<string, Draft>();
         private readonly List<PartOption> options = new List<PartOption>();
         private readonly List<CakePartData> partsBuffer = new List<CakePartData>();
 
         private CustomOrder order;
-        private CakeBuild draft;
+        private Draft draft;
         private Step step;
+
+        // Süsleme bu taslakla açık (Begin çağrıldı, End henüz çağrılmadı).
+        private bool decorateActive;
 
         // Onayla'ya basıldı: Complete fişi panodan kaldırır; bu arada gelen pano olayı ekranı kapatmasın.
         private bool completing;
-
-        // O an süs sürükleyen kart ve parmak/fare kimliği; aynı anda tek sürükleme.
-        private DecorationDragSource activeDrag;
-        private int activePointerId;
 
         public bool IsOpen => content != null && content.activeSelf;
 
@@ -122,18 +139,20 @@ namespace CutiePie.UI
         private void Awake()
         {
             if (settings == null || content == null || ticketCake == null || buildCake == null || optionContainer == null ||
-                optionPrefab == null || backButton == null || nextButton == null || dragLayer == null || dragGhost == null ||
-                resultView == null)
+                optionPrefab == null || backButton == null || nextButton == null || resultView == null || optionBar == null ||
+                decorateGroup == null || decorator == null || decorateController == null || art == null)
             {
-                Debug.LogError("[CakeBuilder] Referanslar eksik; 'Cutie Pie/UI/Sipariş Ekranını Kur' menüsünü çalıştırın.", this);
+                Debug.LogError("[CakeBuilder] Referanslar eksik; 'Cutie Pie/UI/Sipariş Pasta Yapımını Güncelle' menüsünü çalıştırın.",
+                    this);
             }
 
             AddListener(backButton, HandleBack);
             AddListener(nextButton, HandleNext);
 
-            if (buildCake != null)
+            if (decorateController != null)
             {
-                buildCake.DecorationTapped += HandleDecorationTapped;
+                decorateController.Changed += HandleDecorChanged;
+                decorateController.CakeFull += HandleCakeFull;
             }
 
             if (resultView != null)
@@ -149,9 +168,10 @@ namespace CutiePie.UI
             RemoveListener(backButton, HandleBack);
             RemoveListener(nextButton, HandleNext);
 
-            if (buildCake != null)
+            if (decorateController != null)
             {
-                buildCake.DecorationTapped -= HandleDecorationTapped;
+                decorateController.Changed -= HandleDecorChanged;
+                decorateController.CakeFull -= HandleCakeFull;
             }
 
             if (resultView != null)
@@ -170,7 +190,7 @@ namespace CutiePie.UI
         private void OnDisable()
         {
             GameEvents.CustomOrderBoardChanged -= HandleBoardChanged;
-            CancelDrag();
+            StopDecorating();
         }
 
         // ------------------------------------------------------------------ Aç / kapat
@@ -188,7 +208,7 @@ namespace CutiePie.UI
             completing = false;
             if (!drafts.TryGetValue(target.id, out draft))
             {
-                draft = new CakeBuild();
+                draft = new Draft();
                 drafts.Add(target.id, draft);
             }
 
@@ -224,7 +244,7 @@ namespace CutiePie.UI
 
         private void HideImmediate()
         {
-            CancelDrag();
+            StopDecorating();
             if (resultView != null)
             {
                 resultView.Hide();
@@ -242,30 +262,62 @@ namespace CutiePie.UI
 
         // ------------------------------------------------------------------ Adımlar
 
+        // Süsle adımına girince süsleme taslaktan başlar; çıkınca süsleme hâli taslağa yazılır, kontroller kapanır.
         private void ShowStep(Step newStep)
         {
-            CancelDrag();
+            StopDecorating();
             step = newStep;
 
             KitchenUIUtil.SetKey(stepCounterText, KeyStepCounter, (int)step + 1, StepCount);
-            KitchenUIUtil.SetKey(stepTitleText, StepTitleKey(step));
 
-            bool decorating = step == Step.Decoration;
-            KitchenUIUtil.SetActive(decorationInfo, decorating);
+            bool decorate = step == Step.Decorate;
+            KitchenUIUtil.SetActive(optionBar, !decorate);
+            KitchenUIUtil.SetActive(decorateGroup, decorate);
             if (buildCake != null)
             {
-                buildCake.SetInteractive(decorating);
+                buildCake.SetInteractive(false);
+            }
+
+            if (decorate && decorateController != null && draft != null)
+            {
+                // Grup açıldıktan sonra (kontrollerin Awake'i çalışmış olur).
+                decorateController.Begin(Kitchen, draft.baseId, draft.decor);
+                decorateActive = true;
             }
 
             BuildOptions();
             RefreshAll();
         }
 
+        // Süsleme açıksa hâli taslağa yazar ve süslemeyi bitirir (basılı hareket / sürükleme iptal).
+        private void StopDecorating()
+        {
+            if (!decorateActive)
+            {
+                return;
+            }
+
+            decorateActive = false;
+            SaveDecor();
+            if (decorateController != null)
+            {
+                decorateController.End();
+            }
+        }
+
+        private void SaveDecor()
+        {
+            if (draft != null && decorateController != null)
+            {
+                draft.decor.CopyFrom(decorateController.State);
+            }
+        }
+
         private void BuildOptions()
         {
             partsBuffer.Clear();
             KitchenSettings kitchen = Kitchen;
-            if (kitchen != null && kitchen.cakeParts != null)
+            if (step != Step.Decorate && kitchen != null && kitchen.cakeParts != null)
             {
                 CakePartType type = PartType(step);
                 foreach (CakePartData part in kitchen.cakeParts)
@@ -302,20 +354,11 @@ namespace CutiePie.UI
                 PartOption option = Instantiate(optionPrefab, optionContainer, false);
                 option.name = $"PartOption_{options.Count + 1}";
                 option.Clicked += HandleOptionClicked;
-
-                DecorationDragSource drag = option.GetComponent<DecorationDragSource>();
-                if (drag != null)
-                {
-                    drag.DragStarted += HandleDragStarted;
-                    drag.DragMoved += HandleDragMoved;
-                    drag.DragEnded += HandleDragEnded;
-                }
-
                 options.Add(option);
             }
         }
 
-        // Pasta, seçili çerçeveler, süs sayacı ve butonlar taslaktan yenilenir.
+        // Pasta, seçili çerçeveler, başlık ve butonlar taslaktan yenilenir. Süsle adımında pastayı süsleme çizer.
         private void RefreshAll()
         {
             if (draft == null)
@@ -324,16 +367,14 @@ namespace CutiePie.UI
             }
 
             KitchenSettings kitchen = Kitchen;
-            if (buildCake != null)
+            bool decorate = step == Step.Decorate;
+            if (buildCake != null && !decorate)
             {
-                buildCake.Render(draft, kitchen);
+                // Güller ve yalnızca görsel süsler de çizilir (puan CakeBuild'dendir, onlar puana girmez).
+                buildCake.Render(BuildFromDraft(), kitchen, draft.decor);
             }
 
-            bool decorating = step == Step.Decoration;
-            int maxDecorations = MaxDecorations;
-            bool canAddDecoration = draft.decorations.Count < maxDecorations;
             string selectedId = SelectedId(step);
-
             foreach (PartOption option in options)
             {
                 if (option == null || !option.gameObject.activeSelf || option.Part == null)
@@ -341,13 +382,17 @@ namespace CutiePie.UI
                     continue;
                 }
 
-                option.SetSelected(!decorating && option.Part.id == selectedId);
-                option.SetAvailable(!completing && (!decorating || canAddDecoration));
+                option.SetSelected(option.Part.id == selectedId);
+                option.SetAvailable(!completing);
             }
 
-            if (decorating)
+            if (decorate)
             {
-                KitchenUIUtil.SetKey(decorationCountText, KeyDecorationCount, draft.decorations.Count, maxDecorations);
+                RefreshDecorateTitle();
+            }
+            else
+            {
+                KitchenUIUtil.SetKey(stepTitleText, step == Step.Box ? KeyStepBox : KeyStepBase);
             }
 
             bool last = step == Step.Box;
@@ -357,11 +402,56 @@ namespace CutiePie.UI
                 nextButtonImage.color = last ? settings.confirmButtonColor : settings.nextButtonColor;
             }
 
-            KitchenUIUtil.SetInteractable(nextButton, !completing && (decorating || !string.IsNullOrEmpty(selectedId)));
+            bool canGoOn = decorate ? IsDecorated : !string.IsNullOrEmpty(selectedId);
+            KitchenUIUtil.SetInteractable(nextButton, !completing && canGoOn);
             KitchenUIUtil.SetInteractable(backButton, !completing);
         }
 
-        private int MaxDecorations => Kitchen != null ? Mathf.Max(0, Kitchen.maxDecorations) : 0;
+        // Süsle adımında İleri için: üst kaplı + en az bir süs (yalnızca görsel olanlar da sayılır).
+        private bool IsDecorated
+        {
+            get
+            {
+                CakeDecorState decor = decorateActive && decorateController != null ? decorateController.State : draft?.decor;
+                return decor != null && decor.IsCovered && decor.decorations.Count > 0;
+            }
+        }
+
+        // Başlık aşçı balonu gibi sıradaki işi söyler: krema seç → üstü kapla (ya da torbayla sık) → süsleri sürükle → İleri.
+        private void RefreshDecorateTitle()
+        {
+            if (decorateController == null)
+            {
+                return;
+            }
+
+            CakeDecorState decor = decorateController.State;
+            CakePartData cream = decorateController.SelectedCream;
+            if (IsDecorated)
+            {
+                KitchenUIUtil.SetKey(stepTitleText, KeyHintReady);
+            }
+            else if (decor.IsCovered)
+            {
+                KitchenUIUtil.SetKey(stepTitleText, KeyHintDrag);
+            }
+            else if (cream == null)
+            {
+                KitchenUIUtil.SetKey(stepTitleText, KeyHintPickCream);
+            }
+            else
+            {
+                string key = decorateController.Tool == DecorateTool.Pipe ? KeyHintPipe : KeyHintCover;
+                KitchenUIUtil.SetKey(stepTitleText, key, new LocalizedKeyArg(art != null ? art.CreamNameKey(cream) : cream.nameKey));
+            }
+        }
+
+        // Taslağın puana giden hâli: taban, kapak kreması, puanlı süsler (konumlarıyla) ve kutu.
+        private CakeBuild BuildFromDraft()
+        {
+            KitchenSettings kitchen = Kitchen;
+            return draft.decor.ToBuild(draft.baseId, draft.boxId, id => CakeDecorState.IsScoredDecoration(kitchen, id));
+        }
 
         private string SelectedId(Step s)
         {
@@ -369,8 +459,6 @@ namespace CutiePie.UI
             {
                 case Step.Base:
                     return draft.baseId;
-                case Step.Cream:
-                    return draft.creamId;
                 case Step.Box:
                     return draft.boxId;
                 default:
@@ -378,33 +466,26 @@ namespace CutiePie.UI
             }
         }
 
-        private static CakePartType PartType(Step s)
+        private static CakePartType PartType(Step s) => s == Step.Box ? CakePartType.Box : CakePartType.Base;
+
+        // Süsleme değişti (krema, alet, kaplama, gül, süs, geri al, temizle): taslak, başlık ve İleri yenilenir.
+        private void HandleDecorChanged()
         {
-            switch (s)
+            if (!decorateActive)
             {
-                case Step.Cream:
-                    return CakePartType.Cream;
-                case Step.Decoration:
-                    return CakePartType.Decoration;
-                case Step.Box:
-                    return CakePartType.Box;
-                default:
-                    return CakePartType.Base;
+                return;
             }
+
+            SaveDecor();
+            RefreshAll();
         }
 
-        private static string StepTitleKey(Step s)
+        // Pasta dolu: başlık bir sonraki değişikliğe kadar "Pasta doldu!" der.
+        private void HandleCakeFull()
         {
-            switch (s)
+            if (decorateActive)
             {
-                case Step.Cream:
-                    return KeyStepCream;
-                case Step.Decoration:
-                    return KeyStepDecoration;
-                case Step.Box:
-                    return KeyStepBox;
-                default:
-                    return KeyStepBase;
+                KitchenUIUtil.SetKey(stepTitleText, KeyHintFull);
             }
         }
 
@@ -417,14 +498,11 @@ namespace CutiePie.UI
                 return;
             }
 
-            // Süsler dokunmayla değil sürüklemeyle konur.
+            // Süsle adımında seçenek şeridi kapalıdır (krema ve süsler CakeDecorator'dan).
             switch (step)
             {
                 case Step.Base:
                     draft.baseId = option.Part.id;
-                    break;
-                case Step.Cream:
-                    draft.creamId = option.Part.id;
                     break;
                 case Step.Box:
                     draft.boxId = option.Part.id;
@@ -434,107 +512,6 @@ namespace CutiePie.UI
             }
 
             RefreshAll();
-        }
-
-        private void HandleDecorationTapped(int index)
-        {
-            if (draft == null || completing || step != Step.Decoration || index < 0 || index >= draft.decorations.Count)
-            {
-                return;
-            }
-
-            draft.decorations.RemoveAt(index);
-            RefreshAll();
-        }
-
-        private void HandleDragStarted(DecorationDragSource source, PointerEventData eventData)
-        {
-            if (activeDrag != null || draft == null || completing || step != Step.Decoration ||
-                draft.decorations.Count >= MaxDecorations || dragGhost == null || buildCake == null)
-            {
-                return;
-            }
-
-            activeDrag = source;
-            activePointerId = eventData.pointerId;
-
-            // Sürüklenen görsel pastadaki süsle aynı görünür, aynı boyda (biraz büyük) ve yarı saydamdır.
-            buildCake.ApplyDecorationLook(dragGhost, source.Option.Part);
-            Color color = dragGhost.color;
-            color.a *= settings != null ? settings.dragGhostAlpha : 1f;
-            dragGhost.color = color;
-            dragGhost.raycastTarget = false;
-            dragGhost.rectTransform.sizeDelta = GhostSize(source.Option.Part);
-            dragGhost.transform.SetAsLastSibling();
-            dragGhost.gameObject.SetActive(true);
-
-            MoveGhost(eventData);
-        }
-
-        private void HandleDragMoved(DecorationDragSource source, PointerEventData eventData)
-        {
-            if (IsActiveDrag(source, eventData))
-            {
-                MoveGhost(eventData);
-            }
-        }
-
-        private void HandleDragEnded(DecorationDragSource source, PointerEventData eventData)
-        {
-            if (!IsActiveDrag(source, eventData))
-            {
-                return;
-            }
-
-            CakePartData part = source.Option != null ? source.Option.Part : null;
-            Camera camera = eventData.pressEventCamera;
-            CancelDrag();
-
-            // Pasta yüzeyinin (ya da yarım süs boyu yakınının) dışına bırakılan süs konmaz.
-            if (part == null || draft == null || completing || step != Step.Decoration ||
-                draft.decorations.Count >= MaxDecorations ||
-                !buildCake.TryGetCakePosition(eventData.position, camera, out Vector2 position))
-            {
-                return;
-            }
-
-            draft.decorations.Add(new DecorationPlacement { decorationId = part.id, position = position });
-            RefreshAll();
-        }
-
-        private bool IsActiveDrag(DecorationDragSource source, PointerEventData eventData) =>
-            activeDrag != null && activeDrag == source && eventData.pointerId == activePointerId;
-
-        private void MoveGhost(PointerEventData eventData)
-        {
-            if (dragLayer != null && RectTransformUtility.ScreenPointToWorldPointInRectangle(dragLayer, eventData.position,
-                    eventData.pressEventCamera, out Vector3 world))
-            {
-                dragGhost.transform.position = world;
-            }
-        }
-
-        // Pastadaki süs boyu (CakeView'ın yüzey biriminde), sürükleme katmanının ölçeğine çevrilmiş.
-        private Vector2 GhostSize(CakePartData part)
-        {
-            RectTransform surface = buildCake.Surface;
-            if (surface == null || dragLayer == null)
-            {
-                return Vector2.zero;
-            }
-
-            float layerScale = Mathf.Approximately(dragLayer.lossyScale.x, 0f) ? 1f : dragLayer.lossyScale.x;
-            Vector2 size = buildCake.GetDecorationLocalSize(part) * (surface.lossyScale.x / layerScale);
-            return size * (settings != null ? settings.dragGhostScale : 1f);
-        }
-
-        private void CancelDrag()
-        {
-            activeDrag = null;
-            if (dragGhost != null)
-            {
-                dragGhost.gameObject.SetActive(false);
-            }
         }
 
         // ------------------------------------------------------------------ Butonlar
@@ -584,9 +561,10 @@ namespace CutiePie.UI
             completing = true;
             RefreshAll();
 
-            // Taslağın kopyası gönderilir; servis kayda yazarken taslakla aynı listeyi paylaşmasın.
+            // Puana giden hâl taslaktan yeni bir nesne olarak kurulur (servis kayda yazarken taslakla liste paylaşmaz).
+            // Pasta bu arada yapım ekranında süsleriyle çizili kalır.
             string orderId = order.id;
-            CakeBuild build = JsonUtility.FromJson<CakeBuild>(JsonUtility.ToJson(draft));
+            CakeBuild build = BuildFromDraft();
             CustomOrderResult result = orders.Complete(orderId, build);
             drafts.Remove(orderId);
 
@@ -664,13 +642,6 @@ namespace CutiePie.UI
             }
 
             option.Clicked -= HandleOptionClicked;
-            DecorationDragSource drag = option.GetComponent<DecorationDragSource>();
-            if (drag != null)
-            {
-                drag.DragStarted -= HandleDragStarted;
-                drag.DragMoved -= HandleDragMoved;
-                drag.DragEnded -= HandleDragEnded;
-            }
         }
 
         private static void AddListener(Button button, UnityEngine.Events.UnityAction action)

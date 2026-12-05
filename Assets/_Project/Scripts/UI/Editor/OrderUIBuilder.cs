@@ -12,6 +12,7 @@ namespace CutiePie.UI.Editor
     /// - Prefabs/UI/Kitchen/OrderCard.prefab: panodaki tek yer (fiş ya da boş yer); içinde CakeView iç içe prefab'dır.
     /// - Prefabs/UI/Kitchen/PartOption.prefab: yapım ekranının altındaki tek seçenek (PartOption + DecorationDragSource).
     /// - Prefabs/UI/Kitchen/CakeBuilder.prefab: kendi Canvas'ı olan tam ekran pasta yapım ekranı (fiş, pasta, seçenekler, sonuç).
+    ///   G28-D: yalnızca yoksa buradan kurulur; Süsle adımını CakeBuilderUIBuilder yerinde ekler / günceller.
     /// - Prefabs/UI/Kitchen/OrderBoard.prefab: kendi Canvas'ı olan pano (sıralama 5), ekranın sağ sütunu;
     ///   içinde CakeBuilder iç içe prefab'dır (alt Canvas, sıralama 6).
     /// Hiçbir sahneye dokunmaz; Kitchen.unity'ye prefab'ı altyapı geliştiricisi ekler, test için "Cutie Pie/Test/Sipariş Test Sahnesini Kur".
@@ -179,7 +180,13 @@ namespace CutiePie.UI.Editor
             GameObject cakeView = CakeViewUIBuilder.BuildPrefab();
             OrderCard card = BuildOrderCard(ui, order, rounded, circle, cakeView).GetComponent<OrderCard>();
             PartOption option = BuildPartOption(ui, order, rounded, circle).GetComponent<PartOption>();
-            GameObject builder = BuildCakeBuilder(ui, order, rounded, circle, star, cakeView, option);
+            // G28-D: CakeBuilder baştan kurulmaz; yalnızca yoksa G20 iskeleti kaydedilir, sonra Süsle adımıyla yerinde güncellenir.
+            if (AssetDatabase.LoadAssetAtPath<GameObject>(CakeBuilderPath) == null)
+            {
+                BuildCakeBuilder(ui, order, rounded, circle, star, cakeView, option);
+            }
+
+            GameObject builder = CakeBuilderUIBuilder.BuildPrefab();
             return BuildBoard(ui, order, rounded, card, builder);
         }
 
@@ -393,16 +400,12 @@ namespace CutiePie.UI.Editor
                 so.FindProperty("ticketCake").objectReferenceValue = ticketCake;
                 so.FindProperty("ticketRewardText").objectReferenceValue = ticketReward;
                 so.FindProperty("buildCake").objectReferenceValue = buildCake;
-                so.FindProperty("decorationInfo").objectReferenceValue = decorationInfo.gameObject;
-                so.FindProperty("decorationCountText").objectReferenceValue = decorationCount.GetComponent<LocalizedText>();
                 so.FindProperty("optionContainer").objectReferenceValue = optionList;
                 so.FindProperty("optionPrefab").objectReferenceValue = optionPrefab;
                 so.FindProperty("backButton").objectReferenceValue = back;
                 so.FindProperty("nextButton").objectReferenceValue = next;
                 so.FindProperty("nextButtonImage").objectReferenceValue = next.targetGraphic;
                 so.FindProperty("nextLabel").objectReferenceValue = next.GetComponentInChildren<LocalizedText>(true);
-                so.FindProperty("dragLayer").objectReferenceValue = dragLayer;
-                so.FindProperty("dragGhost").objectReferenceValue = ghost;
                 so.FindProperty("resultView").objectReferenceValue = result;
                 so.ApplyModifiedPropertiesWithoutUndo();
 

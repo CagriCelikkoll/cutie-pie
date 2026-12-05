@@ -175,6 +175,7 @@
     { "key": "kitchen.decorate.hint.cover", "value": "Cover the top of the cake with {0}!" },
     { "key": "kitchen.decorate.hint.pipe", "value": "Pipe {0} around the edge!" },
     { "key": "kitchen.decorate.hint.drag", "value": "Now drag toppings onto the cake!" },
-    { "key": "kitchen.decorate.hint.full", "value": "The cake is full!" }
+    { "key": "kitchen.decorate.hint.full", "value": "The cake is full!" },
+    { "key": "order.decorate.ready", "value": "Great! Tap Next." }
   ]
 }

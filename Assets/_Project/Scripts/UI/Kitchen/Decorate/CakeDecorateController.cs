@@ -10,7 +10,7 @@ namespace CutiePie.UI
     /// <summary>
     /// Süsleme ekranının işleyişi (G28-B): seçili krema, "Üstünü kapla", "Torbayla sık", geri al ve temizle.
     /// Kontroller CakeDecorator'da, çizim CakeView'da, dokunma CakeTopPaintArea'dadır; bu bileşen onları CakeDecorState
-    /// üzerinde birleştirir. Süsle/Dilimle ekranı (CakeFinishPanel) kullanır; özel sipariş ekranı D adımında aynısını kullanır.
+    /// üzerinde birleştirir. Süsle/Dilimle ekranı (CakeFinishPanel) kullanır; özel sipariş ekranı (CakeBuilder, Süsle adımı) da aynısını kullanır.
     /// - Krema satırına dokunmak yalnızca kremayı seçer (alet o kremayla çalışır).
     /// - Üstünü kapla: spatula parmağı takip eder; üst elipsin DecorateArtSettings.coverThreshold kadarı sürülünce üst o kremayla
     ///   kaplanır (sürülürken krema giderek belirir). Yarım kalan sürme aynı kremayla sonraki dokunuşta sürer.
@@ -162,8 +162,11 @@ namespace CutiePie.UI
 
         // ------------------------------------------------------------------ Dış API
 
-        /// <summary>Boş pastayla (yalnızca gövde) süslemeyi başlatır; geçmiş ve seçim sıfırlanır, alet "Üstünü kapla" olur.</summary>
-        public void Begin(KitchenSettings kitchenSettings, string cakeBaseId)
+        /// <summary>
+        /// Süslemeyi başlatır: initial verilirse o hâlden (kopyası alınır; özel siparişte fişin taslağı), yoksa boş pastadan
+        /// (yalnızca gövde). Geçmiş ve krema seçimi sıfırlanır, alet "Üstünü kapla" olur.
+        /// </summary>
+        public void Begin(KitchenSettings kitchenSettings, string cakeBaseId, CakeDecorState initial = null)
         {
             kitchen = kitchenSettings;
             baseId = cakeBaseId;
@@ -171,6 +174,7 @@ namespace CutiePie.UI
             AbortDrag();
             HideGhost();
             state.Clear();
+            state.CopyFrom(initial);
             history.Clear();
             selectedCream = null;
             strokeBefore = null;
@@ -240,20 +244,7 @@ namespace CutiePie.UI
         /// <summary>
         /// Puan için CakeBuild: taban, kapak kreması ve Core parçasına bağlı süsler. Güller ve yalnızca görsel süsler girmez.
         /// </summary>
-        public CakeBuild ToBuild()
-        {
-            var build = new CakeBuild { baseId = baseId, creamId = state.coverCreamId };
-            foreach (DecorationPlacement placement in state.decorations)
-            {
-                CakePartData part = placement != null && kitchen != null ? kitchen.FindPart(placement.decorationId) : null;
-                if (part != null && part.type == CakePartType.Decoration)
-                {
-                    build.decorations.Add(new DecorationPlacement { decorationId = part.id, position = placement.position });
-                }
-            }
-
-            return build;
-        }
+        public CakeBuild ToBuild() => state.ToBuild(baseId, null, IsScoredDecoration);
 
         /// <summary>
         /// Fırın puanına giden süs: tarifteki süs konduysa o, değilse konan ilk puanlı süs; hiç yoksa null.
@@ -262,11 +253,7 @@ namespace CutiePie.UI
             state.ScoredToppingId(IsScoredDecoration, recipe != null && recipe.perfectTopping != null ? recipe.perfectTopping.id : null);
 
         // Süs Core'daki bir Decoration parçasına bağlıysa puana girer (CakeBuild'e yazılır).
-        private bool IsScoredDecoration(string decorationId)
-        {
-            CakePartData part = kitchen != null ? kitchen.FindPart(decorationId) : null;
-            return part != null && part.type == CakePartType.Decoration;
-        }
+        private bool IsScoredDecoration(string decorationId) => CakeDecorState.IsScoredDecoration(kitchen, decorationId);
 
         // ------------------------------------------------------------------ Kontroller
 

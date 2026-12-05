@@ -903,7 +903,10 @@ namespace CutiePie.UI
                 slice = recipe.product.icon;
             }
 
-            RectTransform from = cakeView != null ? (RectTransform)cakeView.transform : null;
+            // Dilimler pastanın üst yüzünden (kesilen yerden) kalkar; pasta süsleriyle çizili kalır.
+            RectTransform from = cakeView == null ? null
+                : cakeView.Surface != null ? cakeView.Surface
+                : (RectTransform)cakeView.transform;
             if (flyAnimator != null)
             {
                 flyAnimator.Play(from, cabinetTarget, slice, collected.addedSlices, HandleSliceLanded, HandleFlightFinished);

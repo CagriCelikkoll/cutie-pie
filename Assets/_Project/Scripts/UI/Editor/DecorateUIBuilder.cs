@@ -226,6 +226,10 @@ namespace CutiePie.UI.Editor
             public Vector2 UndoPosition;
             public Vector2 ClearPosition;
             public Vector2 BottomButtonSize;
+
+            // Süs ızgarasının sütun sayısı (0 = varsayılan 4) ve kart ölçeği (0 = 1). Dar ekranlar küçük kartla tek sıra kullanır.
+            public int TileColumns;
+            public float TileScale;
         }
 
         // ---- Ortak ölçüler (yalnızca yerleşim).
@@ -255,7 +259,7 @@ namespace CutiePie.UI.Editor
 
         private static readonly Vector2 TileSize = new Vector2(115f, 190f);
         private static readonly Vector2 TileSpacing = new Vector2(12f, 18f);
-        private const int TileColumns = 4;
+        private const int DefaultTileColumns = 4;
         private const float TileBorder = 4f;
         private const float TileIconY = 28f;
         private const float TileIconSize = 86f;
@@ -452,15 +456,19 @@ namespace CutiePie.UI.Editor
             float gridTop = innerSize.y * 0.5f - PanelTitleMargin - PanelTitleHeight;
             var gridSize = new Vector2(innerSize.x - PanelPadding * 2f, gridTop + innerSize.y * 0.5f - PanelPadding);
             var gridPosition = new Vector2(0f, gridTop - gridSize.y * 0.5f);
-            RectTransform grid = UIBuilderKit.EnsureRectChild(inner, "Grid", gridPosition, gridSize, ref changed);
-            UIBuilderKit.EnsureScale(grid, Vector3.one, ref changed);
+
+            // Ölçekli ızgarada dikdörtgen ölçek oranında büyütülür; görünen alan kutuya sığar.
+            float scale = layout.TileScale > 0f ? layout.TileScale : 1f;
+            int columns = layout.TileColumns > 0 ? layout.TileColumns : DefaultTileColumns;
+            RectTransform grid = UIBuilderKit.EnsureRectChild(inner, "Grid", gridPosition, gridSize / scale, ref changed);
+            UIBuilderKit.EnsureScale(grid, Vector3.one * scale, ref changed);
 
             GridLayoutGroup layoutGroup = UIBuilderKit.EnsureComponent<GridLayoutGroup>(grid.gameObject, ref changed);
             UIBuilderKit.SetIfDifferent(ref changed, layoutGroup.cellSize, TileSize, v => layoutGroup.cellSize = v);
             UIBuilderKit.SetIfDifferent(ref changed, layoutGroup.spacing, TileSpacing, v => layoutGroup.spacing = v);
             UIBuilderKit.SetIfDifferent(ref changed, layoutGroup.constraint, GridLayoutGroup.Constraint.FixedColumnCount,
                 v => layoutGroup.constraint = v);
-            UIBuilderKit.SetIfDifferent(ref changed, layoutGroup.constraintCount, TileColumns, v => layoutGroup.constraintCount = v);
+            UIBuilderKit.SetIfDifferent(ref changed, layoutGroup.constraintCount, columns, v => layoutGroup.constraintCount = v);
             UIBuilderKit.SetIfDifferent(ref changed, layoutGroup.startAxis, GridLayoutGroup.Axis.Horizontal,
                 v => layoutGroup.startAxis = v);
             UIBuilderKit.SetIfDifferent(ref changed, layoutGroup.childAlignment, TextAnchor.UpperCenter,
