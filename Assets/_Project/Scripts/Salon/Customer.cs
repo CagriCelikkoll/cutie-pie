@@ -29,6 +29,7 @@ namespace CutiePie.Salon
     /// Karakter yoksa CustomerTypeData.sprite ya da tipin yer tutucu rengi.
     /// Sıralama: yürürken masaların önünde, otururken ve yerken kendi masasının arkasında çizilir.
     /// Yürürken iki kareli tam boy çizim oynar (walkFramesPerSecond), oturunca büst görseline dönülür.
+    /// Sabrı bitip giderken üzgün yürüme kareleri (CustomerLook.sadWalk1/2) oynar; yoksa normal yürüme kareleri.
     /// </summary>
     public class Customer : MonoBehaviour, IPointerClickHandler
     {
@@ -278,7 +279,18 @@ namespace CutiePie.Salon
             ApplySortOrder();
             StopShake();
             HideOverlays();
-            SetMood(Mood.Angry);
+
+            // Üzgün yürüme kareleri varsa yüz ifadesini onlar taşır; büst ayrıca çizilmez.
+            // Yoksa eski davranış: kızgın büst (yürüme kareleri varsa yürürken onlara geçilir).
+            if (HasMoodArt && look.HasSadWalk)
+            {
+                walkTime = 0f;
+                UpdateWalk();
+            }
+            else
+            {
+                SetMood(Mood.Angry);
+            }
 
             // Olay masa boşaltılmadan önce yayınlanır; Info masa sırasını taşımaya devam eder.
             GameEvents.RaiseCustomerLeftAngry(Info);
@@ -347,17 +359,25 @@ namespace CutiePie.Salon
         }
 
         // İki kareli yürüme: yalnızca gövde görseli değişir, müşterinin konumu ve yürüme süresi değişmez.
-        // Yürüme kareleri yoksa büst görseli kalır.
+        // Yürüme kareleri yoksa büst görseli kalır. Sabrı bitip giderken üzgün kareler (varsa) kullanılır.
         private void UpdateWalk()
         {
-            if (body == null || !HasMoodArt || !look.HasWalk)
+            if (body == null || !HasMoodArt)
+            {
+                return;
+            }
+
+            bool sad = State == CustomerState.LeavingAngry && look.HasSadWalk;
+            if (!sad && !look.HasWalk)
             {
                 return;
             }
 
             bool firstFrame = (int)(walkTime * settings.walkFramesPerSecond) % 2 == 0;
             walkTime += Time.deltaTime;
-            Sprite frame = firstFrame ? look.walk1 : look.walk2;
+            Sprite frame = sad
+                ? (firstFrame ? look.sadWalk1 : look.sadWalk2)
+                : (firstFrame ? look.walk1 : look.walk2);
             if (body.sprite != frame)
             {
                 DrawBody(frame);

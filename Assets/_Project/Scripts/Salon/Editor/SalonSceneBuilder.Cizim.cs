@@ -251,6 +251,10 @@ namespace CutiePie.Salon.Editor
             string walk = CizimSalon + "musteri/" + name.Replace("musteri_", "yuru_");
             EnsureSprite(ref look.walk1, walk + "_1.png", ref changed);
             EnsureSprite(ref look.walk2, walk + "_2.png", ref changed);
+
+            // Sabrı bitip giderken: yuru_kiz_uzgun_1 / yuru_kiz_uzgun_2
+            EnsureSprite(ref look.sadWalk1, walk + "_uzgun_1.png", ref changed);
+            EnsureSprite(ref look.sadWalk2, walk + "_uzgun_2.png", ref changed);
         }
 
         private static void EnsureProductArt(SalonSettings s, ProductArtFiles files, ref bool changed)
