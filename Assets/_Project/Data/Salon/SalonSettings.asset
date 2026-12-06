@@ -95,12 +95,16 @@ MonoBehaviour:
     angry: {fileID: 21300000, guid: c408566a4561e2f41ad9e8e6bf438dbf, type: 3}
     walk1: {fileID: 21300000, guid: 20ed73d39cd0e034ba300662ccf71151, type: 3}
     walk2: {fileID: 21300000, guid: 636d609899907d0439e9d4850dc14fd3, type: 3}
+    sadWalk1: {fileID: 21300000, guid: e1b9000a961ccdc43b12312b35451094, type: 3}
+    sadWalk2: {fileID: 21300000, guid: 3a1e0547872951d4a957ea14025ecab4, type: 3}
   - normal: {fileID: 21300000, guid: 3a569907ddb11884b8e7976dd878fa82, type: 3}
     happy: {fileID: 21300000, guid: b33ffbc731cfe4a4299b94016fc1bf83, type: 3}
     impatient: {fileID: 21300000, guid: 7687f8a21229034488725de6955fb280, type: 3}
     angry: {fileID: 21300000, guid: de6a5101a82df50498cc83a38a6bcee0, type: 3}
     walk1: {fileID: 21300000, guid: ecc16fbe05596854a8a083b7ee4656a9, type: 3}
     walk2: {fileID: 21300000, guid: 9d640061047890d41ba47c259978b55e, type: 3}
+    sadWalk1: {fileID: 21300000, guid: afa0292b43e95104c943d074e2f6e734, type: 3}
+    sadWalk2: {fileID: 21300000, guid: 13a3439ff918ca046b1d9738c6789c58, type: 3}
   customerVisualSize: {x: 2.25, y: 2.73}
   customerVisualBottomY: -1.53
   customerPatienceBarOffsetY: 0.59

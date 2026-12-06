@@ -41,7 +41,7 @@ namespace CutiePie.Salon
         [Tooltip("Sabır sarıyken.")]
         public Sprite impatient;
 
-        [Tooltip("Sabır kırmızıyken ve kızgın ayrılırken.")]
+        [Tooltip("Sabır kırmızıyken (üzgün yürüme kareleri boşsa kızgın ayrılırken de).")]
         public Sprite angry;
 
         [Tooltip("Yürüme animasyonunun 1. karesi (tam boy; büstle aynı piksel ölçeği).")]
@@ -50,8 +50,18 @@ namespace CutiePie.Salon
         [Tooltip("Yürüme animasyonunun 2. karesi.")]
         public Sprite walk2;
 
+        [Tooltip("Sabrı bitip giderken üzgün yürüme animasyonunun 1. karesi (yürüme kareleriyle aynı ölçek). " +
+                 "Boşsa normal yürüme kareleri kullanılır.")]
+        public Sprite sadWalk1;
+
+        [Tooltip("Üzgün yürüme animasyonunun 2. karesi.")]
+        public Sprite sadWalk2;
+
         /// <summary>İki yürüme karesi de atanmış mı?</summary>
         public bool HasWalk => walk1 != null && walk2 != null;
+
+        /// <summary>İki üzgün yürüme karesi de atanmış mı?</summary>
+        public bool HasSadWalk => sadWalk1 != null && sadWalk2 != null;
     }
 
     /// <summary>"Beyaz Arka Planı Temizle" menüsünde tek bir görsel için farklı tolerans (ör. lekeli veya gri arka plan).</summary>
