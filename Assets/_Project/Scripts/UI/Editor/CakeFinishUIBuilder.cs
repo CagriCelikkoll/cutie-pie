@@ -19,15 +19,16 @@ namespace CutiePie.UI.Editor
     ///   → uçan dilim katmanı → onay kutusu.
     /// Prefab silinip yeniden yaratılmaz (UIBuilderKit.UpdatePrefabInPlace): fileID'ler korunur; değişiklik yoksa kaydedilmez
     /// ("zaten güncel"). Var olan Image'ların sprite'ına ve rengine dokunulmaz.
-    /// Önkoşul: CakeView.prefab ve PartOption.prefab ("Cutie Pie/UI/Sipariş Ekranını Kur").
+    /// G28 (Süsle ekranı, yandan görünüm): önce CakeView.prefab (CakeViewUIBuilder) ve Data/Tezgah/DecorateArtSettings.asset
+    /// yerinde güncellenir. Arka plan Susle/arkaplan_susle'dir (builder'ın eski tezgâh çizimi takılıysa değiştirilir).
+    /// Süsle grubu iki sütundur: solda aşçı + balon, iki alet, Kremalar, Geri al / Temizle; sağda Tarifte kartı, Süsler, Tamam
+    /// (kontroller DecorateUIBuilder.EnsureDecorator). Ortada stand üstünde pasta. G25'ten kalan nesneler silinmez.
     /// Buradaki sayılar yalnızca yerleşimdir (1920x1080 tasarım alanı, merkez 0,0); renkler CounterSettings / CakeFinishSettings'ten.
     /// </summary>
     public static class CakeFinishUIBuilder
     {
         private const string MenuPath = "Cutie Pie/UI/Süsle-Dilimle Oluştur";
         private const string PanelPrefabPath = UIBuilderKit.KitchenPrefabFolder + "/CakeFinishPanel.prefab";
-        private const string CakeViewPath = UIBuilderKit.KitchenPrefabFolder + "/CakeView.prefab";
-        private const string PartOptionPath = UIBuilderKit.KitchenPrefabFolder + "/PartOption.prefab";
         private const string SettingsPath = "Assets/_Project/Data/Tezgah/CakeFinishSettings.asset";
         private const string BasePartFolder = "Assets/_Project/Data/Kitchen/Parts";
         private const string KnifeSpritePath = UIBuilderShapes.PlaceholderFolder + "/Knife.png";
@@ -43,58 +44,102 @@ namespace CutiePie.UI.Editor
             "LeaveDialog"
         };
 
-        // ---- Kek: ortada, tezgâhın üstünde.
-        private static readonly Vector2 CakePosition = new Vector2(0f, -80f);
-        private const float CakeSize = 420f;
+        // ---- Pasta (G28, yandan): stand ortada; tuval 1520x1384 × 0,4 (tasarımdaki stand genişliği).
+        private static readonly Vector2 CakePosition = new Vector2(0f, -130f);
+        private static readonly Vector2 CakeSize = new Vector2(608f, 554f);
 
-        // ---- Seçenek kutuları: solda krema, sağda süs. PartOption kartları (220x180) 2 sütunlu ızgarada, küçültülmüş.
-        private static readonly Vector2 CreamPanelPosition = new Vector2(-450f, -190f);
-        private static readonly Vector2 ToppingPanelPosition = new Vector2(450f, -190f);
-        private static readonly Vector2 OptionPanelSize = new Vector2(400f, 380f);
+        // ---- Dilimle adımı: çizgiler pastanın üst yüzünde (oyun üst elipse izdüşürür). Yalnızca CakeView'da TopMarks yoksa
+        // çizgiler eski yerinde, bu boyda kalır.
+        private const float LegacyLinesSize = 420f;
+
+        // ---- Sütunlar: sol x -920..-384, sağ x 384..920; ikisi de y 288'de başlar, -423'te biter.
+        private const float LeftColumnX = -652f;
+        private const float RightColumnX = 652f;
+        private const float ColumnWidth = 536f;
+        private const float ColumnGap = 18f;
+        private const float HalfButtonWidth = (ColumnWidth - ColumnGap) * 0.5f;
+        private const float HalfButtonOffset = (HalfButtonWidth + ColumnGap) * 0.5f;
+
+        // Aşçı (küçük, sol üst) ve balon; balonun üstü Tarifte kartının üstüyle aynı hizada.
+        // Yalnızca aşçının kafası görünür (gövde kapatılır); kafa balonun solunda, üst sıranın ortasında durur.
+        private static readonly Vector2 ChefPosition = new Vector2(-837f, 208f);
+        private const float ChefScale = 0.6f;
+        private const float TopRowY = 233f;
+        private const float TopRowHeight = 110f;
+        private static readonly Vector2 BubblePosition = new Vector2(-568f, TopRowY);
+        private static readonly Vector2 BubbleSize = new Vector2(370f, TopRowHeight);
+
+        // Alet düğmeleri ve Süsler kutusu aynı yükseklikte başlar (y 161).
+        private const float ToolY = 118f;
+        private static readonly Vector2 ToolSize = new Vector2(HalfButtonWidth, 86f);
+
+        // Kremalar ve Süsler aynı yükseklikte biter (y -335).
+        private static readonly Vector2 CreamPanelPosition = new Vector2(LeftColumnX, -141.5f);
+        private static readonly Vector2 CreamPanelSize = new Vector2(ColumnWidth, 387f);
+        private static readonly Vector2 ToppingPanelPosition = new Vector2(RightColumnX, -87.5f);
+        private static readonly Vector2 ToppingPanelSize = new Vector2(ColumnWidth, 495f);
+
+        // Alt sıra: Geri al, Temizle, Tamam aynı yükseklikte ve boyda.
+        private const float BottomRowY = -390f;
+        private const float BottomRowHeight = 66f;
         private const float PanelBorder = 6f;
-        private const float PanelTitleY = 160f;
-        private static readonly Vector2 PanelTitleSize = new Vector2(360f, 44f);
-        private const float PanelTitleFontSize = 30f;
-        private static readonly Vector2 OptionGridPosition = new Vector2(0f, -25f);
-        private static readonly Vector2 OptionCellSize = new Vector2(220f, 180f);
-        private static readonly Vector2 OptionSpacing = new Vector2(20f, 20f);
-        private const int OptionColumns = 2;
-        private const float OptionScale = 0.75f;
 
-        // ---- "Tarifte:" kartı: sağ üstte.
-        private static readonly Vector2 RecipeCardPosition = new Vector2(660f, 170f);
-        private static readonly Vector2 RecipeCardSize = new Vector2(400f, 230f);
-        private const float RecipeTitleY = 78f;
-        private static readonly Vector2 RecipeTitleSize = new Vector2(360f, 44f);
-        private const float RecipeTitleFontSize = 30f;
-        private const float RecipeCreamRowY = 12f;
-        private const float RecipeToppingRowY = -62f;
-        private const float RecipeSwatchX = -140f;
-        private const float RecipeSwatchSize = 60f;
-        private const float RecipeNameX = 40f;
-        private static readonly Vector2 RecipeNameSize = new Vector2(260f, 50f);
-        private const float RecipeNameFontSize = 28f;
+        // ---- "Tarifte:" kartı: sağ üstte, iki satır (krema + süs; altında "Gerisi senin hayal gücün!").
+        private static readonly Vector2 RecipeCardPosition = new Vector2(RightColumnX, TopRowY);
+        private static readonly Vector2 RecipeCardSize = new Vector2(ColumnWidth, TopRowHeight);
+        private const float RecipeRowY = 20f;
+        private static readonly Vector2 RecipeTitlePosition = new Vector2(-202f, RecipeRowY);
+        private static readonly Vector2 RecipeTitleSize = new Vector2(96f, 40f);
+        private const float RecipeTitleFontSize = 28f;
+        private const float RecipeSwatchSize = 40f;
+        private const float RecipeCreamSwatchX = -128f;
+        private static readonly Vector2 RecipeCreamNamePosition = new Vector2(-18f, RecipeRowY);
+        private static readonly Vector2 RecipeCreamNameSize = new Vector2(170f, 44f);
+        private const float RecipeToppingSwatchX = 90f;
+        private static readonly Vector2 RecipeToppingNamePosition = new Vector2(184f, RecipeRowY);
+        private static readonly Vector2 RecipeToppingNameSize = new Vector2(140f, 44f);
+        private const float RecipeNameFontSize = 24f;
 
-        // ---- Tamam butonu: kekin altında.
-        private static readonly Vector2 DonePosition = new Vector2(0f, -375f);
-        private static readonly Vector2 DoneSize = new Vector2(300f, 84f);
-        private const float DoneBorder = 6f;
-        private const float DoneFontSize = 38f;
+        // Uzun adlar tek satırda bu puntoya kadar küçülür.
+        private const float RecipeNameMinFontSize = 14f;
+        private static readonly Vector2 RecipeFreePosition = new Vector2(-20f, -28f);
+        private static readonly Vector2 RecipeFreeSize = new Vector2(460f, 36f);
+        private const float RecipeFreeFontSize = 24f;
 
-        // ---- Kesik çizgiler: kekin merkezinden geçen 4 çizgi (0°, 45°, 90°, 135°) → 8 dilim.
-        private static readonly float[] CutAngles = { 0f, 45f, 90f, 135f };
+        // ---- Tamam: sağ sütunun altında.
+        private static readonly Vector2 DonePosition = new Vector2(RightColumnX, BottomRowY);
+        private static readonly Vector2 DoneSize = new Vector2(ColumnWidth, BottomRowHeight);
+        private const float DoneBorder = 5f;
+        private const float DoneFontSize = 32f;
 
-        // Kek çapı: kutu (420) x taban oranı (0,88) x çizimdeki daire (570/600) = 351; çizgi pastanın dışına taşmaz.
+        // ---- Arka plan: arkaplan_susle'deki mermer üst kenarı (y=695) tasarım merkezine göre.
+        private static readonly Vector2 BackgroundFocus = new Vector2(0f, -155f);
+
+        // Parmağı takip eden aletin kayıttaki boyu (oyunda DecorateArtSettings'teki ölçekle değişir).
+        private static readonly Vector2 ToolCursorSize = new Vector2(70f, 281f);
+
+        // Sürüklenen süsün kayıttaki boyu (oyunda pastadaki süsün boyuna getirilir).
+        private static readonly Vector2 DragGhostSize = new Vector2(100f, 100f);
+
+        // ---- Kesik çizgiler: 4 çizgi → 8 dilim. Buradaki açılar yalnızca editör önizlemesi içindir; oyunda açılar
+        // CakeFinishSettings.cutAngles'tan gelir, uzunluk üst elipse göre ayarlanır.
+        private static readonly float[] CutAngles = { 0f, 90f, 35f, -35f };
+
         private const float LineLength = 350f;
         private const float LineHitHeight = 64f;
         private const int DashCount = 9;
         private const float DashFill = 0.6f;
-        private const float DashThickness = 8f;
+
+        // Kesik çizgi süslerin üstünde: biraz kalın, beyaz kenarlı (Outline mesafesi).
+        private const float DashThickness = 10f;
+        private const float DashOutline = 2.5f;
+        private const float GuideThickness = 20f;
         private const float CutThickness = 8f;
         private static readonly Vector2 KnifeSize = new Vector2(180f, 60f);
         
         // Kaydırma alanı: kekin biraz dışından başlanabilsin.
-        private static readonly Vector2 SwipeAreaSize = new Vector2(580f, 580f);
+        // Üst elipsin (yaklaşık 474x103) çevresini rahatça kaplar; yan sütunlara ve üst sıraya taşmaz.
+        private static readonly Vector2 SwipeAreaSize = new Vector2(620f, 300f);
 
         // ---- Dolap hedefi: sağda, dilimler buraya uçar.
         private static readonly Vector2 TargetPosition = new Vector2(700f, -170f);
@@ -121,9 +166,8 @@ namespace CutiePie.UI.Editor
         private static readonly Vector2 BonusTextSize = new Vector2(260f, 56f);
         private const float BonusFontSize = 38f;
 
-        private const string KeyCreamTitle = "kitchen.finish.cream_title";
-        private const string KeyToppingTitle = "kitchen.finish.topping_title";
         private const string KeyRecipeTitle = "kitchen.finish.recipe_title";
+        private const string KeyRecipeFree = "kitchen.finish.recipe_free";
         private const string KeyDone = "kitchen.finish.done";
         private const string KeyCabinet = "kitchen.finish.cabinet";
         private const string KeyLeaveQuestion = "kitchen.finish.leave.question";
@@ -142,16 +186,16 @@ namespace CutiePie.UI.Editor
         /// <summary>Ayar ve veri alanlarını (eksikse) ve panel prefab'ını yerinde günceller; prefab asset'ini döndürür.</summary>
         public static GameObject BuildPrefabs()
         {
-            var cakeViewPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(CakeViewPath);
-            var optionPrefab = AssetDatabase.LoadAssetAtPath<PartOption>(PartOptionPath);
-            if (cakeViewPrefab == null || cakeViewPrefab.GetComponent<CakeView>() == null || optionPrefab == null)
+            // G28: CakeView yandan görünümdür; yoksa oluşturulur, varsa yerinde güncellenir.
+            CizimArtPostprocessor.EnsureUpToDate();
+            GameObject cakeViewPrefab = CakeViewUIBuilder.BuildPrefab();
+            if (cakeViewPrefab == null || cakeViewPrefab.GetComponent<CakeView>() == null)
             {
-                Debug.LogError($"[CakeFinishUIBuilder] {CakeViewPath} veya {PartOptionPath} yok; önce 'Cutie Pie/UI/Sipariş Ekranını Kur' " +
-                               "menüsünü çalıştırın.");
+                Debug.LogError($"[CakeFinishUIBuilder] {CakeViewUIBuilder.PrefabPath} kurulamadı.");
                 return null;
             }
 
-            CizimArtPostprocessor.EnsureUpToDate();
+            DecorateArtSettings art = DecorateUIBuilder.GetOrCreateArtSettings();
             CounterSettings counter = CounterUIBuilder.GetOrCreateSettings();
             RecipeStepsLibrary library = CounterUIBuilder.GetOrCreateLibrary();
             EnsureCakeBases(library);
@@ -166,7 +210,7 @@ namespace CutiePie.UI.Editor
             UIBuilderKit.EnsureFolder(UIBuilderKit.KitchenPrefabFolder);
 
             return UIBuilderKit.UpdatePrefabInPlace(PanelPrefabPath, "CakeFinishPanel",
-                root => EnsurePanel(root, counter, settings, cabinet, library, oven, sprites, extra, cakeViewPrefab, optionPrefab));
+                root => EnsurePanel(root, counter, settings, cabinet, library, oven, sprites, extra, cakeViewPrefab, art));
         }
 
         public static CakeFinishSettings GetOrCreateSettings()
@@ -257,7 +301,8 @@ namespace CutiePie.UI.Editor
         // ------------------------------------------------------------------ Panel
 
         private static bool EnsurePanel(GameObject root, CounterSettings s, CakeFinishSettings fs, CakeCabinetSettings cabinet,
-            RecipeStepsLibrary library, OvenPanelSettings oven, CounterUIBuilder.Sprites sp, ExtraSprites extra, GameObject cakeViewPrefab, PartOption optionPrefab)
+            RecipeStepsLibrary library, OvenPanelSettings oven, CounterUIBuilder.Sprites sp, ExtraSprites extra, GameObject cakeViewPrefab,
+            DecorateArtSettings art)
         {
             bool changed = false;
             if (root.GetComponent<Canvas>() == null)
@@ -269,18 +314,19 @@ namespace CutiePie.UI.Editor
             CakeFinishPanel panel = UIBuilderKit.EnsureComponent<CakeFinishPanel>(root, ref changed);
 
             RectTransform screen = UIBuilderKit.EnsureStretchedChild(root.transform, "Screen", ref changed);
-            bool artBackground = CounterUIBuilder.EnsureBackground(screen, s, ref changed);
+            bool artBackground = EnsureBackground(screen, s, art, ref changed);
             RectTransform content = CounterUIBuilder.EnsureDesignArea(screen, ref changed);
             UIBuilderShapes.EnsureSiblingOrder(screen, ref changed, "Background", "Content");
 
             (Button back, LocalizedText title, Image titleIcon) = CounterUIBuilder.EnsureTopBar(content, s, sp, ref changed);
             StepTracker tracker = CounterUIBuilder.EnsureStepTracker(content, s, sp, ref changed);
-            CounterUIBuilder.EnsureChef(content, s, sp, ref changed);
+            CounterUIBuilder.EnsureChef(content, s, sp, ref changed, ChefPosition, ChefScale);
+            EnsureChefHeadOnly(content, ref changed);
             CounterUIBuilder.EnsureCounter(content, s, artBackground, ref changed);
-            LocalizedText bubble = CounterUIBuilder.EnsureBubble(content, s, sp, ref changed);
+            LocalizedText bubble = CounterUIBuilder.EnsureBubble(content, s, sp, ref changed, BubblePosition, BubbleSize);
             CakeView cake = EnsureCake(content, cakeViewPrefab, ref changed);
-            DecorateRefs decorate = EnsureDecorate(content, s, sp, ref changed);
-            SliceRefs slice = EnsureSlice(content, s, fs, sp, extra, ref changed);
+            DecorateRefs decorate = EnsureDecorate(content, s, sp, art, cake, ref changed);
+            SliceRefs slice = EnsureSlice(content, s, fs, sp, extra, cake, art, ref changed);
             SummaryRefs summary = EnsureSummary(content, s, sp, extra, ref changed);
             CounterUIBuilder.HintBarRefs hint = CounterUIBuilder.EnsureHintBar(content, s, sp, ref changed);
             SliceFlyAnimator fly = EnsureFlyLayer(content, oven, sp, ref changed);
@@ -300,9 +346,9 @@ namespace CutiePie.UI.Editor
             UIBuilderKit.EnsureReference(so, "chefBubbleText", bubble, ref changed);
             UIBuilderKit.EnsureReference(so, "cakeView", cake, ref changed);
             UIBuilderKit.EnsureReference(so, "decorateGroup", decorate.Group, ref changed);
-            UIBuilderKit.EnsureReference(so, "creamContainer", decorate.CreamGrid, ref changed);
-            UIBuilderKit.EnsureReference(so, "toppingContainer", decorate.ToppingGrid, ref changed);
-            UIBuilderKit.EnsureReference(so, "optionPrefab", optionPrefab, ref changed);
+            UIBuilderKit.EnsureReference(so, "decorator", decorate.Decorator, ref changed);
+            UIBuilderKit.EnsureReference(so, "decorateController", decorate.Controller, ref changed);
+            UIBuilderKit.EnsureReference(so, "art", art, ref changed);
             UIBuilderKit.EnsureReference(so, "recipeCard", decorate.RecipeCard, ref changed);
             UIBuilderKit.EnsureReference(so, "recipeCreamSwatch", decorate.CreamSwatch, ref changed);
             UIBuilderKit.EnsureReference(so, "recipeCreamName", decorate.CreamName, ref changed);
@@ -335,6 +381,27 @@ namespace CutiePie.UI.Editor
             return changed;
         }
 
+        // Tam ekran zemin: Susle arka planı. Builder'ın eski tezgâh çizimi takılıysa değiştirilir, elle takılmış çizime dokunulmaz.
+        // Çizim takılıysa true (tezgâh yer tutucusu kapanır).
+        private static bool EnsureBackground(RectTransform screen, CounterSettings s, DecorateArtSettings art, ref bool changed)
+        {
+            Image background = UIBuilderShapes.EnsureStretchedImage(screen, "Background", 0f, null, s.backgroundColor, false, true,
+                ref changed);
+            CizimArt.Swap(background, CizimArt.Kitchen("katmanlar/02_tezgah_arkaplan"), art.background, ref changed);
+            return CizimArt.EnsureBackground(background, art.background, BackgroundFocus, ref changed);
+        }
+
+        // Süsle ekranında aşçının gövdesi düğmelerin arkasında kalır; yalnızca kafası görünür (tezgâhtaki aşçı ayrı nesnedir).
+        private static void EnsureChefHeadOnly(RectTransform content, ref bool changed)
+        {
+            Transform chef = UIBuilderKit.FindChild(content, "Chef");
+            Transform body = chef != null ? UIBuilderKit.FindChild(chef, "Body") : null;
+            if (body != null)
+            {
+                UIBuilderKit.EnsureActive(body.gameObject, false, ref changed);
+            }
+        }
+
         // CakeView iç içe prefab örneği; yoksa eklenir (adı "Cake"). Yalnızca yeri ve boyu eşitlenir.
         private static CakeView EnsureCake(RectTransform content, GameObject cakeViewPrefab, ref bool changed)
         {
@@ -345,7 +412,7 @@ namespace CutiePie.UI.Editor
                 created.SetParent(content, false);
                 return created;
             }, ref changed);
-            UIBuilderKit.EnsureRect(tf, CakePosition, Vector2.one * CakeSize, ref changed);
+            UIBuilderKit.EnsureRect(tf, CakePosition, CakeSize, ref changed);
             return tf.GetComponent<CakeView>();
         }
 
@@ -354,8 +421,8 @@ namespace CutiePie.UI.Editor
         private readonly struct DecorateRefs
         {
             public readonly GameObject Group;
-            public readonly RectTransform CreamGrid;
-            public readonly RectTransform ToppingGrid;
+            public readonly CakeDecorator Decorator;
+            public readonly CakeDecorateController Controller;
             public readonly GameObject RecipeCard;
             public readonly Image CreamSwatch;
             public readonly LocalizedText CreamName;
@@ -363,12 +430,12 @@ namespace CutiePie.UI.Editor
             public readonly LocalizedText ToppingName;
             public readonly Button Done;
 
-            public DecorateRefs(GameObject group, RectTransform creamGrid, RectTransform toppingGrid, GameObject recipeCard,
+            public DecorateRefs(GameObject group, CakeDecorator decorator, CakeDecorateController controller, GameObject recipeCard,
                 Image creamSwatch, LocalizedText creamName, Image toppingSwatch, LocalizedText toppingName, Button done)
             {
                 Group = group;
-                CreamGrid = creamGrid;
-                ToppingGrid = toppingGrid;
+                Decorator = decorator;
+                Controller = controller;
                 RecipeCard = recipeCard;
                 CreamSwatch = creamSwatch;
                 CreamName = creamName;
@@ -378,61 +445,92 @@ namespace CutiePie.UI.Editor
             }
         }
 
+        // İki sütun: solda aletler, Kremalar, Geri al / Temizle (ortak kurulum); sağda Tarifte kartı, Süsler, Tamam.
         private static DecorateRefs EnsureDecorate(RectTransform content, CounterSettings s, CounterUIBuilder.Sprites sp,
-            ref bool changed)
+            DecorateArtSettings art, CakeView cake, ref bool changed)
         {
             RectTransform group = UIBuilderKit.EnsureStretchedChild(content, "Decorate", ref changed);
-            RectTransform creamGrid = EnsureOptionPanel(group, "CreamPanel", CreamPanelPosition, KeyCreamTitle, s, sp, ref changed);
-            RectTransform toppingGrid = EnsureOptionPanel(group, "ToppingPanel", ToppingPanelPosition, KeyToppingTitle, s, sp,
+
+            // Pastanın üstündeki görünmez dokunma alanı (spatula / torba) ve parmağı takip eden alet (en önde, tıklama almaz).
+            Image paintImage = UIBuilderShapes.EnsureImage(group, "PaintArea", CakePosition, CakeSize, null, Color.clear, false, true,
                 ref changed);
+            UIBuilderKit.SetIfDifferent(ref changed, paintImage.raycastTarget, true, v => paintImage.raycastTarget = v);
+            CakeTopPaintArea paintArea = UIBuilderKit.EnsureComponent<CakeTopPaintArea>(paintImage.gameObject, ref changed);
+            Image cursor = UIBuilderShapes.EnsureImage(group, "ToolCursor", Vector2.zero, ToolCursorSize, art.spatula, Color.white, false,
+                false, ref changed);
+            UIBuilderKit.SetIfDifferent(ref changed, cursor.raycastTarget, false, v => cursor.raycastTarget = v);
+            var paintSo = new SerializedObject(paintArea);
+            UIBuilderKit.EnsureReference(paintSo, "cursor", cursor, ref changed);
+            paintSo.ApplyModifiedPropertiesWithoutUndo();
+
+            var layout = new DecorateUIBuilder.DecoratorLayout
+            {
+                CoverPosition = new Vector2(LeftColumnX - HalfButtonOffset, ToolY),
+                PipePosition = new Vector2(LeftColumnX + HalfButtonOffset, ToolY),
+                ToolSize = ToolSize,
+                CreamPanelPosition = CreamPanelPosition,
+                CreamPanelSize = CreamPanelSize,
+                DecorationPanelPosition = ToppingPanelPosition,
+                DecorationPanelSize = ToppingPanelSize,
+                UndoPosition = new Vector2(LeftColumnX - HalfButtonOffset, BottomRowY),
+                ClearPosition = new Vector2(LeftColumnX + HalfButtonOffset, BottomRowY),
+                BottomButtonSize = new Vector2(HalfButtonWidth, BottomRowHeight)
+            };
+            CakeDecorator decorator = DecorateUIBuilder.EnsureDecorator(group, layout, s, sp, art, ref changed);
+
+            // Sürüklenen süs (G28-C): grubun en önünde, tıklama almaz, kapalı kaydedilir; boyu ve görünümü oyunda pastadaki süsten gelir.
+            Image dragGhost = UIBuilderShapes.EnsureImage(group, "DragDecoration", Vector2.zero, DragGhostSize, null, Color.white, false,
+                false, ref changed);
+            UIBuilderKit.SetIfDifferent(ref changed, dragGhost.raycastTarget, false, v => dragGhost.raycastTarget = v);
+            UIBuilderKit.EnsureActive(dragGhost.gameObject, false, ref changed);
+
+            CakeDecorateController controller = UIBuilderKit.EnsureComponent<CakeDecorateController>(group.gameObject, ref changed);
+            var controllerSo = new SerializedObject(controller);
+            UIBuilderKit.EnsureReference(controllerSo, "art", art, ref changed);
+            UIBuilderKit.EnsureReference(controllerSo, "decorator", decorator, ref changed);
+            UIBuilderKit.EnsureReference(controllerSo, "cakeView", cake, ref changed);
+            UIBuilderKit.EnsureReference(controllerSo, "paintArea", paintArea, ref changed);
+            UIBuilderKit.EnsureReference(controllerSo, "dragGhost", dragGhost, ref changed);
+            controllerSo.ApplyModifiedPropertiesWithoutUndo();
 
             RectTransform card = UIBuilderShapes.EnsureBorderedBox(group, "RecipeCard", RecipeCardPosition, RecipeCardSize, PanelBorder,
                 sp.Rounded, s.pinkBorderColor, s.trayColor, ref changed);
-            UIBuilderKit.EnsureText(card, "Title", KeyRecipeTitle, new Vector2(0f, RecipeTitleY), RecipeTitleSize, RecipeTitleFontSize,
-                s.pinkBorderColor, TextAlignmentOptions.Center, ref changed);
-            Image creamSwatch = UIBuilderShapes.EnsureImage(card, "CreamSwatch", new Vector2(RecipeSwatchX, RecipeCreamRowY),
+            TMP_Text cardTitle = UIBuilderKit.EnsureText(card, "Title", KeyRecipeTitle, RecipeTitlePosition, RecipeTitleSize,
+                RecipeTitleFontSize, s.pinkBorderColor, TextAlignmentOptions.MidlineLeft, ref changed);
+            UIBuilderKit.SetIfDifferent(ref changed, cardTitle.alignment, TextAlignmentOptions.MidlineLeft, v => cardTitle.alignment = v);
+            CizimArt.EnsureFontSize(cardTitle, RecipeTitleFontSize, ref changed);
+
+            Image creamSwatch = UIBuilderShapes.EnsureImage(card, "CreamSwatch", new Vector2(RecipeCreamSwatchX, RecipeRowY),
                 Vector2.one * RecipeSwatchSize, sp.Circle, s.grayColor, false, true, ref changed);
-            TMP_Text creamName = UIBuilderKit.EnsureText(card, "CreamName", string.Empty, new Vector2(RecipeNameX, RecipeCreamRowY),
-                RecipeNameSize, RecipeNameFontSize, s.textColor, TextAlignmentOptions.MidlineLeft, ref changed);
-            Image toppingSwatch = UIBuilderShapes.EnsureImage(card, "ToppingSwatch", new Vector2(RecipeSwatchX, RecipeToppingRowY),
+            TMP_Text creamName = UIBuilderKit.EnsureText(card, "CreamName", string.Empty, RecipeCreamNamePosition, RecipeCreamNameSize,
+                RecipeNameFontSize, s.textColor, TextAlignmentOptions.MidlineLeft, ref changed);
+            DecorateUIBuilder.EnsureFit(creamName, RecipeNameMinFontSize, RecipeNameFontSize, false, ref changed);
+            Image toppingSwatch = UIBuilderShapes.EnsureImage(card, "ToppingSwatch", new Vector2(RecipeToppingSwatchX, RecipeRowY),
                 Vector2.one * RecipeSwatchSize, sp.Circle, s.grayColor, false, true, ref changed);
-            TMP_Text toppingName = UIBuilderKit.EnsureText(card, "ToppingName", string.Empty,
-                new Vector2(RecipeNameX, RecipeToppingRowY), RecipeNameSize, RecipeNameFontSize, s.textColor,
-                TextAlignmentOptions.MidlineLeft, ref changed);
+            TMP_Text toppingName = UIBuilderKit.EnsureText(card, "ToppingName", string.Empty, RecipeToppingNamePosition,
+                RecipeToppingNameSize, RecipeNameFontSize, s.textColor, TextAlignmentOptions.MidlineLeft, ref changed);
+            DecorateUIBuilder.EnsureFit(toppingName, RecipeNameMinFontSize, RecipeNameFontSize, false, ref changed);
+            UIBuilderKit.EnsureText(card, "Free", KeyRecipeFree, RecipeFreePosition, RecipeFreeSize, RecipeFreeFontSize,
+                s.mutedTextColor, TextAlignmentOptions.MidlineLeft, ref changed, bold: false);
 
             Button done = UIBuilderShapes.EnsureTextButton(group, "DoneButton", KeyDone, DonePosition, DoneSize, DoneBorder, DoneFontSize,
                 sp.Rounded, s.pinkBorderColor, s.pinkColor, s.buttonTextColor, ref changed);
+            Transform doneLabel = UIBuilderKit.FindChild(UIBuilderKit.FindChild(done.transform, "Inner"), "Label");
+            if (doneLabel != null)
+            {
+                CizimArt.EnsureFontSize(doneLabel.GetComponent<TMP_Text>(), DoneFontSize, ref changed);
+            }
 
-            UIBuilderShapes.EnsureSiblingOrder(group, ref changed, "CreamPanel", "ToppingPanel", "RecipeCard", "DoneButton");
+            // Kapalıyken Geri al / Temizle gibi soluk beyaz, açıkken canlı pembe.
+            DecorateUIBuilder.EnsureStateColors(done, s.pinkBorderColor, s.pinkColor, s.buttonTextColor,
+                s.trayBorderColor, s.trayColor, s.textColor, ref changed);
+
+            UIBuilderShapes.EnsureSiblingOrder(group, ref changed, "PaintArea", "CoverButton", "PipeButton", "CreamPanel", "ToppingPanel",
+                "RecipeCard", "UndoButton", "ClearButton", "DoneButton", "ToolCursor", "DragDecoration");
             UIBuilderKit.EnsureActive(group.gameObject, true, ref changed);
 
-            return new DecorateRefs(group.gameObject, creamGrid, toppingGrid, card.parent.gameObject, creamSwatch,
+            return new DecorateRefs(group.gameObject, decorator, controller, card.parent.gameObject, creamSwatch,
                 creamName.GetComponent<LocalizedText>(), toppingSwatch, toppingName.GetComponent<LocalizedText>(), done);
-        }
-
-        // Başlıklı kutu + seçenek ızgarası (kartlar çalışma zamanında KitchenSettings.GetParts'tan eklenir). Izgara döner.
-        private static RectTransform EnsureOptionPanel(RectTransform parent, string name, Vector2 position, string titleKey,
-            CounterSettings s, CounterUIBuilder.Sprites sp, ref bool changed)
-        {
-            RectTransform inner = UIBuilderShapes.EnsureBorderedBox(parent, name, position, OptionPanelSize, PanelBorder, sp.Rounded,
-                s.trayBorderColor, s.trayColor, ref changed);
-            UIBuilderKit.EnsureText(inner, "Title", titleKey, new Vector2(0f, PanelTitleY), PanelTitleSize, PanelTitleFontSize,
-                s.textColor, TextAlignmentOptions.Center, ref changed);
-
-            var gridSize = new Vector2(OptionCellSize.x * OptionColumns + OptionSpacing.x * (OptionColumns - 1),
-                OptionCellSize.y * 2f + OptionSpacing.y);
-            RectTransform grid = UIBuilderKit.EnsureRectChild(inner, "Grid", OptionGridPosition, gridSize, ref changed);
-            UIBuilderKit.EnsureScale(grid, Vector3.one * OptionScale, ref changed);
-
-            GridLayoutGroup layout = UIBuilderKit.EnsureComponent<GridLayoutGroup>(grid.gameObject, ref changed);
-            UIBuilderKit.SetIfDifferent(ref changed, layout.cellSize, OptionCellSize, v => layout.cellSize = v);
-            UIBuilderKit.SetIfDifferent(ref changed, layout.spacing, OptionSpacing, v => layout.spacing = v);
-            UIBuilderKit.SetIfDifferent(ref changed, layout.constraint, GridLayoutGroup.Constraint.FixedColumnCount,
-                v => layout.constraint = v);
-            UIBuilderKit.SetIfDifferent(ref changed, layout.constraintCount, OptionColumns, v => layout.constraintCount = v);
-            UIBuilderKit.SetIfDifferent(ref changed, layout.startAxis, GridLayoutGroup.Axis.Horizontal, v => layout.startAxis = v);
-            UIBuilderKit.SetIfDifferent(ref changed, layout.childAlignment, TextAnchor.UpperCenter, v => layout.childAlignment = v);
-            return grid;
         }
 
         // ------------------------------------------------------------------ Adım 5: Dilimle
@@ -456,22 +554,35 @@ namespace CutiePie.UI.Editor
         }
 
         private static SliceRefs EnsureSlice(RectTransform content, CounterSettings s, CakeFinishSettings fs, CounterUIBuilder.Sprites sp,
-            ExtraSprites extra, ref bool changed)
+            ExtraSprites extra, CakeView cake, DecorateArtSettings art, ref bool changed)
         {
             RectTransform group = UIBuilderKit.EnsureStretchedChild(content, "Slice", ref changed);
 
-            // Çizgiler kekle aynı merkezde; sonraki çizgi öncekinin üstünde çizilir.
-            RectTransform linesRoot = UIBuilderKit.EnsureRectChild(group, "CutLines", CakePosition, Vector2.one * CakeSize, ref changed);
+            // Çizgiler pastanın üst yüz katmanında (Cake/Art/TopMarks: kremanın üstünde, güllerin ve süslerin altında); kök
+            // üst elipsi çevreleyen dikdörtgeni kaplar, oyun çizgileri elipse izdüşürür. Eski (dilim grubundaki) kök silinmeden
+            // oraya taşınır. Sonraki çizgi öncekinin üstünde çizilir.
+            RectTransform linesRoot = EnsureCutLinesRoot(group, cake, ref changed);
+
+            // Kesilecek yeri gösteren kesik çizgiler süslerin ve güllerin üstünde (Cake/Art/TopOverlay); yoksa çizgilerle aynı kökte.
+            RectTransform guidesRoot = EnsureCutGuidesRoot(cake, linesRoot, ref changed);
             var lines = new CutLine[CutAngles.Length];
             var names = new string[CutAngles.Length];
+            var guideNames = new string[CutAngles.Length];
             for (int i = 0; i < CutAngles.Length; i++)
             {
                 names[i] = $"CutLine_{i + 1}";
-                lines[i] = EnsureCutLine(linesRoot, names[i], CutAngles[i], fs, extra, ref changed);
+                guideNames[i] = $"CutGuide_{i + 1}";
+                lines[i] = EnsureCutLine(linesRoot, guidesRoot, names[i], guideNames[i], CutAngles[i], fs, extra, ref changed);
             }
 
             UIBuilderShapes.EnsureSiblingOrder(linesRoot, ref changed, names);
-            CakeSwipeArea swipeArea = EnsureSwipeArea(group, fs, extra, ref changed);
+            if (guidesRoot != linesRoot)
+            {
+                UIBuilderShapes.EnsureSiblingOrder(guidesRoot, ref changed, guideNames);
+            }
+
+            LogCutGuideLayer(cake, lines);
+            CakeSwipeArea swipeArea = EnsureSwipeArea(group, fs, extra, TopCenter(art), ref changed);
 
             RectTransform targetInner = UIBuilderShapes.EnsureBorderedBox(group, "CabinetTarget", TargetPosition, TargetSize, TargetBorder,
                 sp.Rounded, s.pinkBorderColor, s.trayColor, ref changed);
@@ -485,9 +596,95 @@ namespace CutiePie.UI.Editor
             return new SliceRefs(group.gameObject, lines, (RectTransform)targetInner.parent, targetIcon, swipeArea);
         }
 
-        // Kök: çizgi yönünde döndürülmüş kutu. Çocuklar: çizgi parçaları, kesilmiş çizgi (Filled).
-        private static CutLine EnsureCutLine(RectTransform parent, string name, float angle, CakeFinishSettings fs, ExtraSprites extra,
-            ref bool changed)
+        // Çizgilerin kökü: pastanın TopMarks katmanını kaplar (yoksa eski yerinde, dilim grubunda kalır). Kapalı kaydedilir;
+        // panel dilimleme adımında açar.
+        private static RectTransform EnsureCutLinesRoot(RectTransform group, CakeView cake, ref bool changed)
+        {
+            RectTransform topMarks = cake != null ? cake.TopMarks : null;
+            if (topMarks == null)
+            {
+                Debug.LogWarning("[CakeFinishUIBuilder] CakeView'da TopMarks yok; çizgiler dilim grubunda kalıyor.");
+                return UIBuilderKit.EnsureRectChild(group, "CutLines", Vector2.zero, Vector2.one * LegacyLinesSize, ref changed);
+            }
+
+            Transform legacy = UIBuilderKit.FindChild(group, "CutLines");
+            if (legacy != null && UIBuilderKit.FindChild(topMarks, "CutLines") == null)
+            {
+                legacy.SetParent(topMarks, false);
+                changed = true;
+            }
+
+            return EnsureHiddenStretchedChild(topMarks, "CutLines", ref changed);
+        }
+
+        // Kesik çizgilerin kökü: pastanın TopOverlay katmanını kaplar (süslerin üstü). TopOverlay yoksa çizgilerin kökü kullanılır.
+        private static RectTransform EnsureCutGuidesRoot(CakeView cake, RectTransform linesRoot, ref bool changed)
+        {
+            RectTransform overlay = cake != null ? cake.TopOverlay : null;
+            if (overlay == null)
+            {
+                Debug.LogWarning("[CakeFinishUIBuilder] CakeView'da TopOverlay yok; kesik çizgiler süslerin altında kalıyor.");
+                return linesRoot;
+            }
+
+            return EnsureHiddenStretchedChild(overlay, "CutGuides", ref changed);
+        }
+
+        // Kurulumdan sonra doğrulama: her çizginin kesik parçaları TopOverlay içinde ve TopOverlay tuvalin son çocuğu olmalı
+        // (uGUI'de sonra gelen kardeş üstte çizilir; güller Roses, süsler Surface altına eklenir).
+        private static void LogCutGuideLayer(CakeView cake, CutLine[] lines)
+        {
+            RectTransform overlay = cake != null ? cake.TopOverlay : null;
+            bool overlayLast = overlay != null && overlay.parent != null &&
+                               overlay.GetSiblingIndex() == overlay.parent.childCount - 1;
+            int above = 0;
+            foreach (CutLine line in lines)
+            {
+                if (overlay != null && line != null && line.Dashes != null && line.Dashes.IsChildOf(overlay))
+                {
+                    above++;
+                }
+            }
+
+            if (overlayLast && above == lines.Length)
+            {
+                Debug.Log($"[CakeFinishUIBuilder] Kesik çizgiler süslerin üstünde: {above}/{lines.Length} çizgi " +
+                          $"{overlay.parent.name}/{overlay.name}/CutGuides içinde, TopOverlay son sırada.");
+            }
+            else
+            {
+                Debug.LogWarning($"[CakeFinishUIBuilder] Kesik çizgi katmanı hatalı: TopOverlay var mı = {overlay != null}, " +
+                                 $"son sırada mı = {overlayLast}, TopOverlay içindeki çizgi = {above}/{lines.Length}.");
+            }
+        }
+
+        // Üst kutuyu kaplayan, döndürülmemiş, kapalı kaydedilen kök (panel dilimleme adımında açar).
+        private static RectTransform EnsureHiddenStretchedChild(RectTransform parent, string name, ref bool changed)
+        {
+            RectTransform root = UIBuilderKit.EnsureChild(parent, name, () => UIBuilderKit.CreateStretched(parent, name), ref changed);
+            UIBuilderKit.EnsureStretchedRect(root, 0f, ref changed);
+            if (root.localRotation != Quaternion.identity)
+            {
+                root.localRotation = Quaternion.identity;
+                changed = true;
+            }
+
+            UIBuilderKit.EnsureScale(root, Vector3.one, ref changed);
+            UIBuilderKit.EnsureActive(root.gameObject, false, ref changed);
+            return root;
+        }
+
+        // Üst elipsin merkezi, tasarım alanında (pasta çizimi kutusunu tam doldurur: CakeSize, artSize ile aynı oranda).
+        private static Vector2 TopCenter(DecorateArtSettings art)
+        {
+            Vector2 center = (art.topSurfaceMin + art.topSurfaceMax) * 0.5f - new Vector2(0.5f, 0.5f);
+            return CakePosition + Vector2.Scale(center, CakeSize);
+        }
+
+        // Kök: çizgi yönünde döndürülmüş kutu; çocuğu kesilmiş çizgi (Filled). Kesik çizgi parçaları (Dashes) ayrı kutuda
+        // (guide, süslerin üstündeki kökte); eski çizgideki Dashes silinmeden oraya taşınır. Açı ve boyu oyun ayarlar.
+        private static CutLine EnsureCutLine(RectTransform parent, RectTransform guidesRoot, string name, string guideName, float angle,
+            CakeFinishSettings fs, ExtraSprites extra, ref bool changed)
         {
             RectTransform tf = UIBuilderKit.EnsureRectChild(parent, name, Vector2.zero, new Vector2(LineLength, LineHitHeight),
                 ref changed);
@@ -507,14 +704,38 @@ namespace CutiePie.UI.Editor
 
             CutLine line = UIBuilderKit.EnsureComponent<CutLine>(tf.gameObject, ref changed);
 
-            RectTransform dashes = UIBuilderKit.EnsureRectChild(tf, "Dashes", Vector2.zero, new Vector2(LineLength, DashThickness),
+            // Kesik çizginin kutusu: guidesRoot çizgilerin kökü değilse orada, aynı açıda.
+            RectTransform guide = guidesRoot != parent
+                ? UIBuilderKit.EnsureRectChild(guidesRoot, guideName, Vector2.zero, new Vector2(LineLength, GuideThickness), ref changed)
+                : tf;
+            if (guide != tf && Quaternion.Angle(guide.localRotation, rotation) > 0.01f)
+            {
+                guide.localRotation = rotation;
+                changed = true;
+            }
+
+            Transform legacyDashes = UIBuilderKit.FindChild(tf, "Dashes");
+            if (guide != tf && legacyDashes != null && UIBuilderKit.FindChild(guide, "Dashes") == null)
+            {
+                legacyDashes.SetParent(guide, false);
+                changed = true;
+            }
+
+            // Kesik çizgi biraz kalın ve beyaz kenarlı: hiçbir süsün üstünde kaybolmasın.
+            RectTransform dashes = UIBuilderKit.EnsureRectChild(guide, "Dashes", Vector2.zero, new Vector2(LineLength, DashThickness),
                 ref changed);
             float step = LineLength / DashCount;
             for (int d = 0; d < DashCount; d++)
             {
                 var position = new Vector2(-LineLength * 0.5f + step * (d + 0.5f), 0f);
-                UIBuilderShapes.EnsureImage(dashes, $"Dash_{d + 1}", position, new Vector2(step * DashFill, DashThickness), null,
-                    fs.dashColor, false, true, ref changed);
+                Image dash = UIBuilderShapes.EnsureImage(dashes, $"Dash_{d + 1}", position, new Vector2(step * DashFill, DashThickness),
+                    null, fs.dashColor, false, true, ref changed);
+                UIBuilderKit.SetIfDifferent(ref changed, dash.raycastTarget, false, v => dash.raycastTarget = v);
+                Outline outline = UIBuilderKit.EnsureComponent<Outline>(dash.gameObject, ref changed);
+                UIBuilderKit.SetIfDifferent(ref changed, outline.effectColor, Color.white, v => outline.effectColor = v);
+                UIBuilderKit.SetIfDifferent(ref changed, outline.effectDistance, Vector2.one * DashOutline,
+                    v => outline.effectDistance = v);
+                UIBuilderKit.SetIfDifferent(ref changed, outline.useGraphicAlpha, false, v => outline.useGraphicAlpha = v);
             }
 
             Image cut = UIBuilderShapes.EnsureImage(tf, "Cut", Vector2.zero, new Vector2(LineLength, CutThickness), extra.Solid,
@@ -536,14 +757,17 @@ namespace CutiePie.UI.Editor
             var so = new SerializedObject(line);
             UIBuilderKit.EnsureReference(so, "dashes", dashes.gameObject, ref changed);
             UIBuilderKit.EnsureReference(so, "cut", cut, ref changed);
+            UIBuilderKit.EnsureReference(so, "guide", guide != tf ? guide : null, ref changed);
             so.ApplyModifiedPropertiesWithoutUndo();
             return line;
         }
 
-        // Kekle aynı merkezde görünmez kaydırma alanı + parmağı izleyen bıçak (kapalı kaydedilir; yerini ve açısını oyun sürer).
-        private static CakeSwipeArea EnsureSwipeArea(RectTransform group, CakeFinishSettings fs, ExtraSprites extra, ref bool changed)
+        // Üst elipsle aynı merkezde görünmez kaydırma alanı + parmağı izleyen bıçak (kapalı kaydedilir; yerini ve açısını oyun
+        // sürer). Panel dilimleme başında alanı elipsin gerçek merkezine yeniden taşır.
+        private static CakeSwipeArea EnsureSwipeArea(RectTransform group, CakeFinishSettings fs, ExtraSprites extra, Vector2 center,
+            ref bool changed)
         {
-            RectTransform tf = UIBuilderKit.EnsureRectChild(group, "SwipeArea", CakePosition, SwipeAreaSize, ref changed);
+            RectTransform tf = UIBuilderKit.EnsureRectChild(group, "SwipeArea", center, SwipeAreaSize, ref changed);
             if (tf.GetComponent<Image>() == null)
             {
                 Image hit = tf.gameObject.AddComponent<Image>();

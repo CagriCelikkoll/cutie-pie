@@ -19,15 +19,16 @@ namespace CutiePie.UI
         [Tooltip("Yer tutucu bıçağın rengi.")]
         public Color knifeColor = new Color(0.62f, 0.66f, 0.72f, 1f);
 
+        [Tooltip("Çizgilerin ekrandaki açıları (derece; 0 yatay, 90 dik), çizgi sırasıyla. Uçlar pastanın üst elipsinin " +
+                 "kenarında biter. Eksik kalan çizgi açısını eşit aralıkla alır.")]
+        public float[] cutAngles = { 0f, 90f, 35f, -35f };
+
         [Header("Sürükle-kes (G26)")]
-        [Tooltip("Kaydırma en az kek çapının bu kadarı uzunlukta olmalı.")]
+        [Tooltip("Kaydırma en az çizginin kendi boyunun bu kadarı uzunlukta olmalı (kısa dik çizgide de kısa kaydırma yeter).")]
         [Range(0.1f, 1f)] public float minSwipeRatio = 0.6f;
 
-        [Tooltip("Kaydırma, kek merkezine en fazla kek yarıçapının bu kadarı uzaktan geçebilir.")]
+        [Tooltip("Kaydırma, üst elipsin merkezine en fazla elipsin yatay yarıçapının bu kadarı uzaktan geçebilir.")]
         [Range(0f, 1f)] public float maxCenterDistanceRatio = 0.5f;
-
-        [Tooltip("Kaydırmanın açısı çizgiden en fazla bu kadar sapabilir (derece, yön fark etmez).")]
-        [Range(1f, 45f)] public float maxSwipeAngle = 25f;
 
         [Tooltip("Kesilince pastanın sallanma süresi (sn) ve en büyük açısı (derece).")]
         [Min(0.01f)] public float shakeDuration = 0.3f;

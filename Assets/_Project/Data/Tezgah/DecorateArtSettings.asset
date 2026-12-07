@@ -1,0 +1,115 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e3ba460dbe215054c96f2a50a2d0c24a, type: 3}
+  m_Name: DecorateArtSettings
+  m_EditorClassIdentifier: 
+  artSize: {x: 1520, y: 1384}
+  stand: {fileID: 21300000, guid: be6eb34db1fb3184d80b02b281ee2c07, type: 3}
+  topSurfaceMin: {x: 0.11, y: 0.75}
+  topSurfaceMax: {x: 0.89, y: 0.935}
+  dropMargin: 0.08
+  bases:
+  - baseId: base_vanilla
+    body: {fileID: 21300000, guid: 83ecf8e278484e342b98211938bd5a57, type: 3}
+  - baseId: base_chocolate
+    body: {fileID: 21300000, guid: c84af6c6ca87467458a262ffae65e8bf, type: 3}
+  - baseId: base_strawberry
+    body: {fileID: 21300000, guid: bd1386046eb5feb499f99a3cdafae419, type: 3}
+  defaultBody: {fileID: 21300000, guid: 83ecf8e278484e342b98211938bd5a57, type: 3}
+  defaultTop: {fileID: 21300000, guid: a87fc98b816a8454e8d30610b9411615, type: 3}
+  creams:
+  - creamId: cream_white
+    nameKey: kitchen.decorate.cream.vanilla
+    icon: {fileID: 21300000, guid: 82cabe9aa754d81409dd60cf2df5ebf2, type: 3}
+    top: {fileID: 21300000, guid: a87fc98b816a8454e8d30610b9411615, type: 3}
+    rose: {fileID: 21300000, guid: e4e56ef23cad2b74c9ae9bb03e8570b5, type: 3}
+    bag: {fileID: 21300000, guid: d04944e798283284b8a08d9c40b44e05, type: 3}
+  - creamId: cream_pink
+    nameKey: kitchen.decorate.cream.strawberry
+    icon: {fileID: 21300000, guid: d5ed3e3b721e6d241a6fd228894ad689, type: 3}
+    top: {fileID: 21300000, guid: 594971a98b0bcee4da29053a2d1a8822, type: 3}
+    rose: {fileID: 21300000, guid: 37eba54bd37abe144b797df87c60ce59, type: 3}
+    bag: {fileID: 21300000, guid: a369a3828774c8e47b23e77b2c642ae2, type: 3}
+  - creamId: cream_chocolate
+    nameKey: kitchen.decorate.cream.chocolate
+    icon: {fileID: 21300000, guid: 6ace15640cf442d46883099027c2086c, type: 3}
+    top: {fileID: 21300000, guid: 7b8bba43ace119a4b8425c322f0b3eb8, type: 3}
+    rose: {fileID: 21300000, guid: 2ed443990e2a8eb4ca60ed4851d5f845, type: 3}
+    bag: {fileID: 21300000, guid: a4889af595300414ba7660f7e88e55d9, type: 3}
+  - creamId: cream_yellow
+    nameKey: kitchen.decorate.cream.lemon
+    icon: {fileID: 21300000, guid: 992f6cee73e03de4a8a226fef171e2e7, type: 3}
+    top: {fileID: 21300000, guid: 0d9e87ae4d9da1844b6a2bdac210368c, type: 3}
+    rose: {fileID: 21300000, guid: 35777dd2f9461b543b9184677c32be87, type: 3}
+    bag: {fileID: 21300000, guid: 5aeb3a3aaa0fdae46993aef2eabf6552, type: 3}
+  - creamId: cream_blue
+    nameKey: kitchen.decorate.cream.blueberry
+    icon: {fileID: 21300000, guid: 76531b5495a4a0d4aba07637b0fafc3b, type: 3}
+    top: {fileID: 21300000, guid: 25ab3b5cd460907468cb2f6f10252fec, type: 3}
+    rose: {fileID: 21300000, guid: 87d8b47789eff9a4aa8b6ee20bfc21af, type: 3}
+    bag: {fileID: 21300000, guid: 3c5481183665100428fd2bc23dcbfeef, type: 3}
+  decorations:
+  - id: visual_sprinkles
+    part: {fileID: 0}
+    nameKey: kitchen.decorate.deco.sprinkles
+    icon: {fileID: 21300000, guid: 330b46d7b2038874e9cb6adb50c52cac, type: 3}
+    onCake: {fileID: 21300000, guid: b183840ce50dbc64f9e55cf4888dc5a5, type: 3}
+    scaleOnCake: 0.55
+    pivotY: 0.5
+  - id: visual_chocolate
+    part: {fileID: 0}
+    nameKey: kitchen.decorate.deco.chocolate
+    icon: {fileID: 21300000, guid: caee6400f92aec6499d97359b9a45c53, type: 3}
+    onCake: {fileID: 0}
+    scaleOnCake: 0.5
+    pivotY: 0.3
+  - id: visual_strawberry
+    part: {fileID: 0}
+    nameKey: kitchen.decorate.deco.strawberry
+    icon: {fileID: 21300000, guid: ca1416772726ce84d84a618f1408068e, type: 3}
+    onCake: {fileID: 0}
+    scaleOnCake: 0.45
+    pivotY: 0.15
+  - id: visual_blueberry
+    part: {fileID: 0}
+    nameKey: kitchen.decorate.deco.blueberry
+    icon: {fileID: 21300000, guid: 3f178d4544d5be44f98502701924b798, type: 3}
+    onCake: {fileID: 0}
+    scaleOnCake: 0.4
+    pivotY: 0.35
+  - id: deco_heart
+    part: {fileID: 11400000, guid: f80f0a797d09e214ca5eb5218895f63f, type: 2}
+    nameKey: kitchen.decorate.deco.heart
+    icon: {fileID: 21300000, guid: 63fd2b2fdb659974d96d2cbff0ca7d39, type: 3}
+    onCake: {fileID: 0}
+    scaleOnCake: 0.5
+    pivotY: 0.2
+  - id: deco_cherry
+    part: {fileID: 11400000, guid: 364390e63de7f1746ab4df94e3ff773b, type: 2}
+    nameKey: kitchen.decorate.deco.cherry
+    icon: {fileID: 21300000, guid: 6619aebae289a6e43b660b2240f4013e, type: 3}
+    onCake: {fileID: 0}
+    scaleOnCake: 0.42
+    pivotY: 0.12
+  - id: deco_candle
+    part: {fileID: 11400000, guid: d33ca5f89286ab04a8137d886be20c9d, type: 2}
+    nameKey: kitchen.decorate.deco.candle
+    icon: {fileID: 21300000, guid: 1e22e441e2eb9f44cb92c899afcf3463, type: 3}
+    onCake: {fileID: 0}
+    scaleOnCake: 0.6
+    pivotY: 0.05
+  coverIcon: {fileID: 21300000, guid: 9768d1d7980778745a2446a3e134dc06, type: 3}
+  pipeIcon: {fileID: 21300000, guid: adaffa8ecd44d524f8fdf13d3e33c5ea, type: 3}
+  undoIcon: {fileID: 21300000, guid: fe872ad8611e79e45862218827e307a0, type: 3}
+  spatula: {fileID: 21300000, guid: 2510ba28e3f8aab4c84b267387f83db2, type: 3}
+  roseGhost: {fileID: 21300000, guid: a8690b26cbbdc4d4b8f5ae3ebd478c0b, type: 3}
+  background: {fileID: 21300000, guid: d1cf9ebda90c6e447a3a6f14d7147824, type: 3}
