@@ -17,6 +17,9 @@ namespace CutiePie.UI.Editor
         public const string Mutfak = "Assets/_Project/Art/Cizim/Mutfak/";
         public const string Ui = "Assets/_Project/Art/Cizim/Giris/ui/";
 
+        // G28 süsleme ekranı (yandan görünüm) çizimleri.
+        public const string Susle = "Assets/_Project/Art/Cizim/Susle/";
+
         // Giris/yerlesim.json ui_9slice notu: 4x çizilmiş parçalar için Image.pixelsPerUnitMultiplier.
         private const float UiPixelsPerUnitMultiplier = 2.67f;
 
@@ -40,6 +43,8 @@ namespace CutiePie.UI.Editor
         public static Sprite Kitchen(string name) => Load(Mutfak + name + ".png");
 
         public static Sprite UiSprite(string name) => Load(Ui + name + ".png");
+
+        public static Sprite SusleSprite(string name) => Load(Susle + name + ".png");
 
         private static Sprite Load(string path)
         {
@@ -165,6 +170,33 @@ namespace CutiePie.UI.Editor
             UIBuilderShapes.EnsureVector2(so, "designSize", DesignSize, ref changed);
             UIBuilderShapes.EnsureVector2(so, "focus", focus, ref changed);
             so.ApplyModifiedPropertiesWithoutUndo();
+            return true;
+        }
+
+        /// <summary>
+        /// Görselde builder'ın eskiden taktığı çizim (from) duruyorsa yenisiyle (to) değiştirir; elle takılmış başka çizime
+        /// dokunmaz. Değiştirildiyse ya da zaten yenisi takılıysa true.
+        /// </summary>
+        public static bool Swap(Image image, Sprite from, Sprite to, ref bool changed)
+        {
+            if (image == null || to == null)
+            {
+                return false;
+            }
+
+            if (image.sprite == to)
+            {
+                return true;
+            }
+
+            if (from == null || image.sprite != from)
+            {
+                return false;
+            }
+
+            image.sprite = to;
+            image.color = Color.white;
+            changed = true;
             return true;
         }
 
