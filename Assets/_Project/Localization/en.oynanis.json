@@ -73,7 +73,7 @@
     { "key": "order.result.percent", "value": "{0}%" },
     { "key": "order.result.gold", "value": "Gold" },
     { "key": "order.result.tip", "value": "Tip" },
-    { "key": "order.result.continue", "value": "Back to orders" },
+    { "key": "order.result.continue", "value": "Back to kitchen" },
     { "key": "kitchen.cabinet.title", "value": "CAKE CABINET" },
     { "key": "kitchen.cabinet.ask", "value": "Which cake shall we make?" },
     { "key": "kitchen.cabinet.slices", "value": "{0} slices" },

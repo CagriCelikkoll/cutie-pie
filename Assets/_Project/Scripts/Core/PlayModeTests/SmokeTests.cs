@@ -56,6 +56,12 @@ namespace CutiePie.PlayModeTests
         public IEnumerator OrdersToggleAndBadge() => Run(nameof(OrdersToggleAndBadge));
 
         [UnityTest]
+        public IEnumerator KitchenBackFlow() => Run(nameof(KitchenBackFlow));
+
+        [UnityTest]
+        public IEnumerator OrderResultBackToKitchen() => Run(nameof(OrderResultBackToKitchen));
+
+        [UnityTest]
         public IEnumerator RestartKeepsReadyBatch() => Run(nameof(RestartKeepsReadyBatch));
 
         [UnityTest]

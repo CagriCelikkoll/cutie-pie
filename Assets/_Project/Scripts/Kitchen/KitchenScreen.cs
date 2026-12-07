@@ -14,6 +14,13 @@ namespace CutiePie.Kitchen
     /// - "Siparişler" butonu sipariş panosunu (ve arkasındaki tıklama kesen zemini) açıp kapatır.
     /// Üst bar (geri, altın, Siparişler) dolapta ve pano açıkken görünür; tezgâh ya da Süsle/Dilimle açıkken gizlenir
     /// (o ekranların kendi üst barı vardır).
+    /// Çıkış kuralı: mutfakta hangi ekrandan, hangi yoldan (geri, tamamlama, iptal, kapatma) çıkılırsa çıkılsın Pasta Dolabı'na
+    /// dönülür; Shop'a yalnızca dolap açıkken üst barın Geri butonu götürür.
+    /// - Tezgâh Cancelled / BakingStarted ve Süsle/Dilimle Closed → dolap.
+    /// - Pano açıkken üst bar Geri → pano (ve içindeki CakeBuilder) kapanır, dolap.
+    /// - Özel sipariş sonuç ekranındaki "Mutfağa dön" (OrderResultView.ContinueClicked) → CakeBuilder ve pano kapanır, dolap.
+    ///   CakeBuilder'ın taban adımındaki Geri ise panoya döner (yalnızca CakeBuilder.Closed; pano açık kalır).
+    /// - İstisna: tezgâhta kilitli fırından açılan Geliştirmeler mağazası kapanınca tezgâha dönülür (yarım tarif korunur).
     /// Canvas sırası sahnededir: zemin 0, dolap/tezgâh 5, süsle 6, pano zemini 10, pano 11, üst bar 12, CakeBuilder 13, mağaza 20.
     /// </summary>
     public class KitchenScreen : MonoBehaviour
@@ -45,6 +52,9 @@ namespace CutiePie.Kitchen
         /// <summary>Sipariş panosu açık mı.</summary>
         public bool OrdersOpen => orderBoard != null && orderBoard.gameObject.activeSelf;
 
+        // Panonun içindeki CakeBuilder'ın sonuç kartı (oynanış prefab'ı; sahneye ayrı alan eklememek için Awake'te bulunur).
+        private OrderResultView orderResult;
+
         // ------------------------------------------------------------------ Yaşam döngüsü
 
         private void Awake()
@@ -58,6 +68,12 @@ namespace CutiePie.Kitchen
             LogIfMissing(upgradesPanel, nameof(upgradesPanel));
             LogIfMissing(orderBoard, nameof(orderBoard));
             LogIfMissing(ordersBackdrop, nameof(ordersBackdrop));
+
+            if (orderBoard != null)
+            {
+                orderResult = orderBoard.GetComponentInChildren<OrderResultView>(true);
+                LogIfMissing(orderResult, nameof(OrderResultView));
+            }
         }
 
         private void OnEnable()
@@ -82,6 +98,11 @@ namespace CutiePie.Kitchen
                 counter.BakingStarted += HandleCounterClosed;
                 counter.Cancelled += HandleCounterClosed;
                 counter.UnlockRequested += HandleUnlockRequested;
+            }
+
+            if (orderResult != null)
+            {
+                orderResult.ContinueClicked += HandleOrderResultContinue;
             }
 
             if (finish != null)
@@ -113,6 +134,11 @@ namespace CutiePie.Kitchen
                 counter.BakingStarted -= HandleCounterClosed;
                 counter.Cancelled -= HandleCounterClosed;
                 counter.UnlockRequested -= HandleUnlockRequested;
+            }
+
+            if (orderResult != null)
+            {
+                orderResult.ContinueClicked -= HandleOrderResultContinue;
             }
 
             if (finish != null)
@@ -220,6 +246,10 @@ namespace CutiePie.Kitchen
 
         private void ToggleOrders() => SetOrdersOpen(!OrdersOpen);
 
+        // Tamamlanan siparişin sonuç ekranından "Mutfağa dön": CakeBuilder da kendi Close'unu çağırır (ikinci çağrı etkisizdir);
+        // pano kapanır ve dolap görünür kalır. Taban adımındaki Geri bu olayı yayınlamaz, panoya döner.
+        private void HandleOrderResultContinue() => SetOrdersOpen(false);
+
         /// <summary>Sipariş panosunu açar / kapatır. Kapanırken yapım ekranı da kapanır (taslak korunur).</summary>
         public void SetOrdersOpen(bool open)
         {
@@ -248,8 +278,21 @@ namespace CutiePie.Kitchen
 
         // ------------------------------------------------------------------ Geri
 
+        // Shop'a yalnızca dolaptan çıkılır; pano açıksa önce pano kapanır (dolapta kalınır).
         private void HandleBack()
         {
+            if (OrdersOpen)
+            {
+                SetOrdersOpen(false);
+                return;
+            }
+
+            // Üst bar tezgâh ve Süsle/Dilimle açıkken gizlidir; yine de bir yolla basılırsa mutfaktan çıkılmaz.
+            if ((counter != null && counter.IsVisible) || (finish != null && finish.IsVisible))
+            {
+                return;
+            }
+
             // GameManager Boot'ta yaşar; sahnede doğrudan bağlanamadığı için buradan çağrılır.
             if (GameManager.Instance != null)
             {
