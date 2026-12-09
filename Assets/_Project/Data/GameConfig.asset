@@ -21,9 +21,8 @@ MonoBehaviour:
   upgrades:
   - {fileID: 11400000, guid: 0693e6a6df0285d4ab2072fe81cc33a2, type: 2}
   - {fileID: 11400000, guid: 42ddaef7659373c4cb362d49930dec1f, type: 2}
-  - {fileID: 11400000, guid: 9ccbd07ff7db57944bacf15550ac0696, type: 2}
-  - {fileID: 11400000, guid: f99df7827072b054894abfff902962f1, type: 2}
   - {fileID: 11400000, guid: 575f9fe29c3dd974ca356b0c7ed1635c, type: 2}
+  - {fileID: 11400000, guid: c60016b18c7900c4493f5ea8515d016e, type: 2}
   kitchen: {fileID: 11400000, guid: 95a0e416e1a86bf42b3c9bfe4568775b, type: 2}
   saveFileName: save.json
   saveTempFileName: save.json.tmp

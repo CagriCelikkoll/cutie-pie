@@ -7,6 +7,7 @@ using CutiePie.Core.Data;
 using CutiePie.Core.Shop;
 using CutiePie.Kitchen;
 using CutiePie.UI;
+using CutiePie.Upgrades;
 using NUnit.Framework;
 using TMPro;
 using UnityEngine;
@@ -229,18 +230,20 @@ namespace CutiePie.Core.Editor.PlayModeScenarios
             RecipeData recipe = SmokeTestContext.Recipe(0);
             string product = recipe.product.id;
             int capacity = Game.Stock.GetCapacity(product);
-            Assert.AreEqual(16, capacity);
+            int batch = recipe.slicesPerBatch;
+            Assert.AreEqual(18, capacity, "v1 taban dolap kapasitesi 18 (geliştirmesiz).");
+            const int expectedLost = 4;
 
             var lost = new List<int>();
             Action<string, int> onOverflow = (id, amount) => lost.Add(amount);
             GameEvents.StockOverflow += onOverflow;
             _cleanup = () => GameEvents.StockOverflow -= onOverflow;
 
-            SetStock(product, 12);
+            SetStock(product, capacity - batch + expectedLost);
             yield return BakeReady(recipe);
             Assert.IsTrue(Game.Ovens.Collect(0));
             Assert.AreEqual(capacity, Game.Stock.Get(product));
-            CollectionAssert.AreEqual(new[] { 4 }, lost);
+            CollectionAssert.AreEqual(new[] { expectedLost }, lost);
 
             var cabinet = SmokeTestContext.Find<CakeCabinetPanel>();
             yield return null;
@@ -255,8 +258,68 @@ namespace CutiePie.Core.Editor.PlayModeScenarios
             yield return BakeReady(recipe);
             Assert.IsTrue(Game.Ovens.Collect(0));
             Assert.AreEqual(capacity, Game.Stock.Get(product));
-            CollectionAssert.AreEqual(new[] { 8 }, lost);
+            CollectionAssert.AreEqual(new[] { batch }, lost);
             Assert.AreEqual(OvenState.Empty, Game.Ovens.GetState(0));
+        }
+
+        // Dolap Kapasitesi: 18 → 27 → 36. Açık dolabın "Dolu" etiketi satın almayla (NotifyCapacityChanged) hemen yenilenir.
+        // İçecek Makinesi ve Garson panelde yoktur; kayıttaki seviyeleri korunur. Ek Fırın odaklanması çalışır.
+        private static IEnumerator CabinetCapacityUpgrade()
+        {
+            yield return OpenKitchen();
+            RecipeData recipe = SmokeTestContext.Recipe(0);
+            string product = recipe.product.id;
+            var cabinet = SmokeTestContext.Find<CakeCabinetPanel>();
+            var makeButton = SmokeTestContext.Ref<Button>(cabinet, "makeButton");
+            SaveSystem.Instance.SetUpgradeLevel(UpgradeIds.Waiter, 2);
+            SaveSystem.Instance.SetUpgradeLevel(UpgradeIds.AutoDrink, 1);
+
+            // Panelde yalnızca v1 geliştirmeleri; Mutfak'tan Ek Fırın'a odaklanarak açılış bozulmamış.
+            var panel = SmokeTestContext.Ref<UpgradesPanel>(Screen, "upgradesPanel");
+            panel.Open(UpgradeIds.ExtraOven);
+            yield return null;
+            Assert.IsTrue(panel.IsOpen);
+            string[] shown = panel.GetComponentsInChildren<UpgradeCard>(true).Select(c => c.Data != null ? c.Data.id : null).ToArray();
+            CollectionAssert.AreEquivalent(
+                new[] { UpgradeIds.ExtraTable, UpgradeIds.ReadyTray, UpgradeIds.ExtraOven, UpgradeIds.CabinetCapacity }, shown);
+            panel.Close();
+            yield return null;
+
+            int capacity = Game.Stock.GetCapacity(product);
+            Assert.AreEqual(18, capacity);
+            SetStock(product, capacity);
+            yield return null;
+            CakeCabinetCard card = Card(recipe.id);
+            SmokeTestContext.Click(card, "button");
+            Assert.IsTrue(card.IsFull, "18 dilimde kart 'Dolu' değil.");
+            Assert.IsFalse(makeButton.IsInteractable());
+
+            int goldBefore = EconomyManager.Instance.Get(CurrencyType.Gold);
+            EconomyManager.Instance.Add(CurrencyType.Gold, 150 + 300);
+            Assert.AreEqual(150, Game.Upgrades.GetNextPrice(UpgradeIds.CabinetCapacity));
+            Assert.IsTrue(Game.Upgrades.TryPurchase(UpgradeIds.CabinetCapacity));
+            Assert.AreEqual(27, Game.Stock.GetCapacity(product));
+            Assert.IsFalse(card.IsFull, "Kapasite 27 olunca açık dolapta 'Dolu' kalkmadı.");
+            Assert.IsTrue(makeButton.IsInteractable(), "Kapasite artınca Yap butonu açılmadı.");
+
+            SetStock(product, 27);
+            Assert.IsTrue(card.IsFull);
+            Assert.AreEqual(300, Game.Upgrades.GetNextPrice(UpgradeIds.CabinetCapacity));
+            Assert.IsTrue(Game.Upgrades.TryPurchase(UpgradeIds.CabinetCapacity));
+            Assert.AreEqual(36, Game.Stock.GetCapacity(product));
+            Assert.IsFalse(card.IsFull);
+            Assert.AreEqual(UpgradeManager.NoPrice, Game.Upgrades.GetNextPrice(UpgradeIds.CabinetCapacity));
+            Assert.AreEqual(goldBefore, EconomyManager.Instance.Get(CurrencyType.Gold), "İki seviye toplam 450 altın tutmalı.");
+            yield return SmokeScreenshots.Capture("dolap_kapasite_36");
+
+            // Kapat-aç: alınan seviye ve gizli geliştirmelerin kayıttaki seviyeleri durur.
+            Assert.IsTrue(SaveSystem.Instance.Save());
+            yield return SmokeTestContext.Shutdown();
+            yield return SmokeTestContext.Boot();
+            Assert.AreEqual(2, Game.Upgrades.GetLevel(UpgradeIds.CabinetCapacity));
+            Assert.AreEqual(36, Game.Stock.GetCapacity(product));
+            Assert.AreEqual(2, SaveSystem.Instance.GetUpgradeLevel(UpgradeIds.Waiter));
+            Assert.AreEqual(1, SaveSystem.Instance.GetUpgradeLevel(UpgradeIds.AutoDrink));
         }
 
         // ------------------------------------------------------------------ 5: siparişler

@@ -53,6 +53,9 @@ namespace CutiePie.PlayModeTests
         public IEnumerator CapacityOverflow() => Run(nameof(CapacityOverflow));
 
         [UnityTest]
+        public IEnumerator CabinetCapacityUpgrade() => Run(nameof(CabinetCapacityUpgrade));
+
+        [UnityTest]
         public IEnumerator OrdersToggleAndBadge() => Run(nameof(OrdersToggleAndBadge));
 
         [UnityTest]

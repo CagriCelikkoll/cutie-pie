@@ -1,4 +1,6 @@
 using CutiePie.Core.Data;
+using CutiePie.Upgrades;
+using UnityEngine;
 
 namespace CutiePie.Core
 {
@@ -6,17 +8,20 @@ namespace CutiePie.Core
     /// Salon ile Mutfak'ın ortak pasta stoğu (dilim). Erişim: GameManager.Instance.Stock.
     /// Stoğu kendisi tutmaz; tek kaynak SaveSystem'dir. Her değişimde GameEvents.StockChanged yayınlanır.
     /// İçecekler stoklu değildir; stokta olmayan ürün için Get 0 döner.
-    /// Pasta dolabının ürün başına kapasitesi vardır (KitchenSettings.cabinetCapacityPerProduct): Add kapasitede kırpar,
-    /// taşan dilimler kaybolur ve GameEvents.StockOverflow ile bildirilir. Kapasiteyi aşmış eski stok budanmaz.
+    /// Pasta dolabının ürün başına kapasitesi vardır (KitchenSettings.cabinetCapacityPerProduct + cabinet_capacity geliştirmesi):
+    /// Add kapasitede kırpar, taşan dilimler kaybolur ve GameEvents.StockOverflow ile bildirilir. Kapasiteyi aşmış eski stok budanmaz.
     /// </summary>
     public class StockManager
     {
         private readonly KitchenSettings _settings;
+        private readonly UpgradeManager _upgrades;
 
         /// <param name="settings">Kapasite buradan okunur; null ise (veya değer 0 ise) kapasite sınırı yoktur.</param>
-        public StockManager(KitchenSettings settings)
+        /// <param name="upgrades">Dolap Kapasitesi geliştirmesi buradan okunur; null ise yalnızca taban kapasite kullanılır.</param>
+        public StockManager(KitchenSettings settings, UpgradeManager upgrades = null)
         {
             _settings = settings;
+            _upgrades = upgrades;
         }
 
         /// <summary>Ürünün mevcut dilim sayısı; bilinmeyen ürün veya kayıt yüklenmemişse 0.</summary>
@@ -27,10 +32,43 @@ namespace CutiePie.Core
         }
 
         /// <summary>
-        /// Ürünün dolap kapasitesi (dilim). v1'de tüm pastalar için KitchenSettings.cabinetCapacityPerProduct.
-        /// 0: sınır yok (ayar atanmamış).
+        /// Ürünün dolap kapasitesi (dilim). v1'de tüm pastalar için aynı: KitchenSettings.cabinetCapacityPerProduct +
+        /// cabinet_capacity etki değeri (seviyedeki toplam ek dilim; alınmamışsa 0). 0: sınır yok (ayar atanmamış).
         /// </summary>
-        public int GetCapacity(string productId) => _settings != null ? _settings.cabinetCapacityPerProduct : 0;
+        public int GetCapacity(string productId)
+        {
+            if (_settings == null || _settings.cabinetCapacityPerProduct <= 0)
+            {
+                return 0;
+            }
+
+            int extra = _upgrades != null && _upgrades.TryGetEffect(UpgradeIds.CabinetCapacity, out float effect)
+                ? Mathf.Max(0, Mathf.RoundToInt(effect))
+                : 0;
+            return _settings.cabinetCapacityPerProduct + extra;
+        }
+
+        /// <summary>
+        /// Kapasite değişti (Dolap Kapasitesi alındı): tariflerdeki her pasta için mevcut stokla GameEvents.StockChanged
+        /// yayınlanır. Stok aynıdır; dinleyenler (ör. dolabın "Dolu" etiketi) kapasiteyi yeniden hesaplar. Yeni olay gerekmez.
+        /// </summary>
+        public void NotifyCapacityChanged()
+        {
+            if (_settings == null || _settings.recipes == null || SaveSystem.Instance == null)
+            {
+                return;
+            }
+
+            var notified = new System.Collections.Generic.HashSet<string>();
+            foreach (RecipeData recipe in _settings.recipes)
+            {
+                string productId = recipe != null && recipe.product != null ? recipe.product.id : null;
+                if (!string.IsNullOrEmpty(productId) && notified.Add(productId))
+                {
+                    GameEvents.RaiseStockChanged(productId, Get(productId));
+                }
+            }
+        }
 
         /// <summary>Stok kapasiteye ulaştı mı (ya da aştı mı). Kapasite sınırı yoksa her zaman false.</summary>
         public bool IsFull(string productId)

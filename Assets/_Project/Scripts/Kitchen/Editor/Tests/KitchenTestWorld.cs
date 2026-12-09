@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using CutiePie.Core;
 using CutiePie.Core.Data;
+using CutiePie.Upgrades;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
@@ -28,6 +29,9 @@ namespace CutiePie.Kitchen.Editor.Tests
         public RecipeData Recipe { get; }
         public GameConfig Config { get; }
         public SaveSystem Save { get; private set; }
+
+        /// <summary>Geliştirmeler; SetUpgrades ile verilmezse null (StockManager yalnızca taban kapasiteyi kullanır).</summary>
+        public UpgradeManager Upgrades { get; private set; }
         public StockManager Stock { get; private set; }
         public OvenService Ovens { get; private set; }
 
@@ -85,6 +89,16 @@ namespace CutiePie.Kitchen.Editor.Tests
             GameEvents.StockOverflow += HandleStockOverflow;
         }
 
+        /// <summary>Geliştirmeleri verir (Load/LoadWith'dan önce çağrılır; servisler yüklenirken bunlarla kurulur).</summary>
+        public void SetUpgrades(params UpgradeData[] upgrades)
+        {
+            Config.upgrades = upgrades;
+            Upgrades = new UpgradeManager(upgrades);
+        }
+
+        /// <summary>Test için ScriptableObject üretir; Dispose'da silinir.</summary>
+        public T CreateAsset<T>() where T : ScriptableObject => Create<T>();
+
         /// <summary>Kaydı JSON'dan yükler (diskteki kayıt gibi doğrulanır ve göç ettirilir), servisleri kurar.</summary>
         public bool Load(string json)
         {
@@ -96,7 +110,8 @@ namespace CutiePie.Kitchen.Editor.Tests
                 return false;
             }
 
-            Stock = new StockManager(Settings);
+            Stock = new StockManager(Settings, Upgrades);
+            // Fırın sayısı sabit kalsın (extra_oven yok): OvenService geliştirmesiz kurulur.
             Ovens = new OvenService(Settings, Stock, null, null);
             Ovens.Initialize();
             return true;
