@@ -32,6 +32,12 @@ namespace CutiePie.Core
         /// <summary>Ortak pasta stoğu. Kullanım: GameManager.Instance.Stock.TryTake("id", 1).</summary>
         public StockManager Stock { get; private set; }
 
+        /// <summary>
+        /// Android geri tuşu (Escape). Ekranlar IBackHandler olarak OnEnable'da Back.Register(this), OnDisable'da
+        /// Back.Unregister(this) yapar; en son kaydolan önce sorulur.
+        /// </summary>
+        public BackService Back { get; private set; }
+
         /// <summary>Fırın servisi. Kullanım: GameManager.Instance.Ovens.StartBake(0, "recipeId").</summary>
         public IOvenService Ovens { get; private set; }
 
@@ -61,6 +67,8 @@ namespace CutiePie.Core
 
             // Kayıt henüz yüklenmedi: geçici olarak defaultLanguage; asıl dil Start'ta ApplyStartupLanguage ile seçilir.
             Localization = new LocalizationService(config.languages, config.defaultLanguage);
+
+            Back = new BackService();
 
             Upgrades = new UpgradeManager(config.upgrades);
 
@@ -118,6 +126,7 @@ namespace CutiePie.Core
         // Fırın ve pano süreleri UTC zaman damgasıyla hesaplanır (timeScale'den etkilenmez); burada yalnızca dolma kontrol edilir.
         private void Update()
         {
+            Back?.Tick();
             _ovenService?.Tick();
             _orderService?.Tick();
         }
