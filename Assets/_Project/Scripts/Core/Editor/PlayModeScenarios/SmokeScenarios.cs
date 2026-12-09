@@ -347,6 +347,10 @@ namespace CutiePie.Core.Editor.PlayModeScenarios
             var builder = SmokeTestContext.Find<CakeBuilder>();
             var resultView = SmokeTestContext.Find<OrderResultView>();
             CustomOrder order = Game.Orders.Board[0];
+            CustomOrderResult completed = null;
+            Action<CustomOrderResult> onCompleted = r => completed = r;
+            GameEvents.CustomOrderCompleted += onCompleted;
+            _cleanup = () => GameEvents.CustomOrderCompleted -= onCompleted;
 
             SmokeTestContext.Click(Screen, "ordersButton");
             yield return null;
@@ -359,14 +363,24 @@ namespace CutiePie.Core.Editor.PlayModeScenarios
             Assert.IsFalse(builder.IsOpen);
             Assert.IsTrue(Screen.OrdersOpen, "Taban adımındaki Geri panoyu da kapattı.");
 
-            // Fiş baştan sona yapılır: her adımda ilk seçenek, süs adımı boş geçilir; son adımda İleri = Onayla.
+            // Fiş baştan sona yapılır: Taban ve Kutu'da fişteki parça seçilir; Süsle'de üstü fişin kremasıyla kaplanıp fişin
+            // ilk süsü konur (İleri "üst kaplı + en az bir süs" ister). Son adımda İleri = Onayla.
             SmokeTestContext.Click(OrderCardFor(order.id), "button");
             yield return null;
+            var decorate = SmokeTestContext.Ref<CakeDecorateController>(builder, "decorateController");
             for (int guard = 0; builder.IsOpen && !resultView.IsOpen && guard < 8; guard++)
             {
-                if (builder.CurrentStep != CakeBuilder.Step.Decoration)
+                if (builder.CurrentStep == CakeBuilder.Step.Decorate)
                 {
-                    PartOption option = builder.GetComponentsInChildren<PartOption>().FirstOrDefault(o => o.IsAvailable);
+                    Assert.IsFalse(SmokeTestContext.Ref<Button>(builder, "nextButton").IsInteractable(),
+                        "Süslenmemiş pastada İleri açık.");
+                    decorate.ApplyPerfect(Part(order.target.creamId, CakePartType.Cream), TargetTopping(order.target));
+                }
+                else
+                {
+                    string wanted = builder.CurrentStep == CakeBuilder.Step.Box ? order.target.boxId : order.target.baseId;
+                    PartOption[] available = builder.GetComponentsInChildren<PartOption>().Where(o => o.IsAvailable).ToArray();
+                    PartOption option = available.FirstOrDefault(o => o.Part != null && o.Part.id == wanted) ?? available.FirstOrDefault();
                     Assert.IsNotNull(option, "Adımda seçenek yok: " + builder.CurrentStep);
                     SmokeTestContext.Click(option, "button");
                 }
@@ -377,6 +391,11 @@ namespace CutiePie.Core.Editor.PlayModeScenarios
 
             Assert.IsTrue(resultView.IsOpen, "Sonuç ekranı açılmadı.");
             Assert.IsFalse(Game.Orders.Board.Any(o => o.id == order.id), "Sipariş tamamlanmadı.");
+            Assert.IsNotNull(completed, "Tamamlanan siparişin sonucu yayınlanmadı.");
+            // Taban, krema ve kutu fiştekiyle aynı: benzerlik en az bu üçünün ağırlık payı kadar olmalı.
+            KitchenSettings k = Game.Config.kitchen;
+            float partsShare = (k.baseWeight + k.creamWeight + k.boxWeight) / (k.baseWeight + k.creamWeight + k.decorationWeight + k.boxWeight);
+            Assert.GreaterOrEqual(completed.similarity, partsShare - 0.01f, "Fişe uygun yapılan pastanın benzerliği düşük.");
 
             SmokeTestContext.Click(resultView, "continueButton");
             yield return null;
@@ -475,6 +494,26 @@ namespace CutiePie.Core.Editor.PlayModeScenarios
                 .FirstOrDefault(c => c.Recipe != null && c.Recipe.id == recipeId);
             Assert.IsNotNull(card, "Dolapta kart yok: " + recipeId);
             return card;
+        }
+
+        private static CakePartData Part(string id, CakePartType type)
+        {
+            CakePartData part = Game.Config.kitchen.cakeParts.FirstOrDefault(p => p != null && p.type == type && p.id == id);
+            Assert.IsNotNull(part, $"{type} parçası yok: {id}");
+            return part;
+        }
+
+        // Fişin ilk süsü; fişte süs yoksa (minDecorations 0) ilk süs parçası (İleri için en az bir süs gerekir).
+        private static CakePartData TargetTopping(CakeBuild target)
+        {
+            if (target.decorations != null && target.decorations.Count > 0)
+            {
+                return Part(target.decorations[0].decorationId, CakePartType.Decoration);
+            }
+
+            CakePartData first = Game.Config.kitchen.cakeParts.FirstOrDefault(p => p != null && p.type == CakePartType.Decoration);
+            Assert.IsNotNull(first, "Hiç süs parçası yok.");
+            return first;
         }
 
         private static OrderCard OrderCardFor(string orderId)
