@@ -17,5 +17,10 @@ namespace CutiePie.Upgrades
 
         /// <summary>Etki: fazladan açılan fırın sayısı (toplam). OvenService.Count bunu startingOvenCount'a ekler.</summary>
         public const string ExtraOven = "extra_oven";
+
+        /// <summary>
+        /// Etki: dolapta ürün başına fazladan dilim (toplam). StockManager.GetCapacity bunu cabinetCapacityPerProduct'a ekler.
+        /// </summary>
+        public const string CabinetCapacity = "cabinet_capacity";
     }
 }

@@ -31,6 +31,8 @@
     { "key": "kitchen.back_to_shop", "value": "Pastaneye dön" },
     { "key": "upgrade.extra_oven.name", "value": "Ek Fırın" },
     { "key": "upgrade.extra_oven.desc", "value": "Aynı anda daha çok pasta pişirmek için yeni bir fırın açar." },
+    { "key": "upgrade.cabinet_capacity.name", "value": "Dolap Kapasitesi" },
+    { "key": "upgrade.cabinet_capacity.desc", "value": "Pasta dolabı her pastadan daha çok dilim alır." },
     { "key": "ingredient.flour", "value": "Un" },
     { "key": "ingredient.sugar", "value": "Şeker" },
     { "key": "ingredient.egg", "value": "Yumurta" },

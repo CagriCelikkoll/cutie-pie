@@ -22,7 +22,7 @@ MonoBehaviour:
     amount: 8
   - product: {fileID: 11400000, guid: 0c4c9612b8ef1c94f854d507521ac51e, type: 2}
     amount: 8
-  cabinetCapacityPerProduct: 16
+  cabinetCapacityPerProduct: 18
   ingredients:
   - {fileID: 11400000, guid: a2f8638b0c8cbe246b35c507f6bb8d35, type: 2}
   - {fileID: 11400000, guid: cf932b7517b93344d915d486c93d8ef9, type: 2}

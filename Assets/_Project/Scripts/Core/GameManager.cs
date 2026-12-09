@@ -64,7 +64,10 @@ namespace CutiePie.Core
 
             Upgrades = new UpgradeManager(config.upgrades);
 
-            Stock = new StockManager(config.kitchen);
+            Stock = new StockManager(config.kitchen, Upgrades);
+
+            // Dolap Kapasitesi alınınca açık ekranlar (dolabın "Dolu" etiketi) yeni kapasiteyle yenilensin.
+            GameEvents.UpgradePurchased += HandleUpgradePurchased;
 
             _ovenService = new OvenService(config.kitchen, Stock, Ads, Upgrades);
             Ovens = _ovenService;
@@ -144,7 +147,16 @@ namespace CutiePie.Core
         {
             if (Instance == this)
             {
+                GameEvents.UpgradePurchased -= HandleUpgradePurchased;
                 Instance = null;
+            }
+        }
+
+        private void HandleUpgradePurchased(UpgradeData upgrade, int newLevel)
+        {
+            if (upgrade != null && upgrade.id == UpgradeIds.CabinetCapacity)
+            {
+                Stock?.NotifyCapacityChanged();
             }
         }
 
