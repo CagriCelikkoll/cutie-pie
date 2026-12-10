@@ -42,6 +42,32 @@ namespace CutiePie.Core.Editor.Tests
             Assert.AreEqual(0.5f, settings.horizontalAnchor, "Rozet pencere kutusunda ortalanmıyor.");
         }
 
+        // Geri tuşu: ShopScreen panelleri tanır; çıkış penceresi kapalı kaydedilir, Evet/Hayır onun içindedir ve en öndedir.
+        [Test]
+        public void Shop_BackKeyPanelsAndQuitDialog_AreWired()
+        {
+            EditorSceneManager.OpenScene(ShopPath, OpenSceneMode.Single);
+            var screen = Object.FindObjectOfType<ShopScreen>(true);
+            var so = new SerializedObject(screen);
+
+            Assert.AreEqual(Object.FindObjectOfType<UpgradesPanel>(true), so.FindProperty("upgradesPanel").objectReferenceValue);
+            Assert.AreEqual(Object.FindObjectOfType<SettingsPanel>(true), so.FindProperty("settingsPanel").objectReferenceValue);
+
+            var dialog = (GameObject)so.FindProperty("quitDialog").objectReferenceValue;
+            Assert.IsNotNull(dialog, "quitDialog bağlı değil.");
+            Assert.IsFalse(dialog.activeSelf, "Çıkış penceresi açık kaydedilmiş.");
+            Assert.AreEqual(screen.transform, dialog.transform.parent);
+            Assert.AreEqual(screen.transform.childCount - 1, dialog.transform.GetSiblingIndex(), "Çıkış penceresi en önde değil.");
+            Assert.IsTrue(dialog.GetComponent<Image>().raycastTarget, "Karartma tıklamayı kesmiyor.");
+
+            foreach (string field in new[] { "quitYesButton", "quitNoButton" })
+            {
+                var button = (Button)so.FindProperty(field).objectReferenceValue;
+                Assert.IsNotNull(button, $"ShopScreen.{field} bağlı değil.");
+                Assert.IsTrue(button.transform.IsChildOf(dialog.transform), field + " pencerenin içinde değil.");
+            }
+        }
+
         private static void AssertOpens(Transform canvas, string path, string panelType)
         {
             Transform found = canvas.Find(path);

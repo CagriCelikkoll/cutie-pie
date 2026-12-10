@@ -123,6 +123,42 @@ namespace CutiePie.Core
             GameEvents.RaiseMissesChanged(_misses, MaxMisses);
         }
 
+        /// <summary>
+        /// Round'u yarıda bırakır (Salon'daki Mola kartının "Çık" düğmesi bunu çağırır) ve Shop'a gider.
+        /// - Altın: yalnızca servis anında eklenen ödeme ve bahşiş korunur (EconomyManager onları zaten eklemiştir).
+        ///   Kombo farkı round sonunda eklendiği için yarıda bırakmada EKLENMEZ.
+        /// - Yıldız hesaplanmaz; RoundEnded yayınlanmaz, round sonu ekranı açılmaz; yeni GameEvents olayı yoktur.
+        /// - Time.timeScale 1'e döner (Mola kartı onu 0 yapmış olabilir); kayıt hemen yazılır (altın ve round içinde düşen stok).
+        /// Round sürmüyorsa hiçbir şey yapmaz ve false döner.
+        /// </summary>
+        public bool AbandonRound()
+        {
+            if (!IsRunning)
+            {
+                return false;
+            }
+
+            IsRunning = false;
+            CurrentStreak = 0;
+            Time.timeScale = 1f;
+
+            if (SaveSystem.Instance != null)
+            {
+                SaveSystem.Instance.Save();
+            }
+            else
+            {
+                Debug.LogError("[RoundManager] SaveSystem yok; yarıda bırakılan round kaydedilemedi.");
+            }
+
+            if (GameManager.Instance != null)
+            {
+                GameManager.Instance.GoToShop();
+            }
+
+            return true;
+        }
+
         private void HandleCustomerServed(CustomerInfo customer, int payment, int tip)
         {
             if (!IsRunning)

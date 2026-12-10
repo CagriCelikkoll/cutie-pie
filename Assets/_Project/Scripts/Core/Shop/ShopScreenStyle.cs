@@ -62,5 +62,42 @@ namespace CutiePie.Core.Shop
 
         [Tooltip("Panel zemini; yerlesim.json klasörüne göre yol (ör. ui/panel_krem.png).")]
         public string comingSoonBackground;
+
+        [Header("Çıkış penceresi (geri tuşu)")]
+        [Tooltip("Tam ekran karartma rengi (tıklamayı keser).")]
+        public Color quitBackdropColor;
+
+        [Tooltip("Panelin ortası (tasarım alanında, sol üstten).")]
+        public Vector2 quitPanelCenter;
+
+        public Vector2 quitPanelSize;
+
+        [Tooltip("Panel zemini; yerlesim.json klasörüne göre yol (ör. ui/panel_krem.png).")]
+        public string quitPanelBackground;
+
+        [Tooltip("Panelin iç kenar boşluğu (soru yazısı ve butonlar bunun içinde kalır).")]
+        [Min(0f)] public float quitPanelPadding;
+
+        [Tooltip("Soru yazısının rengi (kakao).")]
+        public Color quitTextColor;
+
+        [Min(1f)] public float quitFontSize;
+
+        public Vector2 quitButtonSize;
+
+        [Tooltip("İki buton arasındaki boşluk.")]
+        [Min(0f)] public float quitButtonSpacing;
+
+        [Min(1f)] public float quitButtonFontSize;
+
+        [Tooltip("Evet butonu zemini (ör. ui/buton_pembe.png) ve yazı rengi.")]
+        public string quitYesBackground;
+
+        public Color quitYesTextColor;
+
+        [Tooltip("Hayır butonu zemini (ör. ui/buton_mint.png) ve yazı rengi.")]
+        public string quitNoBackground;
+
+        public Color quitNoTextColor;
     }
 }

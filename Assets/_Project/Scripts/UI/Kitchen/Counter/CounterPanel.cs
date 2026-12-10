@@ -1230,6 +1230,29 @@ namespace CutiePie.UI
 
         private void HandleLeaveNo() => KitchenUIUtil.SetActive(leaveDialog, false);
 
+        /// <summary>
+        /// Android geri tuşu (KitchenScreen'in IBackHandler'ı çağırır): bırakma onayı açıksa "Hayır", değilse Geri butonu.
+        /// Tezgâh görünmüyorsa false (olay alttakine geçer); görünüyorsa her zaman true (geri tezgâhtan dışarı sızmaz).
+        /// </summary>
+        public bool HandleBack()
+        {
+            if (!IsVisible)
+            {
+                return false;
+            }
+
+            if (IsDialogOpen)
+            {
+                HandleLeaveNo();
+            }
+            else
+            {
+                HandleBackClicked();
+            }
+
+            return true;
+        }
+
         private void HandleLeaveYes()
         {
             if (stage == Stage.Baked)

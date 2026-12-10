@@ -65,6 +65,15 @@ namespace CutiePie.PlayModeTests
         public IEnumerator OrderResultBackToKitchen() => Run(nameof(OrderResultBackToKitchen));
 
         [UnityTest]
+        public IEnumerator KitchenBackKey() => Run(nameof(KitchenBackKey));
+
+        [UnityTest]
+        public IEnumerator ShopBackKey() => Run(nameof(ShopBackKey));
+
+        [UnityTest]
+        public IEnumerator SalonAbandonRound() => Run(nameof(SalonAbandonRound));
+
+        [UnityTest]
         public IEnumerator RestartKeepsReadyBatch() => Run(nameof(RestartKeepsReadyBatch));
 
         [UnityTest]

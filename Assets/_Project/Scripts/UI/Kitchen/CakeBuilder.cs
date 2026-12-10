@@ -146,7 +146,7 @@ namespace CutiePie.UI
                     this);
             }
 
-            AddListener(backButton, HandleBack);
+            AddListener(backButton, HandleBackClicked);
             AddListener(nextButton, HandleNext);
 
             if (decorateController != null)
@@ -165,7 +165,7 @@ namespace CutiePie.UI
 
         private void OnDestroy()
         {
-            RemoveListener(backButton, HandleBack);
+            RemoveListener(backButton, HandleBackClicked);
             RemoveListener(nextButton, HandleNext);
 
             if (decorateController != null)
@@ -516,7 +516,23 @@ namespace CutiePie.UI
 
         // ------------------------------------------------------------------ Butonlar
 
-        private void HandleBack()
+        /// <summary>
+        /// Android geri tuşu (KitchenScreen'in IBackHandler'ı çağırır): Geri butonuyla aynı (taban adımında panoya, diğer
+        /// adımlarda bir önceki adıma). Ekran kapalıysa false; açıksa her zaman true (onaylanırken Geri yok sayılır).
+        /// Sonuç kartı açıkken "Mutfağa dön" kararı KitchenScreen'dedir (pano da kapanır).
+        /// </summary>
+        public bool HandleBack()
+        {
+            if (!IsOpen)
+            {
+                return false;
+            }
+
+            HandleBackClicked();
+            return true;
+        }
+
+        private void HandleBackClicked()
         {
             if (completing || draft == null)
             {
