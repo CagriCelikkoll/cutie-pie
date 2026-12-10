@@ -1,0 +1,9 @@
+Kasenin içi (malzemeler eklendikçe)
+====================================
+Hepsi 870x120, kase_arka / hamur / kase_on ile aynı boyutta ve aynı konuma konur.
+Sıra: kase_arka -> kase_ici_* (eklenen malzemeler) -> kase_on
+Her malzeme kaseye düşünce kendi resmi görünür:
+  kase_ici_sut, kase_ici_un, kase_ici_kakao, kase_ici_seker,
+  kase_ici_yumurta, kase_ici_tereyagi, kase_ici_cilek
+Çizim sırası (alttan üste): sut, un, kakao, seker, yumurta, tereyagi, cilek
+Karıştır adımında bunlar kapanır ve eski hamur.png görünür.
