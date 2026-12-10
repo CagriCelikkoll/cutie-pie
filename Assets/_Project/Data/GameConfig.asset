@@ -46,4 +46,5 @@ MonoBehaviour:
     - {fileID: 4900000, guid: 98057617286543043be5d616b570ab52, type: 3}
     - {fileID: 4900000, guid: 7620da9725378074f8b637456fc7e198, type: 3}
     systemLanguage: 10
+  adsEnabled: 0
   fakeAdDurationSeconds: 1

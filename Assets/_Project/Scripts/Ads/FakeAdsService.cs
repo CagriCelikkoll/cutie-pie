@@ -21,6 +21,8 @@ namespace CutiePie.Ads
             _durationSeconds = durationSeconds;
         }
 
+        public bool IsEnabled => true;
+
         public bool IsRewardedReady => !_isShowing;
 
         public void ShowRewarded(Action<bool> onCompleted)

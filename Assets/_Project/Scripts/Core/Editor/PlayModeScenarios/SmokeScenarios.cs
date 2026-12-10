@@ -708,6 +708,42 @@ namespace CutiePie.Core.Editor.PlayModeScenarios
             yield return SmokeTestContext.WaitForScene("Shop");
         }
 
+        // Reklamlar kapalıyken (ilk sürüm) round sonunda kazanç olsa da 2x reklam butonu görünmez.
+        private static IEnumerator SalonRoundEndNoAdButton()
+        {
+            var changes = new List<Vector2Int>();
+            yield return OpenSalon(changes);
+            var round = SmokeTestContext.Find<RoundManager>();
+            var panel = SmokeTestContext.Find<RoundEndPanel>();
+            var adButton = SmokeTestContext.Ref<Button>(panel, "adButton");
+
+            Assert.IsFalse(Game.Config.adsEnabled, "Test, reklamların kapalı olduğu ayarla çalışır.");
+            Assert.IsFalse(Game.Ads.IsEnabled);
+            Assert.IsFalse(Game.Ads.IsRewardedReady);
+
+            // Round gerçek yoldan biter (kazanç 0).
+            for (int i = 0; i < round.MaxMisses; i++)
+            {
+                GameEvents.RaiseCustomerLeftAngry(new CustomerInfo(2000 + i, null, -1));
+            }
+
+            Assert.IsFalse(round.IsRunning);
+            Assert.IsTrue(panel.IsOpen);
+
+            // Kazançlı bir sonuç: reklam açık olsaydı buton burada görünürdü; gizliliği yalnızca ayara bağlı kalır.
+            GameEvents.RaiseRoundEnded(new RoundResult { goldEarned = 50, completed = true, stars = 2 });
+            yield return null;
+
+            Assert.IsTrue(panel.IsOpen);
+            Assert.IsFalse(adButton.gameObject.activeSelf, "Reklamlar kapalıyken 2x reklam butonu görünmemeli.");
+            Assert.IsTrue(SmokeTestContext.Ref<Button>(panel, "playAgainButton").IsInteractable());
+            Assert.IsTrue(SmokeTestContext.Ref<Button>(panel, "shopButton").IsInteractable());
+            yield return SmokeScreenshots.Capture("round_sonu_reklamsiz");
+
+            SmokeTestContext.Click(panel, "shopButton");
+            yield return SmokeTestContext.WaitForScene("Shop");
+        }
+
         // ------------------------------------------------------------------ Yardımcılar
 
         private static KitchenScreen Screen => SmokeTestContext.Find<KitchenScreen>();

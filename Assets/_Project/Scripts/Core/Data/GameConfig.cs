@@ -3,7 +3,7 @@ using UnityEngine;
 namespace CutiePie.Core.Data
 {
     /// <summary>
-    /// Oyun genel ayarları: başlangıç kaynakları, ilk açılan sahne, geliştirme reklamı süresi.
+    /// Oyun genel ayarları: başlangıç kaynakları, ilk açılan sahne, reklam ayarı ve geliştirme reklamı süresi.
     /// </summary>
     [CreateAssetMenu(fileName = "GameConfig", menuName = "Cutie Pie/Game Config")]
     public class GameConfig : ScriptableObject
@@ -68,7 +68,10 @@ namespace CutiePie.Core.Data
         [Tooltip("Desteklenen diller ve metin dosyaları (Assets/_Project/Localization).")]
         public LanguageFile[] languages;
 
-        [Header("Reklam (geliştirme)")]
+        [Header("Reklam")]
+        [Tooltip("Reklamlar açık mı. Kapalıyken hiçbir reklam gösterilmez ve reklam butonları gizlenir (ilk sürüm reklamsız).")]
+        public bool adsEnabled;
+
         [Tooltip("FakeAdsService'in sahte reklamı bekleme süresi (gerçek zamanlı saniye).")]
         [Min(0f)] public float fakeAdDurationSeconds;
     }

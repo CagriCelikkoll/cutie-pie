@@ -199,7 +199,9 @@ namespace CutiePie.Kitchen
 
         public void SpeedUpWithAd(int ovenIndex, Action<bool> callback)
         {
-            if (!CanUse(ovenIndex) || GetState(ovenIndex) != OvenState.Baking || _ads == null || !_ads.IsRewardedReady ||
+            // Reklamlar kapalıysa (ilk sürüm) reklam hiç istenmez; parti pişmeye devam eder.
+            if (!CanUse(ovenIndex) || GetState(ovenIndex) != OvenState.Baking || _ads == null || !_ads.IsEnabled ||
+                !_ads.IsRewardedReady ||
                 !TryGetBake(ovenIndex, out RecipeData recipe, out long start))
             {
                 callback?.Invoke(false);

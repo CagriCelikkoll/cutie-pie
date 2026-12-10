@@ -62,8 +62,8 @@ namespace CutiePie.Core
             Instance = this;
             DontDestroyOnLoad(gameObject);
 
-            // TODO (yayın): AdMobAdsService hazır olunca burada seçilecek.
-            Ads = new FakeAdsService(this, config.fakeAdDurationSeconds);
+            // Reklam servisi ayara göre seçilir: kapalıysa DisabledAdsService (AdMob seçimi de fabrikadadır).
+            Ads = AdsServiceFactory.Create(config.adsEnabled, this, config.fakeAdDurationSeconds);
 
             // Kayıt henüz yüklenmedi: geçici olarak defaultLanguage; asıl dil Start'ta ApplyStartupLanguage ile seçilir.
             Localization = new LocalizationService(config.languages, config.defaultLanguage);
