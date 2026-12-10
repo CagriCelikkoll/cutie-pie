@@ -5,15 +5,18 @@ using CutiePie.Core.Data;
 using CutiePie.Core.Shop;
 using CutiePie.UI;
 using NUnit.Framework;
+using TMPro;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityEngine.UI;
 
 namespace CutiePie.Kitchen.Editor.Tests
 {
     /// <summary>
-    /// Kitchen.unity bağlantıları, Canvas sıraları, üst barın görünürlüğü ve güvenli alanı; Shop rozeti ve süsleme görselleri.
+    /// Kitchen.unity bağlantıları, Canvas sıraları, üst barın görünürlüğü, güvenli alanı ve çizimleri (KitchenTopBarBuilder);
+    /// Shop rozeti ve süsleme görselleri.
     /// Sahneler tekil açılır, kaydedilmez; Test Runner bitince önceki sahneyi geri açar.
     /// </summary>
     public class KitchenSceneTests
@@ -23,6 +26,7 @@ namespace CutiePie.Kitchen.Editor.Tests
         private const string PartsFolder = "Assets/_Project/Data/Kitchen/Parts/";
         private const string OvenReadyBadgeGuid = "bdbc69546cefc7c4b82ec0955dae4bca";
         private const string OvenPanelScriptGuid = "80915dfaf7f20cd4dbd83edd626aacda";
+        private const string TopBarStylePath = "Assets/_Project/Data/Kitchen/KitchenTopBarStyle.asset";
 
         private static readonly string[] ScreenFields =
         {
@@ -82,12 +86,16 @@ namespace CutiePie.Kitchen.Editor.Tests
             Assert.Less(builder, upgrades);
         }
 
+        // Şeffaf bar: zemin yok (dolabın flamaları ve duvarı arkasında görünür), dolap da tezgâh ve süsle gibi tam ekran.
         [Test]
-        public void Kitchen_OnlyCabinetIsFittedUnderTopBar()
+        public void Kitchen_TransparentTopBar_CabinetFullScreen()
         {
+            Assert.IsTrue(AssetDatabase.LoadAssetAtPath<KitchenTopBarStyle>(TopBarStylePath).transparentBar);
             KitchenScreen screen = OpenKitchen();
-            var bar = (RectTransform)Ref<GameObject>(screen, "topBar").transform;
-            Assert.AreEqual(bar.anchorMin.y, ScreenRect(Find<CakeCabinetPanel>(), "content").anchorMax.y, 0.0001f);
+            GameObject bar = Ref<GameObject>(screen, "topBar");
+            Assert.IsNull(bar.GetComponent<Graphic>(), "Üst barın kendi zemini olmamalı.");
+            Assert.IsNull(bar.transform.Find("SafeArea/Strip"), "Şeffaf barda şerit olmamalı.");
+            Assert.AreEqual(1f, ScreenRect(Find<CakeCabinetPanel>(), "content").anchorMax.y, 0.0001f);
             Assert.AreEqual(1f, ScreenRect(Find<CounterPanel>(), "screen").anchorMax.y, 0.0001f);
             Assert.AreEqual(1f, ScreenRect(Find<CakeFinishPanel>(), "screen").anchorMax.y, 0.0001f);
         }
@@ -108,14 +116,15 @@ namespace CutiePie.Kitchen.Editor.Tests
             Assert.AreEqual(expected, Ref<GameObject>(screen, "topBar").activeSelf);
         }
 
-        // Üst barın zemini tam genişlikte kalır; Geri, altın, Siparişler ve başlık güvenli alana yaslanan SafeArea kutusundadır.
+        // Üst bar Shop'taki gibi tasarım alanına ölçeklenir; Geri, başlık, altın ve Siparişler güvenli alana yaslanan SafeArea'dadır.
         [Test]
         public void Kitchen_TopBarItems_InsideSafeArea()
         {
             KitchenScreen screen = OpenKitchen();
             var bar = (RectTransform)Ref<GameObject>(screen, "topBar").transform;
-            Assert.AreEqual(0f, bar.anchorMin.x, 0.0001f);
-            Assert.AreEqual(1f, bar.anchorMax.x, 0.0001f);
+            var fitter = bar.GetComponent<DesignAreaFitter>();
+            Assert.IsNotNull(fitter, "Üst barda DesignAreaFitter yok.");
+            Assert.AreEqual(new Vector2(1920f, 1080f), fitter.DesignSize);
 
             Transform area = bar.Find("SafeArea");
             Assert.IsNotNull(area, "TopBar/SafeArea yok.");
@@ -130,9 +139,80 @@ namespace CutiePie.Kitchen.Editor.Tests
             Assert.AreEqual(Vector2.zero, rt.offsetMin);
             Assert.AreEqual(Vector2.zero, rt.offsetMax);
 
-            Assert.AreEqual(area, Ref<UnityEngine.UI.Button>(screen, "backButton").transform.parent);
-            Assert.AreEqual(area, Ref<UnityEngine.UI.Button>(screen, "ordersButton").transform.parent);
+            Assert.AreEqual(area, Ref<Button>(screen, "backButton").transform.parent);
+            Assert.AreEqual(area, Ref<Button>(screen, "ordersButton").transform.parent);
             Assert.IsNotNull(area.GetComponentInChildren<CurrencyDisplay>(true), "Altın SafeArea'da değil.");
+        }
+
+        // Çizimler Giriş paketinin ui/ klasöründen; yazılar ortak fonttan (Nunito Bold), anahtarlar yerelleştirmeden.
+        [Test]
+        public void Kitchen_TopBar_UsesCizimArt()
+        {
+            KitchenScreen screen = OpenKitchen();
+            Transform area = Ref<GameObject>(screen, "topBar").transform.Find("SafeArea");
+            var back = Ref<Button>(screen, "backButton");
+            var orders = Ref<Button>(screen, "ordersButton");
+            var gold = area.GetComponentInChildren<CurrencyDisplay>(true);
+
+            AssertSprite(back.GetComponent<Image>(), "daire_pembe");
+            AssertSprite(back.transform.Find("Icon").GetComponent<Image>(), "ikon_geri");
+            Assert.IsNull(back.transform.Find("Label"), "Geri butonu yazısız olmalı.");
+
+            Transform title = area.Find("TitlePill");
+            Assert.IsNotNull(title, "TitlePill yok.");
+            AssertSprite(title.GetComponent<Image>(), "panel_krem");
+            AssertKey(title.Find("Title"), "kitchen.title");
+
+            AssertSprite(gold.GetComponent<Image>(), "panel_krem");
+            AssertSprite(gold.transform.Find("Icon").GetComponent<Image>(), "ikon_altin");
+            Assert.IsNull(gold.transform.Find("CoinIcon"), "Eski sarı kare ikon kalmış.");
+            Assert.AreEqual(gold.transform.Find("Amount").GetComponent<TMP_Text>(), Ref<TMP_Text>(gold, "amountLabel"));
+
+            AssertSprite(orders.GetComponent<Image>(), "buton_mint");
+            AssertKey(orders.transform.Find("Label"), "kitchen.orders");
+
+            // Rozet çizimi layout dışı iç zemindedir: hap yalnızca sayı kadar genişler.
+            OrderCountBadge badge = Find<OrderCountBadge>();
+            Assert.IsNull(Ref<Image>(badge, "borderImage").sprite, "Rozet çizimi hapın Image'ında olmamalı.");
+            AssertSprite(Ref<Image>(badge, "backgroundImage"), "rozet_yesil");
+
+            TMP_FontAsset font = AssetDatabase.LoadAssetAtPath<KitchenTopBarStyle>(TopBarStylePath).shopStyle.font;
+            foreach (TMP_Text text in area.GetComponentsInChildren<TMP_Text>(true))
+            {
+                if (text.GetComponentInParent<OrderCountBadge>(true) == null)
+                {
+                    Assert.AreEqual(font, text.font, $"{text.name}: ortak font değil.");
+                }
+            }
+        }
+
+        // Solda [Geri] [Mutfak] [Altın] sol üst köşeye, sağda Siparişler sağ üst köşeye bağlı; soldakiler üst üste binmez.
+        [Test]
+        public void Kitchen_TopBar_Layout()
+        {
+            KitchenScreen screen = OpenKitchen();
+            Transform area = Ref<GameObject>(screen, "topBar").transform.Find("SafeArea");
+            RectTransform[] left =
+            {
+                (RectTransform)Ref<Button>(screen, "backButton").transform, (RectTransform)area.Find("TitlePill"),
+                (RectTransform)area.GetComponentInChildren<CurrencyDisplay>(true).transform
+            };
+
+            for (int i = 0; i < left.Length; i++)
+            {
+                Assert.AreEqual(new Vector2(0f, 1f), left[i].anchorMin, left[i].name);
+                Assert.AreEqual(new Vector2(0f, 1f), left[i].anchorMax, left[i].name);
+                if (i > 0)
+                {
+                    float previousRight = left[i - 1].anchoredPosition.x + left[i - 1].sizeDelta.x;
+                    Assert.Less(previousRight, left[i].anchoredPosition.x, $"{left[i - 1].name} ile {left[i].name} çakışıyor.");
+                }
+            }
+
+            var orders = (RectTransform)Ref<Button>(screen, "ordersButton").transform;
+            Assert.AreEqual(Vector2.one, orders.anchorMin);
+            Assert.AreEqual(Vector2.one, orders.anchorMax);
+            Assert.Less(orders.anchoredPosition.x + orders.sizeDelta.x, 0f, "Siparişler sağ kenara taşıyor.");
         }
 
         [Test]
@@ -216,10 +296,25 @@ namespace CutiePie.Kitchen.Editor.Tests
             if (component.transform.parent != null)
             {
                 Assert.IsTrue(so.FindProperty("m_OverrideSorting").boolValue, $"{component.name}: override sorting kapalı.");
-                Assert.IsNotNull(component.GetComponent<UnityEngine.UI.GraphicRaycaster>(), $"{component.name}: raycaster yok.");
+                Assert.IsNotNull(component.GetComponent<GraphicRaycaster>(), $"{component.name}: raycaster yok.");
             }
 
             return so.FindProperty("m_SortingOrder").intValue;
+        }
+
+        private static void AssertSprite(Image image, string spriteName)
+        {
+            Assert.IsNotNull(image, $"{spriteName}: Image yok.");
+            Assert.IsNotNull(image.sprite, $"{image.name}: çizim atanmamış.");
+            Assert.AreEqual(spriteName, image.sprite.name, image.name);
+        }
+
+        private static void AssertKey(Transform label, string key)
+        {
+            Assert.IsNotNull(label, $"{key}: yazı yok.");
+            var localized = label.GetComponent<CutiePie.Core.Localization.LocalizedText>();
+            Assert.IsNotNull(localized, $"{label.name}: LocalizedText yok.");
+            Assert.AreEqual(key, new SerializedObject(localized).FindProperty("key").stringValue);
         }
 
         private static void AssertAssigned(Object owner, string[] fields)

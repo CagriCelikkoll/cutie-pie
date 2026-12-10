@@ -1,6 +1,4 @@
 using System;
-using System.IO;
-using CutiePie.Core.Localization;
 using CutiePie.Core.Shop;
 using CutiePie.UI;
 using TMPro;
@@ -9,6 +7,7 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
+using static CutiePie.Core.Editor.CizimUiKit;
 using Object = UnityEngine.Object;
 
 namespace CutiePie.Core.Editor
@@ -29,13 +28,14 @@ namespace CutiePie.Core.Editor
     /// sağ üst köşeye bağlıdır; 16:9'da (çentiksiz) konumlar json'dakiyle aynıdır.
     /// Buton yazılarının dikey hizası ShopScreenStyle.buttonLabelVerticalAlignment'tan gelir; rozet yazısının alt boşluğu
     /// (OvenReadyBadgeSettings.labelBottomPadding) rozet çiziminin gölge payından hesaplanır.
+    /// Çizim parçalarıyla kurulumun ortak yardımcıları (altın, yuvarlak/yazılı buton, 9-slice, yazı stili) CizimUiKit'tedir;
+    /// Mutfak üst barı (KitchenTopBarBuilder) da aynılarını kullanır.
     /// </summary>
     public static class ShopSceneBuilder
     {
         private const string MenuPath = "Cutie Pie/Shop/Giriş Ekranını Kur";
         private const string ScenePath = "Assets/_Project/Scenes/Shop.unity";
         private const string StylePath = "Assets/_Project/Data/Shop/ShopScreenStyle.asset";
-        private const int UiLayer = 5;
 
         // yerlesim.json'daki öğe adları ve anahtarları (dosyanın kendi kimlikleri).
         private const string SkyFile = "katmanlar/01_gokyuzu.png";
@@ -66,34 +66,6 @@ namespace CutiePie.Core.Editor
         // Eski yer tutucu sahne parçaları.
         private static readonly string[] Placeholders = { "Background", "Floor", "ShowcaseArea", "CashierArea", "KitchenArea" };
 
-        // ------------------------------------------------------------------ yerlesim.json
-
-        [Serializable]
-        private class Layout
-        {
-            public float[] referans;
-            public Box[] katmanlar;
-            public Box[] bulutlar;
-            public Box[] metin_alanlari;
-            public Box[] ui_yerlesim;
-        }
-
-        [Serializable]
-        private class Box
-        {
-            public string ad;
-            public string dosya;
-            public string anahtar;
-            public string arkaplan;
-            public string ikon;
-            public string renk;
-            public float x;
-            public float y;
-            public float w;
-            public float h;
-            public float boyut;
-        }
-
         // ------------------------------------------------------------------ Giriş
 
         [MenuItem(MenuPath)]
@@ -110,15 +82,8 @@ namespace CutiePie.Core.Editor
         /// <summary>Shop.unity'yi açar, kurar ve kaydeder (batchmode: -executeMethod CutiePie.Core.Editor.ShopSceneBuilder.Build).</summary>
         public static void Build()
         {
-            var style = AssetDatabase.LoadAssetAtPath<ShopScreenStyle>(StylePath);
-            if (style == null || style.layout == null || style.font == null)
-            {
-                throw new InvalidOperationException($"[ShopSceneBuilder] {StylePath} yok ya da layout/font atanmamış.");
-            }
-
-            Layout layout = JsonUtility.FromJson<Layout>(style.layout.text);
-            string artFolder = Path.GetDirectoryName(AssetDatabase.GetAssetPath(style.layout))?.Replace('\\', '/');
-            var ctx = new Context(style, layout, artFolder);
+            // Stil yoksa ya da layout/font atanmamışsa Context hata verir.
+            var ctx = new Context(nameof(ShopSceneBuilder), AssetDatabase.LoadAssetAtPath<ShopScreenStyle>(StylePath));
 
             Scene scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
             var screen = Object.FindObjectOfType<ShopScreen>(true);
@@ -132,42 +97,6 @@ namespace CutiePie.Core.Editor
             EditorSceneManager.SaveScene(scene);
             AssetDatabase.SaveAssets();
             Debug.Log("[ShopSceneBuilder] Shop.unity kuruldu.");
-        }
-
-        private sealed class Context
-        {
-            public readonly ShopScreenStyle Style;
-            public readonly Layout Layout;
-            public readonly string ArtFolder;
-            public readonly Vector2 DesignSize;
-
-            public Context(ShopScreenStyle style, Layout layout, string artFolder)
-            {
-                Style = style;
-                Layout = layout;
-                ArtFolder = artFolder;
-                DesignSize = new Vector2(layout.referans[0], layout.referans[1]);
-            }
-
-            public Sprite Sprite(string file)
-            {
-                string path = $"{ArtFolder}/{file}";
-                var sprite = AssetDatabase.LoadAssetAtPath<Sprite>(path);
-                if (sprite == null)
-                {
-                    throw new InvalidOperationException($"[ShopSceneBuilder] '{path}' bulunamadı.");
-                }
-
-                return sprite;
-            }
-
-            public Box Layer(string file) => Find(Layout.katmanlar, b => b.dosya == file, file);
-            public Box Text(string key) => Find(Layout.metin_alanlari, b => b.anahtar == key, key);
-            public Box Ui(string name) => Find(Layout.ui_yerlesim, b => b.ad == name, name);
-
-            private static Box Find(Box[] boxes, Predicate<Box> match, string what) =>
-                (boxes != null ? Array.Find(boxes, match) : null) ??
-                throw new InvalidOperationException($"[ShopSceneBuilder] yerlesim.json'da '{what}' yok.");
         }
 
         // ------------------------------------------------------------------ Kurulum
@@ -256,14 +185,6 @@ namespace CutiePie.Core.Editor
             AnchorRight(ctx, (RectTransform)settings.transform);
         }
 
-        // Place ile sol üste bağlı kutuyu, tasarım alanında aynı yerde kalacak şekilde sağ üst köşeye bağlar.
-        private static void AnchorRight(Context ctx, RectTransform rt)
-        {
-            Vector2 position = rt.anchoredPosition;
-            rt.anchorMin = rt.anchorMax = new Vector2(1f, 1f);
-            rt.anchoredPosition = new Vector2(position.x - ctx.DesignSize.x, position.y);
-        }
-
         // ---- Geri tuşu: sahnedeki Geliştirmeler ve Ayarlar panelleri (prefab örnekleri) ShopScreen'e bağlanır.
         private static void BindBackPanels(SerializedObject serializedScreen)
         {
@@ -345,8 +266,6 @@ namespace CutiePie.Core.Editor
             serializedScreen.ApplyModifiedPropertiesWithoutUndo();
             dialog.SetActive(false);
         }
-
-        private static string Html(Color color) => "#" + ColorUtility.ToHtmlStringRGBA(color);
 
         private static Button FindButton(Transform canvas, string name)
         {
@@ -443,7 +362,7 @@ namespace CutiePie.Core.Editor
             settings.horizontalPadding = box.h * 0.5f; // yuvarlak uçların yarıçapı kadar
             settings.labelBottomPadding = CountBadge.FaceShadowHeight(border.sprite.border, box.h); // yazı yüzde ortalı
             settings.fontSize = box.boyut;
-            settings.textColor = ParseColor(box.renk);
+            settings.textColor = ctx.ParseColor(box.renk);
             settings.font = ctx.Style.font;
             settings.bold = ctx.Style.bold;
             settings.horizontalAnchor = 0.5f;
@@ -462,75 +381,12 @@ namespace CutiePie.Core.Editor
             Box score = ctx.Ui(ScoreName);
             var rect = new Box { x = score.x + score.w - box.w, y = box.y, w = box.w, h = box.h };
 
-            GameObject gold = EnsureChild(topBar, "Gold");
-            Image panel = gold.GetOrAdd<Image>();
-            Sprite background = ctx.Sprite(box.arkaplan);
-            SetSliced(ctx, panel, background, new Vector2(rect.w, rect.h));
-            panel.raycastTarget = false;
-            Place(panel.rectTransform, rect);
-
-            var group = gold.GetOrAdd<HorizontalLayoutGroup>();
-            int padding = Mathf.RoundToInt(ctx.Style.goldPadding);
-            group.padding = new RectOffset(padding, padding, 0, Mathf.RoundToInt(ShadowHeight(ctx, panel)));
-            group.spacing = ctx.Style.goldSpacing;
-            group.childAlignment = TextAnchor.MiddleCenter;
-            group.childControlWidth = true;
-            group.childControlHeight = true;
-            group.childForceExpandWidth = false;
-            group.childForceExpandHeight = false;
-
-            Image icon = EnsureChild(gold.transform, "Icon").GetOrAdd<Image>();
-            SetSimple(icon, ctx.Sprite(box.ikon), true);
-            SetPreferredSize(icon.gameObject, NativeSize(ctx, icon.sprite));
-
-            TextMeshProUGUI amount = EnsureChild(gold.transform, "Amount").GetOrAdd<TextMeshProUGUI>();
-            StyleText(ctx, amount, ctx.Style.goldFontSize, ctx.Style.goldTextColor, TextAlignmentOptions.Left, false);
-            amount.text = "0";
-
-            var display = gold.GetOrAdd<CurrencyDisplay>();
-            var so = new SerializedObject(display);
-            so.FindProperty("amountLabel").objectReferenceValue = amount;
-            so.ApplyModifiedPropertiesWithoutUndo();
+            CizimUiKit.BuildGold(ctx, EnsureChild(topBar, "Gold"), rect, box.arkaplan, box.ikon);
         }
 
         // ---- Yuvarlak üst bar butonu: daire çizimi + ortada ikon (yazısız). Kalıcı onClick korunur.
-        private static void BuildRoundButton(Context ctx, RectTransform topBar, Button button, Box box)
-        {
-            button.transform.SetParent(topBar, false);
-            Transform oldLabel = button.transform.Find("Label");
-            if (oldLabel != null)
-            {
-                Object.DestroyImmediate(oldLabel.gameObject);
-            }
-
-            var image = button.GetComponent<Image>();
-            SetSimple(image, ctx.Sprite(box.arkaplan), true);
-            image.raycastTarget = true;
-            Place(image.rectTransform, box);
-
-            // Daire çiziminin altındaki gölge payı: ikon dairenin yüzünün ortasına oturur.
-            Rect spriteRect = image.sprite.rect;
-            float drawScale = Mathf.Min(box.w / spriteRect.width, box.h / spriteRect.height);
-            float shadow = (spriteRect.height - spriteRect.width) * drawScale;
-
-            Image icon = EnsureChild(button.transform, "Icon").GetOrAdd<Image>();
-            SetSimple(icon, ctx.Sprite(box.ikon), true);
-            var rt = icon.rectTransform;
-            rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0.5f);
-            rt.anchoredPosition = new Vector2(0f, shadow * 0.5f);
-            rt.sizeDelta = NativeSize(ctx, icon.sprite);
-        }
-
-        // ---- 9-slice buton + yazı (yazı çizimin gölgesinin üstündeki yüzde, ShopScreenStyle'daki dikey hizayla ortalanır).
-        private static void BuildTextButton(Context ctx, RectTransform content, Button button, Box box, string key)
-        {
-            button.transform.SetParent(content, false);
-            Image image = PrepareSlicedButton(ctx, button, box);
-            TextMeshProUGUI label = EnsureChild(button.transform, "Label").GetOrAdd<TextMeshProUGUI>();
-            FitToFace(ctx, label.rectTransform, image, ctx.Style.buttonFaceTopInset);
-            StyleText(ctx, label, box.boyut, ParseColor(box.renk), ButtonAlignment(ctx, HorizontalAlignmentOptions.Center), true);
-            SetKey(label, key);
-        }
+        private static void BuildRoundButton(Context ctx, RectTransform topBar, Button button, Box box) =>
+            CizimUiKit.BuildRoundButton(ctx, topBar, button, box, box.arkaplan, box.ikon);
 
         // ---- Vitrin (kilitli görünüm): kilit ikonu + yazı ortada yan yana. ShowcaseButton "Yakında" mesajını göstermeye devam eder.
         private static void BuildShowcaseButton(Context ctx, RectTransform content, Button button, Box box)
@@ -539,7 +395,7 @@ namespace CutiePie.Core.Editor
             Image image = PrepareSlicedButton(ctx, button, box);
 
             RectTransform row = EnsureChild(button.transform, "Row").GetComponent<RectTransform>();
-            FitToFace(ctx, row, image, ctx.Style.buttonFaceTopInset);
+            FitToFace(row, image, ctx.Style.buttonFaceTopInset);
             var group = row.gameObject.GetOrAdd<HorizontalLayoutGroup>();
             group.padding = new RectOffset();
             group.spacing = ctx.Style.iconLabelSpacing;
@@ -559,22 +415,9 @@ namespace CutiePie.Core.Editor
             labelObject.transform.SetParent(row, false);
             labelObject.transform.SetSiblingIndex(1);
             TextMeshProUGUI label = labelObject.GetOrAdd<TextMeshProUGUI>();
-            StyleText(ctx, label, box.boyut, ParseColor(box.renk), ButtonAlignment(ctx, HorizontalAlignmentOptions.Left), false);
+            StyleText(ctx, label, box.boyut, ctx.ParseColor(box.renk), ButtonAlignment(ctx, HorizontalAlignmentOptions.Left), false);
             SetKey(label, ShowcaseTextKey);
         }
-
-        private static Image PrepareSlicedButton(Context ctx, Button button, Box box)
-        {
-            var image = button.GetComponent<Image>();
-            SetSliced(ctx, image, ctx.Sprite(box.arkaplan), new Vector2(box.w, box.h));
-            image.raycastTarget = true;
-            Place(image.rectTransform, box);
-            return image;
-        }
-
-        // Buton yazısı: yatay hiza + ShopScreenStyle'daki dikey hiza (Capline: büyük harf yüksekliği yüzde ortalanır).
-        private static TextAlignmentOptions ButtonAlignment(Context ctx, HorizontalAlignmentOptions horizontal) =>
-            (TextAlignmentOptions)((int)horizontal | (int)ctx.Style.buttonLabelVerticalAlignment);
 
         private static void BuildComingSoon(Context ctx, RectTransform content, GameObject panelObject)
         {
@@ -592,7 +435,7 @@ namespace CutiePie.Core.Editor
             Place(panel.rectTransform, rect);
 
             TextMeshProUGUI label = EnsureChild(panelObject.transform, "Label").GetOrAdd<TextMeshProUGUI>();
-            FitToFace(ctx, label.rectTransform, panel);
+            FitToFace(label.rectTransform, panel);
             StyleText(ctx, label, style.comingSoonFontSize, style.comingSoonTextColor, TextAlignmentOptions.Center, true);
         }
 
@@ -600,130 +443,8 @@ namespace CutiePie.Core.Editor
         {
             TextMeshProUGUI label = EnsureChild(parent, name).GetOrAdd<TextMeshProUGUI>();
             Place(label.rectTransform, box);
-            StyleText(ctx, label, box.boyut, ParseColor(box.renk), align, true);
+            StyleText(ctx, label, box.boyut, ctx.ParseColor(box.renk), align, true);
             SetKey(label, key);
         }
-
-        // ------------------------------------------------------------------ Yardımcılar
-
-        private static GameObject EnsureChild(Transform parent, string name)
-        {
-            Transform found = parent.Find(name);
-            if (found != null)
-            {
-                return found.gameObject;
-            }
-
-            var go = new GameObject(name, typeof(RectTransform)) { layer = UiLayer };
-            go.transform.SetParent(parent, false);
-            return go;
-        }
-
-        private static T GetOrAdd<T>(this GameObject go) where T : Component =>
-            go.GetComponent<T>() != null ? go.GetComponent<T>() : go.AddComponent<T>();
-
-        // json kutusu (sol üstten, y aşağı) → üst kutunun sol üst köşesine bağlı RectTransform.
-        private static void Place(RectTransform rt, Box box)
-        {
-            rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0f, 1f);
-            rt.anchoredPosition = new Vector2(box.x, -box.y);
-            rt.sizeDelta = new Vector2(box.w, box.h);
-            rt.localScale = Vector3.one;
-        }
-
-        private static RectTransform Stretch(GameObject go)
-        {
-            var rt = (RectTransform)go.transform;
-            rt.anchorMin = Vector2.zero;
-            rt.anchorMax = Vector2.one;
-            rt.pivot = new Vector2(0.5f, 0.5f);
-            rt.offsetMin = rt.offsetMax = Vector2.zero;
-            rt.localScale = Vector3.one;
-            return rt;
-        }
-
-        private static void SetSimple(Image image, Sprite sprite, bool preserveAspect)
-        {
-            image.sprite = sprite;
-            image.type = Image.Type.Simple;
-            image.preserveAspect = preserveAspect;
-            image.color = Color.white;
-            image.raycastTarget = false;
-        }
-
-        // ui/ kitindeki 9-slice çizim: kutu kenarların toplamından küçükse çarpan büyütülür (köşeler orantılı küçülür).
-        private static void SetSliced(Context ctx, Image image, Sprite sprite, Vector2 size)
-        {
-            Vector4 border = sprite.border;
-            float multiplier = Mathf.Max(ctx.Style.artPixelsPerUnitMultiplier,
-                (border.x + border.z) / Mathf.Max(size.x, 1f), (border.y + border.w) / Mathf.Max(size.y, 1f));
-            image.sprite = sprite;
-            image.type = Image.Type.Sliced;
-            image.fillCenter = true;
-            image.pixelsPerUnitMultiplier = multiplier;
-            image.preserveAspect = false;
-            image.color = Color.white;
-        }
-
-        // Çizimin altındaki gölge payı (alt kenar − üst kenar), tasarım birimi.
-        private static float ShadowHeight(Context ctx, Image image)
-        {
-            Vector4 border = image.sprite.border; // x: sol, y: alt, z: sağ, w: üst
-            return Mathf.Max(0f, border.y - border.w) / image.pixelsPerUnitMultiplier;
-        }
-
-        // Yazı/satır, 9-slice çizimin yüzüne (yuvarlak kenarlar ve alttaki gölge hariç) yayılır. topInset: çizimin üst kenarındaki
-        // dış çizgi + saydam pay (butonlarda ShopScreenStyle.buttonFaceTopInset); yazı açık renkli yüzün ortasına oturur.
-        private static void FitToFace(Context ctx, RectTransform rt, Image image, float topInset = 0f)
-        {
-            Vector4 border = image.sprite.border;
-            float side = border.x / image.pixelsPerUnitMultiplier;
-            rt.anchorMin = Vector2.zero;
-            rt.anchorMax = Vector2.one;
-            rt.pivot = new Vector2(0.5f, 0.5f);
-            rt.offsetMin = new Vector2(side, ShadowHeight(ctx, image));
-            rt.offsetMax = new Vector2(-side, -topInset);
-            rt.localScale = Vector3.one;
-        }
-
-        private static Vector2 NativeSize(Context ctx, Sprite sprite) => sprite.rect.size / ctx.Style.artPixelsPerUnitMultiplier;
-
-        private static void SetPreferredSize(GameObject go, Vector2 size)
-        {
-            var element = go.GetOrAdd<LayoutElement>();
-            element.minWidth = element.preferredWidth = size.x;
-            element.minHeight = element.preferredHeight = size.y;
-        }
-
-        private static void StyleText(Context ctx, TextMeshProUGUI text, float size, Color color, TextAlignmentOptions align,
-            bool autoSize)
-        {
-            text.font = ctx.Style.font;
-            text.fontStyle = ctx.Style.bold ? FontStyles.Bold : FontStyles.Normal;
-            text.characterSpacing = ctx.Style.characterSpacing;
-            text.color = color;
-            text.alignment = align;
-            text.enableWordWrapping = false;
-            text.overflowMode = TextOverflowModes.Overflow;
-            text.raycastTarget = false;
-            text.enableAutoSizing = autoSize;
-            text.fontSize = size;
-            text.fontSizeMax = size;
-            text.fontSizeMin = size * ctx.Style.autoSizeMinRatio;
-        }
-
-        private static void SetKey(TMP_Text text, string key)
-        {
-            var localized = text.gameObject.GetOrAdd<LocalizedText>();
-            var so = new SerializedObject(localized);
-            so.FindProperty("key").stringValue = key;
-            so.ApplyModifiedPropertiesWithoutUndo();
-            text.text = string.Empty;
-        }
-
-        private static Color ParseColor(string html) =>
-            ColorUtility.TryParseHtmlString(html, out Color color)
-                ? color
-                : throw new InvalidOperationException($"[ShopSceneBuilder] Geçersiz renk: '{html}'.");
     }
 }
