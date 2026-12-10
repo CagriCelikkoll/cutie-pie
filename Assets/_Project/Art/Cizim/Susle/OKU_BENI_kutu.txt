@@ -1,0 +1,11 @@
+Pencereli pasta kutusu (özel sipariş "Kutu" adımı)
+===================================================
+kutu_<renk>_arka.png ve kutu_<renk>_on.png: 2000x2040 piksel.
+Pasta katmanlarının (pasta_yan_*, krema_ust_*, pasta_standi: 1520x1384) kutu resmi içindeki yeri:
+  sol üst köşe = (240, 544) piksel. Yani pasta katmanı kutu resminin içinde x=240, y=544'ten başlar
+  (aynı ölçekte; 1 piksel = 1 piksel).
+Kutu seçilince stand gizlenir.
+Sıra (alttan üste): kutu_<renk>_arka -> pasta gövdesi -> üst krema -> güller -> süsler -> kutu_<renk>_on
+kutu_<renk>_on ön paneldir; ortası şeffaf pencere (cam parlaması yarı saydam), bu yüzden en üstte durur.
+kutu_<renk>_ikon.png: Kutu adımındaki seçenek kartı için küçük resim.
+Renkler: pembe (box_pink), mavi (box_blue).

@@ -8,7 +8,8 @@ namespace CutiePie.UI
 {
     /// <summary>
     /// Pasta yapım ekranının altındaki tek seçenek (Prefabs/UI/Kitchen/PartOption.prefab): taban, krema rengi, süs ya da kutu.
-    /// Görsel: parçanın sprite'ı varsa o, yoksa yer tutucu şekil parçanın rengiyle (kutu için kare, diğerleri için daire).
+    /// Görsel: kutunun ikonu (DecorateArtSettings, G32) ya da parçanın sprite'ı; yoksa yer tutucu şekil parçanın rengiyle
+    /// (kutu için kare, diğerleri için daire).
     /// Taban/krema/kutuda dokununca Clicked yayınlanır; süs adımında aynı karttaki DecorationDragSource sürüklemeyi başlatır.
     /// </summary>
     public class PartOption : MonoBehaviour
@@ -56,8 +57,11 @@ namespace CutiePie.UI
             }
         }
 
-        /// <summary>Kartı parçaya bağlar: görsel ve ad.</summary>
-        public void Bind(CakePartData part)
+        /// <summary>
+        /// Kartı parçaya bağlar: görsel ve ad. art verilirse kutunun ikonu (DecorateArtSettings.boxes, G32) parçanın kendi
+        /// resminden önce gelir; ikisi de yoksa yer tutucu şekil parçanın rengiyle.
+        /// </summary>
+        public void Bind(CakePartData part, DecorateArtSettings art = null)
         {
             CaptureDefaults();
             Part = part;
@@ -66,8 +70,19 @@ namespace CutiePie.UI
                 return;
             }
 
-            Sprite placeholder = part.type == CakePartType.Box && boxPlaceholder != null ? boxPlaceholder : circlePlaceholder;
-            KitchenUIUtil.SetIcon(swatch, part.sprite, placeholder, part.color);
+            bool isBox = part.type == CakePartType.Box;
+            Sprite sprite = part.sprite;
+            if (isBox && art != null)
+            {
+                DecorateArtSettings.BoxArt boxArt = art.FindBox(part.id);
+                if (boxArt != null && boxArt.icon != null)
+                {
+                    sprite = boxArt.icon;
+                }
+            }
+
+            Sprite placeholder = isBox && boxPlaceholder != null ? boxPlaceholder : circlePlaceholder;
+            KitchenUIUtil.SetIcon(swatch, sprite, placeholder, part.color);
             KitchenUIUtil.SetKey(nameText, part.nameKey);
         }
 

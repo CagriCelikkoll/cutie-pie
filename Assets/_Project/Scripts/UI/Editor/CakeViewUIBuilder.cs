@@ -7,7 +7,8 @@ namespace CutiePie.UI.Editor
     /// <summary>
     /// Yalnızca editörde: Prefabs/UI/Kitchen/CakeView.prefab'ı yandan görünüme (G28) yerinde günceller.
     /// "Cutie Pie/UI/Süsle-Dilimle Oluştur" ve "Cutie Pie/UI/Sipariş Ekranını Kur" önce bunu çağırır.
-    /// Kök: Box (kutu yer tutucu, kapalı kaydedilir) → Art (AspectRatioFitter, DecorateArtSettings.artSize oranı):
+    /// Kök: Box (kutu yer tutucu, kapalı kaydedilir) → BoxBack (G32 kutu arkası, kapalı) → Art (AspectRatioFitter,
+    /// DecorateArtSettings.artSize oranı) → BoxFront (G32 kutu önü, kapalı). Art'ın içi:
     /// Stand → Base (gövde) → Cream (üst krema, kapalı kaydedilir) → CreamPaint (sürülen krema) → TopMarks (üst yüz çizgileri) → Roses (güller) → Surface → TopOverlay (süslerin de üstü) (üst elipsi çevreleyen dikdörtgen) > DecorationTemplate.
     /// Eski (üstten görünüm) prefab'daki Base, Cream ve Surface silinmeden Art'ın altına taşınır; fileID'ler korunur,
     /// OrderCard / CakeBuilder / CakeFinishPanel içindeki iç içe örnekler kopmaz. Değişiklik yoksa kaydedilmez.
@@ -51,6 +52,11 @@ namespace CutiePie.UI.Editor
             {
                 box.gameObject.SetActive(false);
             }
+
+            // G32: kutu çizimi (arka Art'ın arkasında, ön Art'ın önünde). Kayıtta kapalı ve kökü kaplar; Render kutu seçiliyse
+            // açar ve kutu çerçevesine yerleştirir. Yerleşimine burada dokunulmaz (oyunda CakeView sürer).
+            Image boxBack = EnsureBoxLayer(tf, "BoxBack", ref changed);
+            Image boxFront = EnsureBoxLayer(tf, "BoxFront", ref changed);
 
             // Tuval: oranı AspectRatioFitter sürer; yalnızca ilk eklenişte yayılır, sonra yerleşimine dokunulmaz.
             RectTransform artRoot = UIBuilderKit.EnsureChild(tf, "Art", () => UIBuilderKit.CreateStretched(tf, "Art"), ref changed);
@@ -114,7 +120,10 @@ namespace CutiePie.UI.Editor
             // En üst katman: süslerin ve güllerin de üstünde (ör. kesilecek yeri gösteren kesik çizgiler).
             RectTransform topOverlay = EnsureSurfaceLayer(artRoot, "TopOverlay", art, ref changed);
 
-            UIBuilderShapes.EnsureSiblingOrder(tf, ref changed, "Box", "Art");
+            // Kayıtta kutusuz hâl: fitter açık (oyunda kutulu çizimde CakeView kapatır).
+            UIBuilderKit.SetIfDifferent(ref changed, fitter.enabled, true, v => fitter.enabled = v);
+
+            UIBuilderShapes.EnsureSiblingOrder(tf, ref changed, "Box", "BoxBack", "Art", "BoxFront");
             UIBuilderShapes.EnsureSiblingOrder(artRoot, ref changed, "Stand", "Base", "Cream", "CreamPaint", "TopMarks", "Roses",
                 "Surface", "TopOverlay");
 
@@ -125,6 +134,10 @@ namespace CutiePie.UI.Editor
             UIBuilderKit.EnsureReference(so, "settings", order, ref changed);
             UIBuilderKit.EnsureReference(so, "art", art, ref changed);
             UIBuilderKit.EnsureReference(so, "boxImage", box, ref changed);
+            UIBuilderKit.EnsureReference(so, "boxBackImage", boxBack, ref changed);
+            UIBuilderKit.EnsureReference(so, "boxFrontImage", boxFront, ref changed);
+            UIBuilderKit.EnsureReference(so, "artRoot", artRoot, ref changed);
+            UIBuilderKit.EnsureReference(so, "artFitter", fitter, ref changed);
             UIBuilderKit.EnsureReference(so, "standImage", stand, ref changed);
             UIBuilderKit.EnsureReference(so, "baseImage", body, ref changed);
             UIBuilderKit.EnsureReference(so, "creamImage", cream, ref changed);
@@ -146,6 +159,31 @@ namespace CutiePie.UI.Editor
             UIBuilderKit.SetIfDifferent(ref changed, image.preserveAspect, false, v => image.preserveAspect = v);
             UIBuilderKit.SetIfDifferent(ref changed, image.raycastTarget, false, v => image.raycastTarget = v);
             return image;
+        }
+
+        // Kutu çizim katmanı: kökü kaplar, tıklama almaz, ilk eklenişte kapalı (Render açar).
+        private static Image EnsureBoxLayer(RectTransform root, string name, ref bool changed)
+        {
+            bool existed = UIBuilderKit.FindChild(root, name) != null;
+            RectTransform tf = UIBuilderKit.EnsureChild(root, name, () =>
+            {
+                RectTransform created = UIBuilderKit.CreateStretched(root, name);
+                Image image = created.gameObject.AddComponent<Image>();
+                image.type = Image.Type.Simple;
+                image.preserveAspect = false;
+                image.raycastTarget = false;
+                image.color = Color.white;
+                return created;
+            }, ref changed);
+
+            Image layer = UIBuilderKit.EnsureComponent<Image>(tf.gameObject, ref changed);
+            UIBuilderKit.SetIfDifferent(ref changed, layer.raycastTarget, false, v => layer.raycastTarget = v);
+            if (!existed)
+            {
+                tf.gameObject.SetActive(false);
+            }
+
+            return layer;
         }
 
         // Süs yüzeyiyle aynı dikdörtgende boş katman (anchor'ları üst elipsi çevreler).

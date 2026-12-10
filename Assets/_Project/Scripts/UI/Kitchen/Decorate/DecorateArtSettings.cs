@@ -85,6 +85,26 @@ namespace CutiePie.UI
             public Sprite CakeSprite => onCake != null ? onCake : icon;
         }
 
+        /// <summary>Pencereli pasta kutusunun çizimleri (G32).</summary>
+        [Serializable]
+        public class BoxArt
+        {
+            [Tooltip("CakePartData.id (tür: Box), ör. box_pink.")]
+            public string boxId;
+
+            [Tooltip("Kutunun arkası (kutu_<renk>_arka), en arkada; boyu boxSize.")]
+            public Sprite back;
+
+            [Tooltip("Kutunun ön paneli (kutu_<renk>_on): ortası şeffaf pencere, en önde; boyu boxSize.")]
+            public Sprite front;
+
+            [Tooltip("Kutu adımındaki seçenek kartının resmi (kutu_<renk>_ikon).")]
+            public Sprite icon;
+
+            /// <summary>Pasta kutu içinde çizilebilir mi (arka ve ön çizimi dolu).</summary>
+            public bool HasArt => back != null && front != null;
+        }
+
         [Header("Pasta tuvali (yandan görünüm)")]
         [Tooltip("Üst üste konan pasta çizimlerinin piksel boyu (stand, gövde, üst krema aynı boyda).")]
         public Vector2 artSize = new Vector2(1520f, 1384f);
@@ -120,6 +140,16 @@ namespace CutiePie.UI
 
         [Header("Süsler (ızgara sırası)")]
         public DecorationArt[] decorations = new DecorationArt[0];
+
+        [Header("Kutu (G32)")]
+        [Tooltip("Kutu çizimlerinin (arka ve ön) piksel boyu.")]
+        public Vector2 boxSize = new Vector2(2000f, 2040f);
+
+        [Tooltip("Pasta tuvalinin (artSize) kutu resmi içindeki sol üst köşesi, piksel (x sağa, y aşağı; aynı ölçek).")]
+        public Vector2 boxCakeOffset = new Vector2(240f, 544f);
+
+        [Tooltip("Kutu eşlemesi. Eşlemesi (arka + ön) olmayan kutu, pastanın arkasında renkli yer tutucu olarak çizilir.")]
+        public BoxArt[] boxes = new BoxArt[0];
 
         [Header("Süsleri sürükleme (G28-C)")]
         [Tooltip("Pastaya en fazla bu kadar süs konabilir; dolunca aşçı \"Pasta doldu!\" der.")]
@@ -250,6 +280,45 @@ namespace CutiePie.UI
             }
 
             return null;
+        }
+
+        /// <summary>Kutunun eşlemesi; yoksa null.</summary>
+        public BoxArt FindBox(string boxId)
+        {
+            if (boxes == null || string.IsNullOrEmpty(boxId))
+            {
+                return null;
+            }
+
+            foreach (BoxArt entry in boxes)
+            {
+                if (entry != null && entry.boxId == boxId)
+                {
+                    return entry;
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// Pasta tuvalinin kutu resmi içindeki yeri, kutuya oranlı (0–1, 0,0 sol alt). Boyu artSize, sol üstü boxCakeOffset.
+        /// </summary>
+        public Rect CakeRectInBox
+        {
+            get
+            {
+                if (boxSize.x <= 0f || boxSize.y <= 0f)
+                {
+                    return new Rect(0f, 0f, 1f, 1f);
+                }
+
+                float xMin = boxCakeOffset.x / boxSize.x;
+                float yMax = 1f - boxCakeOffset.y / boxSize.y;
+                float width = artSize.x / boxSize.x;
+                float height = artSize.y / boxSize.y;
+                return new Rect(xMin, yMax - height, width, height);
+            }
         }
 
         /// <summary>Kimliği (bağlıysa parçanın id'si) eşleşen süs; yoksa null.</summary>

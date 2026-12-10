@@ -10,7 +10,8 @@ namespace CutiePie.UI
 {
     /// <summary>
     /// Özel sipariş sonucu (pasta yapım ekranının üstünde açılan kart). Yalnızca gösterir; ödül Complete ile zaten verilmiştir.
-    /// Benzerlik yüzdesi, altın ve bahşiş 0'dan sayarak artar, ardından 0–3 yıldız sırayla dolar (StarRow).
+    /// Solda oyuncunun pastası kutusuyla (G32); sağda benzerlik yüzdesi, altın ve bahşiş 0'dan sayarak artar, ardından
+    /// 0–3 yıldız sırayla dolar (StarRow).
     /// "Panoya dön" her an basılabilir. Animasyon gerçek zamanlıdır (Time.timeScale'den etkilenmez).
     /// </summary>
     public class OrderResultView : MonoBehaviour
@@ -24,6 +25,9 @@ namespace CutiePie.UI
 
         [Tooltip("Gösterilip gizlenen içerik (perde + kart).")]
         [SerializeField] private GameObject content;
+
+        [Tooltip("Kartın solundaki oyuncunun pastası (kutusuyla, G32). Boşsa pasta gösterilmez.")]
+        [SerializeField] private CakeView cakeView;
 
         [SerializeField] private LocalizedText percentText;
         [SerializeField] private StarRow starRow;
@@ -54,8 +58,12 @@ namespace CutiePie.UI
             }
         }
 
-        /// <summary>Sonucu gösterir ve animasyonu baştan başlatır.</summary>
-        public void Show(CustomOrderResult result)
+        /// <summary>
+        /// Sonucu gösterir ve animasyonu baştan başlatır. build verilirse pasta kartın solunda çizilir (decor: güller ve
+        /// yalnızca görsel süsler de; kutu build.boxId'den).
+        /// </summary>
+        public void Show(CustomOrderResult result, CakeBuild build = null, KitchenSettings kitchen = null,
+            CakeDecorState decor = null)
         {
             if (content == null || result == null)
             {
@@ -64,6 +72,15 @@ namespace CutiePie.UI
 
             StopAnimation();
             content.SetActive(true);
+            if (cakeView != null)
+            {
+                KitchenUIUtil.SetActive(cakeView, build != null);
+                if (build != null)
+                {
+                    cakeView.Render(build, kitchen, decor);
+                }
+            }
+
             SetValues(0, 0, 0);
             if (starRow != null && roundEndSettings != null)
             {

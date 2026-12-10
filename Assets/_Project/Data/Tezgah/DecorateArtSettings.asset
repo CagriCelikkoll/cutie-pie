@@ -25,6 +25,7 @@ MonoBehaviour:
   - baseId: base_strawberry
     body: {fileID: 21300000, guid: bd1386046eb5feb499f99a3cdafae419, type: 3}
   defaultBody: {fileID: 21300000, guid: 83ecf8e278484e342b98211938bd5a57, type: 3}
+  emptyBodyColor: {r: 0.85, g: 0.8, b: 0.8, a: 0.45}
   defaultTop: {fileID: 21300000, guid: a87fc98b816a8454e8d30610b9411615, type: 3}
   creams:
   - creamId: cream_white
@@ -107,9 +108,53 @@ MonoBehaviour:
     onCake: {fileID: 0}
     scaleOnCake: 0.6
     pivotY: 0.05
+  boxSize: {x: 2000, y: 2040}
+  boxCakeOffset: {x: 240, y: 544}
+  boxes:
+  - boxId: box_pink
+    back: {fileID: 21300000, guid: fdf000bd89b9ebb419b50f3e5f24c88b, type: 3}
+    front: {fileID: 21300000, guid: 0a9c66d05d06122418a82e3314d15f94, type: 3}
+    icon: {fileID: 21300000, guid: 588821fd3b605ad45be7e67a2d6c5759, type: 3}
+  - boxId: box_blue
+    back: {fileID: 21300000, guid: ca1b4c3f1193e3b4c9d302db49c556b1, type: 3}
+    front: {fileID: 21300000, guid: b9c7c370bb572ca4b96c0c8e726a8907, type: 3}
+    icon: {fileID: 21300000, guid: 44f691704b2cbb141b2c628188d81a1c, type: 3}
+  maxDecorations: 15
+  decorationSnapDistance: 60
+  dragLift: 90
+  dragLiftBlend: 40
+  dragScale: 1.1
+  removeDuration: 0.2
   coverIcon: {fileID: 21300000, guid: 9768d1d7980778745a2446a3e134dc06, type: 3}
   pipeIcon: {fileID: 21300000, guid: adaffa8ecd44d524f8fdf13d3e33c5ea, type: 3}
   undoIcon: {fileID: 21300000, guid: fe872ad8611e79e45862218827e307a0, type: 3}
   spatula: {fileID: 21300000, guid: 2510ba28e3f8aab4c84b267387f83db2, type: 3}
   roseGhost: {fileID: 21300000, guid: a8690b26cbbdc4d4b8f5ae3ebd478c0b, type: 3}
+  coverThreshold: 0.7
+  coverGrid: {x: 10, y: 4}
+  coverBrushRadius: 0.35
+  spatulaScale: 0.4
+  spatulaPivot: {x: 0.5, y: 0.82}
+  spatulaAngle: -25
+  roseSlots:
+  - {x: 0.5, y: 0.93}
+  - {x: 0.247, y: 0.848}
+  - {x: 0.091, y: 0.633}
+  - {x: 0.091, y: 0.367}
+  - {x: 0.247, y: 0.152}
+  - {x: 0.5, y: 0.07}
+  - {x: 0.753, y: 0.152}
+  - {x: 0.909, y: 0.367}
+  - {x: 0.909, y: 0.633}
+  - {x: 0.753, y: 0.848}
+  roseScale: 0.7
+  rosePivot: {x: 0.5, y: 0.18}
+  pipeSnapRadius: 0.3
+  roseGrowDistance: 80
+  roseMinSize: 0.25
+  bagSquash: 0.15
+  bagRelaxDuration: 0.15
+  cursorFadeDuration: 0.2
+  bagScale: 0.36
+  bagPivot: {x: 0.88, y: 0.06}
   background: {fileID: 21300000, guid: d1cf9ebda90c6e447a3a6f14d7147824, type: 3}
