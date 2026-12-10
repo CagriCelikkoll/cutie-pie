@@ -276,6 +276,7 @@ namespace CutiePie.UI.Editor
         {
             CizimArtPostprocessor.EnsureUpToDate();
             CounterSettings settings = GetOrCreateSettings();
+            EnsureBowlLayers(settings);
             RecipeStepsLibrary library = EnsureDataAssets();
             CakeCabinetSettings cabinet = CakeCabinetUIBuilder.GetOrCreateSettings();
             CizimArt.EnsureCakeSprites(cabinet);
@@ -323,6 +324,50 @@ namespace CutiePie.UI.Editor
             AssetDatabase.CreateAsset(settings, SettingsPath);
             AssetDatabase.SaveAssets();
             return settings;
+        }
+
+        // G30: varsayılan malzeme → kase içi çizimi eşleşmesi; sıra çizim sırasıdır (alttan üste).
+        private static readonly (string ingredientId, string file)[] BowlLayerFiles =
+        {
+            ("milk", "tezgah/kase_ici_sut"),
+            ("flour", "tezgah/kase_ici_un"),
+            ("cocoa", "tezgah/kase_ici_kakao"),
+            ("sugar", "tezgah/kase_ici_seker"),
+            ("egg", "tezgah/kase_ici_yumurta"),
+            ("butter", "tezgah/kase_ici_tereyagi"),
+            ("strawberry", "tezgah/kase_ici_cilek")
+        };
+
+        /// <summary>CounterSettings.bowlLayers boşsa varsayılan eşleşmeyle doldurur; doluysa (elle düzenlenmişse) dokunmaz.</summary>
+        private static void EnsureBowlLayers(CounterSettings settings)
+        {
+            if (settings.bowlLayers == null)
+            {
+                settings.bowlLayers = new List<BowlLayerEntry>();
+            }
+
+            if (settings.bowlLayers.Count > 0)
+            {
+                return;
+            }
+
+            foreach ((string ingredientId, string file) in BowlLayerFiles)
+            {
+                Sprite sprite = CizimArt.Kitchen(file);
+                if (sprite == null)
+                {
+                    Debug.LogWarning($"[CounterUIBuilder] Kase içi çizimi bulunamadı: {file}.png", settings);
+                    continue;
+                }
+
+                settings.bowlLayers.Add(new BowlLayerEntry { ingredientId = ingredientId, sprite = sprite });
+            }
+
+            if (settings.bowlLayers.Count > 0)
+            {
+                EditorUtility.SetDirty(settings);
+                Debug.Log("[CounterUIBuilder] CounterSettings.bowlLayers dolduruldu.", settings);
+            }
         }
 
         internal readonly struct Sprites
@@ -875,13 +920,16 @@ namespace CutiePie.UI.Editor
                 false, false, ref changed);
             CizimArt.Ensure(bowlBack, CizimArt.Kitchen("tezgah/kase_arka"), ref changed);
             CizimArt.Ensure(batter, CizimArt.Kitchen("tezgah/hamur"), ref changed);
+
+            // G30: kase içi katmanları (kase_ici_*) kase_arka ile aynı yer ve boyutta; katmanları MixingBowl çalışırken ekler.
+            RectTransform layers = UIBuilderKit.EnsureRectChild(visual, "Layers", BowlBackPosition, BowlBackSize, ref changed);
             RectTransform slots = UIBuilderKit.EnsureRectChild(visual, "Slots", SlotsPosition, SlotsSize, ref changed);
             Image template = UIBuilderShapes.EnsureImage(slots, "SlotTemplate", Vector2.zero, Vector2.one * SlotIconSize, sp.Rounded,
                 s.grayColor, true, false, ref changed);
             Image bowlFront = UIBuilderShapes.EnsureImage(visual, "BowlFront", BowlFrontPosition, BowlFrontSize, sp.Rounded,
                 s.bowlRimColor, true, true, ref changed);
             CizimArt.Ensure(bowlFront, CizimArt.Kitchen("tezgah/kase_on"), ref changed);
-            UIBuilderShapes.EnsureSiblingOrder(visual, ref changed, "BowlBack", "Batter", "Slots", "BowlFront");
+            UIBuilderShapes.EnsureSiblingOrder(visual, ref changed, "BowlBack", "Batter", "Layers", "Slots", "BowlFront");
 
             Image spoon = UIBuilderShapes.EnsureImage(bowlTf, "Spoon", Vector2.zero, Vector2.one * SpoonSize, sp.Spoon,
                 s.counterEdgeColor, false, false, ref changed);
@@ -907,6 +955,7 @@ namespace CutiePie.UI.Editor
             UIBuilderKit.EnsureReference(so, "batter", batter, ref changed);
             UIBuilderKit.EnsureReference(so, "slotContainer", slots, ref changed);
             UIBuilderKit.EnsureReference(so, "slotTemplate", template, ref changed);
+            UIBuilderKit.EnsureReference(so, "layerContainer", layers, ref changed);
             UIBuilderKit.EnsureReference(so, "progressRing", ring, ref changed);
             UIBuilderKit.EnsureReference(so, "progressTrack", track.gameObject, ref changed);
             UIBuilderKit.EnsureReference(so, "spoon", spoon.rectTransform, ref changed);

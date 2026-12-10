@@ -62,6 +62,25 @@ MonoBehaviour:
   spoonCenter: {x: 0, y: 60}
   spoonMotionScale: {x: 0.75, y: 0.1}
   slotPositionScale: {x: 1.2, y: 0.06}
+  bowlLayers:
+  - ingredientId: milk
+    sprite: {fileID: 21300000, guid: d8f6af5f4a458dc4aaecc5c037d7adff, type: 3}
+  - ingredientId: flour
+    sprite: {fileID: 21300000, guid: 9eef4ff6e1ee81245b4e7d4a88c00307, type: 3}
+  - ingredientId: cocoa
+    sprite: {fileID: 21300000, guid: eea22f065ace5184c905b4de9b903aed, type: 3}
+  - ingredientId: sugar
+    sprite: {fileID: 21300000, guid: cca98c6e11053ae4999f878a313ccb2d, type: 3}
+  - ingredientId: egg
+    sprite: {fileID: 21300000, guid: b83d6d0bbe1117a4cbdf5e951ce91083, type: 3}
+  - ingredientId: butter
+    sprite: {fileID: 21300000, guid: 9f53a4cb3883ff64fb17130ae8b00264, type: 3}
+  - ingredientId: strawberry
+    sprite: {fileID: 21300000, guid: aa966ca3348e2a24dbc66ab45ba6cb5c, type: 3}
+  layerDropHeight: 40
+  layerStartScale: 0.8
+  layerDropDuration: 0.25
+  layerFadeTurns: 1
   bakeBowlPosition: {x: -50, y: -60}
   bowlMoveDuration: 0.4
   panAppearDuration: 0.25

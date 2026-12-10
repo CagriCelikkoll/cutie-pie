@@ -1,7 +1,20 @@
+using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace CutiePie.UI
 {
+    /// <summary>Kaseye düşen malzemenin kasenin içinde görünen katmanı (G30): malzeme id'si → kase_ici_* çizimi.</summary>
+    [Serializable]
+    public class BowlLayerEntry
+    {
+        [Tooltip("Malzemenin id'si (IngredientData.id; ör. milk, flour).")]
+        public string ingredientId;
+
+        [Tooltip("Kasenin içinde görünen çizim (kase_arka ile aynı boyut ve konumda).")]
+        public Sprite sprite;
+    }
+
     /// <summary>
     /// Tezgâh ekranının (G23) renk, animasyon ve karıştırma hassasiyeti ayarları.
     /// Asset: Assets/_Project/Data/Tezgah/CounterSettings.asset ("Cutie Pie/UI/Tezgâh Oluştur" yoksa oluşturur).
@@ -116,6 +129,23 @@ namespace CutiePie.UI
 
         [Tooltip("Kasedeki malzeme simgelerinin yer çarpanı (y küçük: simgeler hamur yüzeyinde kalır, kenarı aşmaz).")]
         public Vector2 slotPositionScale = new Vector2(1.2f, 0.06f);
+
+        [Header("Kase içi katmanları (G30)")]
+        [Tooltip("Malzeme → kasenin içindeki çizim. Listedeki sıra çizim sırasıdır (üstteki en altta çizilir). " +
+                 "Listede olmayan malzeme kasenin kenarında simge olarak görünür.")]
+        public List<BowlLayerEntry> bowlLayers = new List<BowlLayerEntry>();
+
+        [Tooltip("Katmanın kaseye düşerken başladığı yükseklik (kasenin içine göre).")]
+        public float layerDropHeight = 40f;
+
+        [Tooltip("Katmanın düşmeye başlarken ölçeği (1'e büyür).")]
+        [Range(0.1f, 1f)] public float layerStartScale = 0.8f;
+
+        [Tooltip("Katmanın düşme/büyüme animasyonunun süresi.")]
+        [Min(0.01f)] public float layerDropDuration = 0.25f;
+
+        [Tooltip("Karıştırmanın ilk kaç turunda katmanlar solarak hamura dönüşür (tarifin tur sayısından fazlası sayılmaz).")]
+        [Min(0.01f)] public float layerFadeTurns = 1f;
 
         [Header("Adım 3: kalıp ve fırın (G24)")]
         [Tooltip("Hamur hazır olunca kasenin kayacağı yer (tasarım alanında, Content merkezine göre). Tepsi gizlenir.")]

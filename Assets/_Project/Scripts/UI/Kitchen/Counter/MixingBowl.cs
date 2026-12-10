@@ -17,6 +17,9 @@ namespace CutiePie.UI
     /// Biriken açı mixTurns x 360°'ye ulaşınca MixCompleted yayınlanır. İlerleme halkası dolar, hamur rengi koyulaşır,
     /// kasedeki malzeme simgeleri karıştıkça kaybolur, kaşık parmağı izler.
     /// Animasyonlar gerçek zamanla akar (Time.unscaledDeltaTime).
+    /// G30: malzemenin CounterSettings.bowlLayers'ta çizimi varsa simge yerine kasenin içinde o çizim (kase_ici_*) düşerek belirir;
+    /// katmanlar kase_arka ile kase_on arasındadır ve listedeki sırayla çizilir. Karıştırma başlayınca hamur açılır, katmanlar
+    /// ilk layerFadeTurns turda solarak hamura dönüşür. Çizimi olmayan malzeme eski simge davranışını kullanır.
     /// </summary>
     /// <remarks>
     /// Adım 3 (G24): karıştırma bittikten sonra kase sürüklenebilir (kalıba dökmek için) ve dokunulabilir.
@@ -43,6 +46,9 @@ namespace CutiePie.UI
 
         [Tooltip("Kapalı şablon simge (malzeme başına bir kopya).")]
         [SerializeField] private Image slotTemplate;
+
+        [Tooltip("Kase içi katmanlarının (kase_ici_*) eklendiği kutu; kase_arka ile kase_on arasında, kase_arka ile aynı yer ve boyutta.")]
+        [SerializeField] private RectTransform layerContainer;
 
         [Tooltip("Radyal dolan ilerleme halkası (Image.Type.Filled).")]
         [SerializeField] private Image progressRing;
@@ -81,6 +87,12 @@ namespace CutiePie.UI
         private bool pourDragging;
 
         private readonly List<Image> slots = new List<Image>();
+
+        // Kase içi katmanları; liste, çizim sırasına (bowlLayers indeksi) göre sıralı tutulur.
+        private readonly List<BowlLayer> layers = new List<BowlLayer>();
+
+        // 1. adımda simgeyle gösterilen (çizimi olmayan) malzeme var mı; varsa hamur eski davranışla görünür.
+        private bool hasIconIngredient;
         private int total;
         private int count;
         private int mixTurns = 1;
@@ -131,6 +143,15 @@ namespace CutiePie.UI
                 float scale = 1f + (settings.dropPopScale - 1f) * Mathf.Sin(t * Mathf.PI);
                 visual.localScale = new Vector3(scale, scale, 1f);
             }
+
+            foreach (BowlLayer layer in layers)
+            {
+                if (layer.Age < settings.layerDropDuration)
+                {
+                    layer.Age = Mathf.Min(settings.layerDropDuration, layer.Age + dt);
+                    ApplyLayer(layer);
+                }
+            }
         }
 
         // ------------------------------------------------------------------ Kurulum
@@ -160,6 +181,17 @@ namespace CutiePie.UI
             }
 
             slots.Clear();
+
+            foreach (BowlLayer layer in layers)
+            {
+                if (layer.Image != null)
+                {
+                    Destroy(layer.Image.gameObject);
+                }
+            }
+
+            layers.Clear();
+            hasIconIngredient = false;
 
             if (visual != null)
             {
@@ -194,29 +226,28 @@ namespace CutiePie.UI
             }
         }
 
-        /// <summary>Malzeme kaseye düştü: simge, hamur seviyesi, renk kayması ve zıplama.</summary>
+        /// <summary>
+        /// Malzeme kaseye düştü: kase içi katmanı (çizimi varsa) ya da simge, hamur seviyesi, renk kayması ve zıplama.
+        /// </summary>
         public void AddIngredient(IngredientData ingredient, Sprite iconSprite, Color iconColor, Image.Type iconType)
         {
             count++;
             SetHover(false);
 
-            if (slotTemplate != null && slotContainer != null)
+            int order = FindLayerOrder(ingredient);
+            if (order >= 0 && layerContainer != null)
             {
-                Image slot = Instantiate(slotTemplate, slotContainer, false);
-                slot.name = ingredient != null ? $"Slot_{ingredient.id}" : "Slot";
-                slot.sprite = iconSprite;
-                slot.type = iconType;
-                slot.preserveAspect = iconType == Image.Type.Simple;
-                slot.color = new Color(iconColor.r, iconColor.g, iconColor.b, 1f);
-                Vector2 position =
-                    slotPositions != null && slotPositions.Length > 0 ? slotPositions[slots.Count % slotPositions.Length] : Vector2.zero;
-                ((RectTransform)slot.transform).anchoredPosition =
-                    settings != null ? Vector2.Scale(position, settings.slotPositionScale) : position;
-                slot.gameObject.SetActive(true);
-                slots.Add(slot);
+                AddLayer(ingredient, order);
+            }
+            else
+            {
+                // Eski davranış: kasenin kenarında simge ve hamur.
+                hasIconIngredient = true;
+                AddIconSlot(ingredient, iconSprite, iconColor, iconType);
             }
 
-            KitchenUIUtil.SetActive(batter, true);
+            // Bütün malzemeler katmanla görünüyorsa hamur karıştırmaya kadar gizli kalır.
+            KitchenUIUtil.SetActive(batter, hasIconIngredient);
             if (batter != null && settings != null)
             {
                 float level = total > 1 ? (count - 1f) / (total - 1f) : 1f;
@@ -236,6 +267,26 @@ namespace CutiePie.UI
             UpdateCountText();
         }
 
+        // Kasenin kenarına malzemenin küçük simgesini ekler (çizimi olmayan malzeme).
+        private void AddIconSlot(IngredientData ingredient, Sprite iconSprite, Color iconColor, Image.Type iconType)
+        {
+            if (slotTemplate != null && slotContainer != null)
+            {
+                Image slot = Instantiate(slotTemplate, slotContainer, false);
+                slot.name = ingredient != null ? $"Slot_{ingredient.id}" : "Slot";
+                slot.sprite = iconSprite;
+                slot.type = iconType;
+                slot.preserveAspect = iconType == Image.Type.Simple;
+                slot.color = new Color(iconColor.r, iconColor.g, iconColor.b, 1f);
+                Vector2 position =
+                    slotPositions != null && slotPositions.Length > 0 ? slotPositions[slots.Count % slotPositions.Length] : Vector2.zero;
+                ((RectTransform)slot.transform).anchoredPosition =
+                    settings != null ? Vector2.Scale(position, settings.slotPositionScale) : position;
+                slot.gameObject.SetActive(true);
+                slots.Add(slot);
+            }
+        }
+
         // ------------------------------------------------------------------ Adım 2: karıştırma
 
         public void BeginMixing()
@@ -250,6 +301,14 @@ namespace CutiePie.UI
             if (spoon != null)
             {
                 spoon.anchoredPosition = SpoonPosition(Vector2.zero);
+            }
+
+            // Hamur tam seviyede katmanların altında açılır; katmanlar karıştırdıkça solup onu gösterir.
+            KitchenUIUtil.SetActive(batter, true);
+            if (batter != null && settings != null)
+            {
+                float scale = settings.batterMaxScale;
+                batter.rectTransform.localScale = new Vector3(scale, scale, 1f);
             }
 
             ApplyMixProgress();
@@ -436,6 +495,12 @@ namespace CutiePie.UI
                 }
             }
 
+            // Kase içi katmanları ilk layerFadeTurns turda solar.
+            foreach (BowlLayer layer in layers)
+            {
+                ApplyLayer(layer);
+            }
+
             ApplyBatterColor();
             MixProgressChanged?.Invoke(progress);
         }
@@ -462,5 +527,107 @@ namespace CutiePie.UI
         }
 
         private void UpdateCountText() => KitchenUIUtil.SetKey(countText, KeyCount, count, total);
+
+        // ------------------------------------------------------------------ Kase içi katmanları (G30)
+
+        // Malzemenin bowlLayers'taki sırası; çizimi yoksa -1 (eski simge davranışı).
+        private int FindLayerOrder(IngredientData ingredient)
+        {
+            if (ingredient == null || settings == null || settings.bowlLayers == null)
+            {
+                return -1;
+            }
+
+            for (int i = 0; i < settings.bowlLayers.Count; i++)
+            {
+                BowlLayerEntry entry = settings.bowlLayers[i];
+                if (entry != null && entry.sprite != null && entry.ingredientId == ingredient.id)
+                {
+                    return i;
+                }
+            }
+
+            return -1;
+        }
+
+        // Katman kutuyu tamamen kaplar (kase_ici_* çizimleri kase_arka ile aynı boyuttadır); çizim sırasına göre yerleşir.
+        private void AddLayer(IngredientData ingredient, int order)
+        {
+            var go = new GameObject($"Layer_{ingredient.id}", typeof(RectTransform), typeof(Image));
+            var rect = (RectTransform)go.transform;
+            rect.SetParent(layerContainer, false);
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.offsetMin = Vector2.zero;
+            rect.offsetMax = Vector2.zero;
+
+            Image image = go.GetComponent<Image>();
+            image.sprite = settings.bowlLayers[order].sprite;
+            image.preserveAspect = true;
+            image.raycastTarget = false;
+
+            var layer = new BowlLayer { Image = image, Order = order, Age = 0f };
+            int index = 0;
+            while (index < layers.Count && layers[index].Order <= order)
+            {
+                index++;
+            }
+
+            layers.Insert(index, layer);
+            for (int i = 0; i < layers.Count; i++)
+            {
+                layers[i].Image.transform.SetSiblingIndex(i);
+            }
+
+            ApplyLayer(layer);
+        }
+
+        // Düşme (yukarıdan, küçükten büyüyerek, belirerek) ve karıştırmadaki solma birlikte uygulanır.
+        private void ApplyLayer(BowlLayer layer)
+        {
+            if (layer.Image == null || settings == null)
+            {
+                return;
+            }
+
+            float t = Mathf.Clamp01(layer.Age / settings.layerDropDuration);
+            float eased = 1f - (1f - t) * (1f - t);
+            var rect = layer.Image.rectTransform;
+            rect.anchoredPosition = new Vector2(0f, settings.layerDropHeight * (1f - eased));
+            float scale = Mathf.Lerp(settings.layerStartScale, 1f, eased);
+            rect.localScale = new Vector3(scale, scale, 1f);
+
+            float alpha = t * (1f - LayerFade);
+            layer.Image.color = new Color(1f, 1f, 1f, alpha);
+            layer.Image.enabled = alpha > 0f;
+        }
+
+        // Katmanların solma oranı (0–1): karıştırmanın ilk layerFadeTurns turunda 0'dan 1'e çıkar.
+        private float LayerFade
+        {
+            get
+            {
+                if (IsMixed)
+                {
+                    return 1f;
+                }
+
+                if (!IsMixing || settings == null)
+                {
+                    return 0f;
+                }
+
+                float fadeTurns = Mathf.Min(settings.layerFadeTurns, mixTurns);
+                return Mathf.Clamp01(accumulatedDegrees / (fadeTurns * FullTurnDegrees));
+            }
+        }
+
+        private class BowlLayer
+        {
+            public Image Image;
+            public int Order;
+            public float Age;
+        }
     }
 }
