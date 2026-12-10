@@ -34,6 +34,11 @@
 *.unitypackage
 *.keystore
 *.jks
+*.keystore.meta
+*.jks.meta
+user.keystore
+keystore.properties
+*.p12
 crashlytics-buildid.txt
 
 # Ekip dokümanları (ayrıca paylaşılır, depoya girmez)
