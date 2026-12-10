@@ -50,6 +50,20 @@ namespace CutiePie.UI
         public Color closeButtonColor = new Color(0.98f, 0.7f, 0.76f, 1f);
         public Color buttonTextColor = new Color(0.3f, 0.2f, 0.25f, 1f);
 
+        [Header("Stok uyarısı")]
+        [Tooltip("Round menüsündeki herhangi bir pastanın dolaptaki dilim sayısı bunun ALTINA düşmüşse round sonunda uyarı satırı " +
+                 "görünür ve \"Mutfağa git\" öne çıkar. 0: uyarı kapalı.")]
+        [Min(0)] public int lowStockSliceThreshold = 3;
+
+        [Tooltip("\"Mutfağa git\" butonunun rengi.")]
+        public Color kitchenButtonColor = new Color(1f, 0.72f, 0.52f, 1f);
+
+        [Tooltip("\"Mutfağa git\" nabız animasyonunda ulaşılan en büyük ölçek (1: animasyon yok).")]
+        [Min(1f)] public float kitchenPulseScale = 1.06f;
+
+        [Tooltip("Nabız animasyonunun saniyedeki atım sayısı (gerçek zamanlı).")]
+        [Min(0f)] public float kitchenPulseFrequency = 1.2f;
+
         [Header("Geliştirme mağazası")]
         [Tooltip("Her geliştirme kartının zemini.")]
         public Color upgradeCardColor = new Color(1f, 0.91f, 0.86f, 1f);
