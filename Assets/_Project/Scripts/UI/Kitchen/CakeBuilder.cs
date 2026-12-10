@@ -337,7 +337,7 @@ namespace CutiePie.UI
                 KitchenUIUtil.SetActive(option, used);
                 if (used)
                 {
-                    option.Bind(partsBuffer[i]);
+                    option.Bind(partsBuffer[i], art);
                 }
             }
         }
@@ -593,7 +593,8 @@ namespace CutiePie.UI
 
             if (resultView != null)
             {
-                resultView.Show(result);
+                // Sonuç kartında oyuncunun pastası kutusuyla, gülleri ve bütün süsleriyle çizilir (G32).
+                resultView.Show(result, build, Kitchen, draft.decor);
             }
             else
             {

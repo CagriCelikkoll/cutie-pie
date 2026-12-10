@@ -9,7 +9,11 @@ namespace CutiePie.UI
     /// <summary>
     /// Bir CakeBuild'i yandan görünümde çizen tek bileşen (Prefabs/UI/Kitchen/CakeView.prefab, G28).
     /// Fiş kartındaki küçük hedef pasta, sipariş yapım ekranı ve Süsle/Dilimle ekranı aynı prefab'ı kullanır.
-    /// Katmanlar (alttan üste): kutu (kök boyunda, yer tutucu) → Art: stand → gövde (taban) → üst krema → süs yüzeyi → süsler.
+    /// Katmanlar (alttan üste): kutu (kök boyunda, yer tutucu) → kutu arkası → Art: stand → gövde (taban) → üst krema → süs yüzeyi
+    /// → süsler → kutu önü.
+    /// G32: kutunun çizimi varsa (DecorateArtSettings.boxes) stand gizlenir, kutu çerçevesi (boxSize oranı) köke sığar ve Art
+    /// bu çerçevenin içinde boxCakeOffset'e göre durur; pasta kutuya sığmak için küçülür. Çizimi olmayan kutu eskisi gibi
+    /// pastanın arkasında renkli yer tutucudur; kutusuz pasta Art'ın kendi AspectRatioFitter'ıyla eski boyundadır.
     /// Art, DecorateArtSettings.artSize oranını koruyarak kökün içine sığar (AspectRatioFitter); bütün çizimler bu tuvalde
     /// üst üste durur, böylece kök kare de olsa dikdörtgen de olsa yerler kaymaz.
     /// Süs yüzeyi (Surface) pastanın üst elipsini çevreleyen dikdörtgendir ve CakeBuild sözleşmesinin referans dikdörtgenidir:
@@ -27,7 +31,20 @@ namespace CutiePie.UI
         [Tooltip("Yandan görünüm çizimleri ve tat eşlemesi (Data/Tezgah/DecorateArtSettings.asset).")]
         [SerializeField] private DecorateArtSettings art;
 
+        [Tooltip("Çizimi olmayan kutunun yer tutucusu (kök boyunda, pastanın arkasında).")]
         [SerializeField] private Image boxImage;
+
+        [Tooltip("Kutunun arkası (kutu_<renk>_arka); Art'tan önce çizilir. G32.")]
+        [SerializeField] private Image boxBackImage;
+
+        [Tooltip("Kutunun ön paneli (kutu_<renk>_on); Art'tan sonra, her şeyin önünde çizilir. G32.")]
+        [SerializeField] private Image boxFrontImage;
+
+        [Tooltip("Pasta tuvali (Art). Kutulu çizimde kutu çerçevesinin içine yerleştirilir.")]
+        [SerializeField] private RectTransform artRoot;
+
+        [Tooltip("Art'ın AspectRatioFitter'ı: kutusuz çizimde tuvali köke sığdırır, kutulu çizimde kapatılır.")]
+        [SerializeField] private AspectRatioFitter artFitter;
 
         [Tooltip("Pasta standı (Art altında; Art tuvali AspectRatioFitter ile artSize oranında tutulur).")]
         [SerializeField] private Image standImage;
@@ -68,6 +85,9 @@ namespace CutiePie.UI
         private bool showRoseGhosts;
         private CakeDecorState lastDecor;
         private KitchenSettings lastKitchen;
+
+        // Pasta şu an kutu çiziminin içinde mi (kök boyu değişince çerçeve yeniden hesaplanır).
+        private bool boxed;
 
         /// <summary>
         /// Düzenlenebilir modda konulmuş bir süse dokunuldu; değer CakeBuild.decorations içindeki sırasıdır.
@@ -254,20 +274,7 @@ namespace CutiePie.UI
             lastDecor = decor;
             lastKitchen = kitchen;
 
-            // Kutu yalnızca seçildiyse görünür (yandan kutu çizimi gelene kadar pastanın arkasında renkli yer tutucu).
-            CakePartData box = Find(kitchen, build.boxId);
-            KitchenUIUtil.SetActive(boxImage, box != null);
-            if (box != null)
-            {
-                Color boxColor = box.color;
-                boxColor.a *= settings != null ? settings.boxAlpha : 1f;
-                ApplyPart(boxImage, null, boxLook, boxColor);
-            }
-
-            if (standImage != null && art != null && art.stand != null)
-            {
-                SetArt(standImage, art.stand, Color.white);
-            }
+            RenderBox(build.boxId, kitchen);
 
             RenderBody(Find(kitchen, build.baseId));
             RenderCream(Find(kitchen, build.creamId));
@@ -362,6 +369,107 @@ namespace CutiePie.UI
             }
 
             return sprite;
+        }
+
+        // ------------------------------------------------------------------ Kutu (G32)
+
+        // Kök boyu değişirse kutu çerçevesi yeni orana göre yeniden yerleşir (kutusuz hâli AspectRatioFitter sürer).
+        private void OnRectTransformDimensionsChange()
+        {
+            if (boxed)
+            {
+                ApplyBoxedLayout();
+            }
+        }
+
+        // Kutu çizimi varsa: stand gizli, kutu arkası ve önü açık, Art kutunun içinde. Çizimi yoksa: seçili kutu renkli yer
+        // tutucuyla, stand açık, Art eski yerinde. Kutu seçilmemişse yalnızca stand.
+        private void RenderBox(string boxId, KitchenSettings kitchen)
+        {
+            DecorateArtSettings.BoxArt boxArt = art != null ? art.FindBox(boxId) : null;
+            boxed = boxArt != null && boxArt.HasArt && boxBackImage != null && boxFrontImage != null && artRoot != null;
+
+            CakePartData box = Find(kitchen, boxId);
+            bool placeholder = !boxed && box != null;
+            KitchenUIUtil.SetActive(boxImage, placeholder);
+            if (placeholder)
+            {
+                Color boxColor = box.color;
+                boxColor.a *= settings != null ? settings.boxAlpha : 1f;
+                ApplyPart(boxImage, null, boxLook, boxColor);
+            }
+
+            KitchenUIUtil.SetActive(boxBackImage, boxed);
+            KitchenUIUtil.SetActive(boxFrontImage, boxed);
+            KitchenUIUtil.SetActive(standImage, !boxed);
+            if (!boxed && standImage != null && art != null && art.stand != null)
+            {
+                SetArt(standImage, art.stand, Color.white);
+            }
+
+            if (boxed)
+            {
+                SetArt(boxBackImage, boxArt.back, Color.white);
+                SetArt(boxFrontImage, boxArt.front, Color.white);
+                ApplyBoxedLayout();
+            }
+            else
+            {
+                ApplyUnboxedLayout();
+            }
+        }
+
+        // Kutu çerçevesi (boxSize oranı) köke sığar ve ortalanır; kutu arkası ve önü çerçeveyi, Art çerçevenin içindeki pasta
+        // dikdörtgenini (CakeRectInBox) kaplar. Hepsi anchor'la, kökle birlikte ölçeklenir.
+        private void ApplyBoxedLayout()
+        {
+            if (art == null || artRoot == null)
+            {
+                return;
+            }
+
+            if (artFitter != null && artFitter.enabled)
+            {
+                artFitter.enabled = false;
+            }
+
+            Rect rootRect = ((RectTransform)transform).rect;
+            float rootAspect = rootRect.height > 0f ? rootRect.width / rootRect.height : 1f;
+            float boxAspect = art.boxSize.y > 0f ? art.boxSize.x / art.boxSize.y : 1f;
+            var frameSize = rootAspect > boxAspect
+                ? new Vector2(boxAspect / rootAspect, 1f)
+                : new Vector2(1f, rootAspect / boxAspect);
+            Vector2 frameMin = (Vector2.one - frameSize) * 0.5f;
+
+            SetAnchors(boxBackImage != null ? boxBackImage.rectTransform : null, frameMin, frameMin + frameSize);
+            SetAnchors(boxFrontImage != null ? boxFrontImage.rectTransform : null, frameMin, frameMin + frameSize);
+
+            Rect cake = art.CakeRectInBox;
+            SetAnchors(artRoot, frameMin + Vector2.Scale(cake.min, frameSize), frameMin + Vector2.Scale(cake.max, frameSize));
+        }
+
+        // Kutusuz: Art yeniden AspectRatioFitter'la köke sığar (eski boy ve yer).
+        private void ApplyUnboxedLayout()
+        {
+            if (artRoot == null || artFitter == null || artFitter.enabled)
+            {
+                return;
+            }
+
+            SetAnchors(artRoot, Vector2.zero, Vector2.one);
+            artFitter.enabled = true;
+        }
+
+        private static void SetAnchors(RectTransform tf, Vector2 min, Vector2 max)
+        {
+            if (tf == null)
+            {
+                return;
+            }
+
+            tf.anchorMin = min;
+            tf.anchorMax = max;
+            tf.offsetMin = tf.offsetMax = Vector2.zero;
         }
 
         // ------------------------------------------------------------------ Katmanlar

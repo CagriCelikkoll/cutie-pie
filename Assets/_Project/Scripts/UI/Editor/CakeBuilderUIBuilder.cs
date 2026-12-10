@@ -44,6 +44,13 @@ namespace CutiePie.UI.Editor
         private const int ToppingColumns = 7;
         private const float ToppingTileScale = 0.8f;
 
+        // ---- Sonuç kartı (G32): kart genişler, solda kutulu pasta, mevcut yazılar / yıldızlar / satırlar sağ sütuna kayar.
+        private static readonly Vector2 ResultCardSize = new Vector2(1400f, 760f);
+        private const float ResultInfoX = 250f;
+        private static readonly Vector2 ResultCakePosition = new Vector2(-445f, 0f);
+        private const float ResultCakeSize = 480f;
+        private const string ResultCakeName = "Cake";
+
         // Parmağı takip eden aletin ve sürüklenen süsün kayıttaki boyu (oyunda ayarlardaki ölçeğe / pastadaki süse göre değişir).
         private static readonly Vector2 ToolCursorSize = new Vector2(70f, 281f);
         private static readonly Vector2 DragGhostSize = new Vector2(100f, 100f);
@@ -79,10 +86,12 @@ namespace CutiePie.UI.Editor
             DecorateArtSettings art = DecorateUIBuilder.GetOrCreateArtSettings();
             CounterSettings counter = CounterUIBuilder.GetOrCreateSettings();
             CounterUIBuilder.Sprites sprites = CounterUIBuilder.LoadSprites();
-            return UIBuilderKit.UpdatePrefabInPlace(PrefabPath, "CakeBuilder", root => Ensure(root, counter, sprites, art));
+            return UIBuilderKit.UpdatePrefabInPlace(PrefabPath, "CakeBuilder",
+                root => Ensure(root, counter, sprites, art, cakeViewPrefab));
         }
 
-        private static bool Ensure(GameObject root, CounterSettings s, CounterUIBuilder.Sprites sp, DecorateArtSettings art)
+        private static bool Ensure(GameObject root, CounterSettings s, CounterUIBuilder.Sprites sp, DecorateArtSettings art,
+            GameObject cakeViewPrefab)
         {
             bool changed = false;
             var builder = root.GetComponent<CakeBuilder>();
@@ -138,10 +147,55 @@ namespace CutiePie.UI.Editor
             UIBuilderKit.EnsureReference(builderSo, "optionBar", optionBar.gameObject, ref changed);
             builderSo.ApplyModifiedPropertiesWithoutUndo();
 
+            var resultView = builderSo.FindProperty("resultView").objectReferenceValue as OrderResultView;
+            EnsureResultCard(resultView, cakeViewPrefab, ref changed);
+
             // Arkadan öne: başlık, fiş, pasta, seçenek şeridi, Süsle grubu, Geri / İleri, (eski sürükleme katmanı), sonuç.
             UIBuilderShapes.EnsureSiblingOrder(content, ref changed, "StepCounter", "StepTitle", "Ticket", "BuildCake", "DecorationInfo",
                 "OptionBar", "Decorate", "BackButton", "NextButton", "DragLayer", "Result");
             return changed;
+        }
+
+        // G32: sonuç kartı (Result/Content/Card/Inner) genişler; solda oyuncunun pastası (CakeView iç içe prefab'ı), kartın diğer
+        // çocukları (başlık, yüzde, yıldızlar, altın / bahşiş satırları, Panoya dön) yükseklikleri korunarak sağ sütuna kayar.
+        private static void EnsureResultCard(OrderResultView view, GameObject cakeViewPrefab, ref bool changed)
+        {
+            Transform resultContent = view != null ? UIBuilderKit.FindChild(view.transform, "Content") : null;
+            Transform card = resultContent != null ? UIBuilderKit.FindChild(resultContent, "Card") : null;
+            Transform inner = card != null ? UIBuilderKit.FindChild(card, "Inner") : null;
+            if (inner == null)
+            {
+                Debug.LogError("[CakeBuilderUIBuilder] Sonuç kartı (Result/Content/Card/Inner) bulunamadı; pasta eklenmedi.", view);
+                return;
+            }
+
+            var cardTf = (RectTransform)card;
+            var innerTf = (RectTransform)inner;
+            UIBuilderKit.EnsureRect(cardTf, cardTf.anchoredPosition,
+                ResultCardSize + Vector2.one * (UIBuilderKit.CardBorderWidth * 2f), ref changed);
+            UIBuilderKit.EnsureRect(innerTf, Vector2.zero, ResultCardSize, ref changed);
+
+            for (int i = 0; i < innerTf.childCount; i++)
+            {
+                var child = innerTf.GetChild(i) as RectTransform;
+                if (child != null && child.name != ResultCakeName)
+                {
+                    var position = new Vector2(ResultInfoX, child.anchoredPosition.y);
+                    UIBuilderKit.SetIfDifferent(ref changed, child.anchoredPosition, position, v => child.anchoredPosition = v);
+                }
+            }
+
+            RectTransform cakeTf = UIBuilderKit.EnsureChild(innerTf, ResultCakeName, () =>
+            {
+                var instance = (GameObject)PrefabUtility.InstantiatePrefab(cakeViewPrefab, innerTf);
+                return (RectTransform)instance.transform;
+            }, ref changed);
+            UIBuilderKit.EnsureRect(cakeTf, ResultCakePosition, Vector2.one * ResultCakeSize, ref changed);
+            UIBuilderShapes.EnsureSiblingOrder(innerTf, ref changed, ResultCakeName);
+
+            var viewSo = new SerializedObject(view);
+            UIBuilderKit.EnsureReference(viewSo, "cakeView", cakeTf.GetComponent<CakeView>(), ref changed);
+            viewSo.ApplyModifiedPropertiesWithoutUndo();
         }
 
         // Süsle grubu: boyama alanı + ortak kontroller + parmağı takip eden alet + sürüklenen süs. Kayıtta kapalı; CakeBuilder açar.

@@ -39,6 +39,13 @@ namespace CutiePie.UI.Editor
             ("base_strawberry", "cilek")
         };
 
+        // G32: kutu id'si → kutu_<renk>_arka / _on / _ikon.
+        private static readonly (string boxId, string color)[] BoxDefaults =
+        {
+            ("box_pink", "pembe"),
+            ("box_blue", "mavi")
+        };
+
         // Süs ızgarası sırası. partId boş olanlar yalnızca görseldir (CakeBuild'e yazılmaz, puana girmez).
         // scale: çizimin pasta tuvalindeki ölçeği; pivotY: yüzeye oturduğu nokta (çizimin altından).
         private static readonly DecorationDefault[] DecorationDefaults =
@@ -144,6 +151,22 @@ namespace CutiePie.UI.Editor
                 FillSprite(ref entry.body, "pasta_yan_" + file, ref changed);
             }
 
+            var boxes = new List<DecorateArtSettings.BoxArt>(s.boxes ?? new DecorateArtSettings.BoxArt[0]);
+            foreach ((string boxId, string color) in BoxDefaults)
+            {
+                DecorateArtSettings.BoxArt entry = boxes.Find(e => e != null && e.boxId == boxId);
+                if (entry == null)
+                {
+                    entry = new DecorateArtSettings.BoxArt { boxId = boxId };
+                    boxes.Add(entry);
+                    changed = true;
+                }
+
+                FillSprite(ref entry.back, $"kutu_{color}_arka", ref changed);
+                FillSprite(ref entry.front, $"kutu_{color}_on", ref changed);
+                FillSprite(ref entry.icon, $"kutu_{color}_ikon", ref changed);
+            }
+
             var decorations = new List<DecorateArtSettings.DecorationArt>(s.decorations ?? new DecorateArtSettings.DecorationArt[0]);
             foreach (DecorationDefault d in DecorationDefaults)
             {
@@ -182,6 +205,7 @@ namespace CutiePie.UI.Editor
                 s.creams = creams.ToArray();
                 s.bases = bases.ToArray();
                 s.decorations = decorations.ToArray();
+                s.boxes = boxes.ToArray();
             }
 
             return changed;
