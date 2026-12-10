@@ -24,6 +24,11 @@ namespace CutiePie.Core.Editor
     /// (QuitDialog: tam ekran karartma + panel_krem panel + Evet/Hayır) kurulur; kapalı kaydedilir. Ölçüler ShopScreenStyle'dadır.
     /// Katmanlar: Sky (gökyüzü + bulutlar, ekranı kaplar) → Ground (kaldırım, üst çizgisi dükkânın tabanıyla hizalı, ekranı
     /// kaplar) → Content (DesignAreaFitter: dükkân, yazılar, butonlar, üst bar; her ekranda bütünüyle görünür).
+    /// Üst bar (Content/TopBar) SafeArea (Left | Right) taşır: çalışma anında güvenli alanın sol ve sağ kenarına açılır
+    /// (20:9'da tasarım alanından taşar, çentikte içeri çekilir). Oyun adı sol üst köşeye, altın / Geliştirmeler / Ayarlar
+    /// sağ üst köşeye bağlıdır; 16:9'da (çentiksiz) konumlar json'dakiyle aynıdır.
+    /// Buton yazılarının dikey hizası ShopScreenStyle.buttonLabelVerticalAlignment'tan gelir; rozet yazısının alt boşluğu
+    /// (OvenReadyBadgeSettings.labelBottomPadding) rozet çiziminin gölge payından hesaplanır.
     /// </summary>
     public static class ShopSceneBuilder
     {
@@ -212,6 +217,7 @@ namespace CutiePie.Core.Editor
             BuildGold(ctx, topBar);
             BuildRoundButton(ctx, topBar, upgrades, ctx.Ui(UpgradesName));
             BuildRoundButton(ctx, topBar, settings, ctx.Ui(SettingsName));
+            BuildTopBarSafeArea(ctx, topBar, upgrades, settings);
 
             BuildShowcaseButton(ctx, content, showcase, ctx.Ui(ShowcaseName));
             BuildTextButton(ctx, content, cashier, ctx.Ui(CashierName), CashierTextKey);
@@ -235,6 +241,27 @@ namespace CutiePie.Core.Editor
             canvas.Find("Ground").SetSiblingIndex(1);
             content.SetSiblingIndex(2);
             canvas.Find(QuitDialogName).SetAsLastSibling();
+        }
+
+        // ---- Üst bar güvenli alana yaslanır: oyun adı sol kenara, altın ve yuvarlak butonlar sağ kenara bağlanır.
+        private static void BuildTopBarSafeArea(Context ctx, RectTransform topBar, Button upgrades, Button settings)
+        {
+            var safeArea = topBar.gameObject.GetOrAdd<SafeArea>();
+            var so = new SerializedObject(safeArea);
+            so.FindProperty("edges").intValue = (int)SafeAreaEdges.Horizontal;
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            AnchorRight(ctx, (RectTransform)topBar.Find("Gold"));
+            AnchorRight(ctx, (RectTransform)upgrades.transform);
+            AnchorRight(ctx, (RectTransform)settings.transform);
+        }
+
+        // Place ile sol üste bağlı kutuyu, tasarım alanında aynı yerde kalacak şekilde sağ üst köşeye bağlar.
+        private static void AnchorRight(Context ctx, RectTransform rt)
+        {
+            Vector2 position = rt.anchoredPosition;
+            rt.anchorMin = rt.anchorMax = new Vector2(1f, 1f);
+            rt.anchoredPosition = new Vector2(position.x - ctx.DesignSize.x, position.y);
         }
 
         // ---- Geri tuşu: sahnedeki Geliştirmeler ve Ayarlar panelleri (prefab örnekleri) ShopScreen'e bağlanır.
@@ -414,6 +441,7 @@ namespace CutiePie.Core.Editor
             settings.borderWidth = 0f;
             settings.height = box.h;
             settings.horizontalPadding = box.h * 0.5f; // yuvarlak uçların yarıçapı kadar
+            settings.labelBottomPadding = CountBadge.FaceShadowHeight(border.sprite.border, box.h); // yazı yüzde ortalı
             settings.fontSize = box.boyut;
             settings.textColor = ParseColor(box.renk);
             settings.font = ctx.Style.font;
@@ -493,14 +521,14 @@ namespace CutiePie.Core.Editor
             rt.sizeDelta = NativeSize(ctx, icon.sprite);
         }
 
-        // ---- 9-slice buton + yazı (yazı çizimin gölgesinin üstündeki yüzde ortalanır).
+        // ---- 9-slice buton + yazı (yazı çizimin gölgesinin üstündeki yüzde, ShopScreenStyle'daki dikey hizayla ortalanır).
         private static void BuildTextButton(Context ctx, RectTransform content, Button button, Box box, string key)
         {
             button.transform.SetParent(content, false);
             Image image = PrepareSlicedButton(ctx, button, box);
             TextMeshProUGUI label = EnsureChild(button.transform, "Label").GetOrAdd<TextMeshProUGUI>();
-            FitToFace(ctx, label.rectTransform, image);
-            StyleText(ctx, label, box.boyut, ParseColor(box.renk), TextAlignmentOptions.Center, true);
+            FitToFace(ctx, label.rectTransform, image, ctx.Style.buttonFaceTopInset);
+            StyleText(ctx, label, box.boyut, ParseColor(box.renk), ButtonAlignment(ctx, HorizontalAlignmentOptions.Center), true);
             SetKey(label, key);
         }
 
@@ -511,7 +539,7 @@ namespace CutiePie.Core.Editor
             Image image = PrepareSlicedButton(ctx, button, box);
 
             RectTransform row = EnsureChild(button.transform, "Row").GetComponent<RectTransform>();
-            FitToFace(ctx, row, image);
+            FitToFace(ctx, row, image, ctx.Style.buttonFaceTopInset);
             var group = row.gameObject.GetOrAdd<HorizontalLayoutGroup>();
             group.padding = new RectOffset();
             group.spacing = ctx.Style.iconLabelSpacing;
@@ -531,7 +559,7 @@ namespace CutiePie.Core.Editor
             labelObject.transform.SetParent(row, false);
             labelObject.transform.SetSiblingIndex(1);
             TextMeshProUGUI label = labelObject.GetOrAdd<TextMeshProUGUI>();
-            StyleText(ctx, label, box.boyut, ParseColor(box.renk), TextAlignmentOptions.Left, false);
+            StyleText(ctx, label, box.boyut, ParseColor(box.renk), ButtonAlignment(ctx, HorizontalAlignmentOptions.Left), false);
             SetKey(label, ShowcaseTextKey);
         }
 
@@ -543,6 +571,10 @@ namespace CutiePie.Core.Editor
             Place(image.rectTransform, box);
             return image;
         }
+
+        // Buton yazısı: yatay hiza + ShopScreenStyle'daki dikey hiza (Capline: büyük harf yüksekliği yüzde ortalanır).
+        private static TextAlignmentOptions ButtonAlignment(Context ctx, HorizontalAlignmentOptions horizontal) =>
+            (TextAlignmentOptions)((int)horizontal | (int)ctx.Style.buttonLabelVerticalAlignment);
 
         private static void BuildComingSoon(Context ctx, RectTransform content, GameObject panelObject)
         {
@@ -640,8 +672,9 @@ namespace CutiePie.Core.Editor
             return Mathf.Max(0f, border.y - border.w) / image.pixelsPerUnitMultiplier;
         }
 
-        // Yazı/satır, 9-slice çizimin yüzüne (yuvarlak kenarlar ve alttaki gölge hariç) yayılır.
-        private static void FitToFace(Context ctx, RectTransform rt, Image image)
+        // Yazı/satır, 9-slice çizimin yüzüne (yuvarlak kenarlar ve alttaki gölge hariç) yayılır. topInset: çizimin üst kenarındaki
+        // dış çizgi + saydam pay (butonlarda ShopScreenStyle.buttonFaceTopInset); yazı açık renkli yüzün ortasına oturur.
+        private static void FitToFace(Context ctx, RectTransform rt, Image image, float topInset = 0f)
         {
             Vector4 border = image.sprite.border;
             float side = border.x / image.pixelsPerUnitMultiplier;
@@ -649,7 +682,7 @@ namespace CutiePie.Core.Editor
             rt.anchorMax = Vector2.one;
             rt.pivot = new Vector2(0.5f, 0.5f);
             rt.offsetMin = new Vector2(side, ShadowHeight(ctx, image));
-            rt.offsetMax = new Vector2(-side, 0f);
+            rt.offsetMax = new Vector2(-side, -topInset);
             rt.localScale = Vector3.one;
         }
 

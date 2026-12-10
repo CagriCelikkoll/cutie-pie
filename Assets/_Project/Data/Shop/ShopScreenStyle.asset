@@ -18,6 +18,8 @@ MonoBehaviour:
   characterSpacing: -5
   autoSizeMinRatio: 0.7
   artPixelsPerUnitMultiplier: 2.67
+  buttonLabelVerticalAlignment: 8192
+  buttonFaceTopInset: 8
   iconLabelSpacing: 12
   goldPadding: 18
   goldSpacing: 10

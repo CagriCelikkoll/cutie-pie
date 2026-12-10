@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using CutiePie.Core;
 using CutiePie.Core.Data;
 using CutiePie.Core.Shop;
 using CutiePie.UI;
@@ -12,7 +13,7 @@ using UnityEngine.SceneManagement;
 namespace CutiePie.Kitchen.Editor.Tests
 {
     /// <summary>
-    /// Kitchen.unity bağlantıları, Canvas sıraları, üst barın görünürlüğü; Shop rozeti ve süsleme görselleri.
+    /// Kitchen.unity bağlantıları, Canvas sıraları, üst barın görünürlüğü ve güvenli alanı; Shop rozeti ve süsleme görselleri.
     /// Sahneler tekil açılır, kaydedilmez; Test Runner bitince önceki sahneyi geri açar.
     /// </summary>
     public class KitchenSceneTests
@@ -105,6 +106,33 @@ namespace CutiePie.Kitchen.Editor.Tests
             Find<OrderBoard>().gameObject.SetActive(ordersOpen);
             screen.RefreshTopBar();
             Assert.AreEqual(expected, Ref<GameObject>(screen, "topBar").activeSelf);
+        }
+
+        // Üst barın zemini tam genişlikte kalır; Geri, altın, Siparişler ve başlık güvenli alana yaslanan SafeArea kutusundadır.
+        [Test]
+        public void Kitchen_TopBarItems_InsideSafeArea()
+        {
+            KitchenScreen screen = OpenKitchen();
+            var bar = (RectTransform)Ref<GameObject>(screen, "topBar").transform;
+            Assert.AreEqual(0f, bar.anchorMin.x, 0.0001f);
+            Assert.AreEqual(1f, bar.anchorMax.x, 0.0001f);
+
+            Transform area = bar.Find("SafeArea");
+            Assert.IsNotNull(area, "TopBar/SafeArea yok.");
+            var safeArea = area.GetComponent<SafeArea>();
+            Assert.IsNotNull(safeArea, "SafeArea bileşeni yok.");
+            Assert.AreEqual(SafeAreaEdges.Horizontal, safeArea.Edges);
+            Assert.AreEqual(1, bar.childCount, "Üst barın tüm öğeleri SafeArea'da olmalı.");
+
+            var rt = (RectTransform)area;
+            Assert.AreEqual(Vector2.zero, rt.anchorMin);
+            Assert.AreEqual(Vector2.one, rt.anchorMax);
+            Assert.AreEqual(Vector2.zero, rt.offsetMin);
+            Assert.AreEqual(Vector2.zero, rt.offsetMax);
+
+            Assert.AreEqual(area, Ref<UnityEngine.UI.Button>(screen, "backButton").transform.parent);
+            Assert.AreEqual(area, Ref<UnityEngine.UI.Button>(screen, "ordersButton").transform.parent);
+            Assert.IsNotNull(area.GetComponentInChildren<CurrencyDisplay>(true), "Altın SafeArea'da değil.");
         }
 
         [Test]

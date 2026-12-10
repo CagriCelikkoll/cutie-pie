@@ -34,6 +34,14 @@ namespace CutiePie.Core.Shop
         [Min(0.01f)] public float artPixelsPerUnitMultiplier;
 
         [Header("Butonlar")]
+        [Tooltip("Buton yazılarının dikey hizası (kaldırımdaki üç buton ve çıkış penceresinin Evet/Hayır'ı). Capline: büyük harf " +
+                 "yüksekliği butonun yüzünde ortalanır; şapkalı harfler (â) ve fontun üst boşluğu yazıyı yukarı itmez.")]
+        public VerticalAlignmentOptions buttonLabelVerticalAlignment = VerticalAlignmentOptions.Capline;
+
+        [Tooltip("Buton çiziminin üst kenarındaki dış çizgi + saydam pay (tasarım birimi). Yazı kutusu bu kadar aşağıdan başlar; " +
+                 "alttaki gölge payı çizimin kenarlarından ayrıca hesaplanır. Böylece yazı açık renkli yüzün ortasında durur.")]
+        [Min(0f)] public float buttonFaceTopInset;
+
         [Tooltip("Vitrin butonundaki kilit ikonu ile yazı arasındaki boşluk.")]
         [Min(0f)] public float iconLabelSpacing;
 

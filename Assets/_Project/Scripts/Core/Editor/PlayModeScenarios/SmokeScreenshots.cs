@@ -12,6 +12,7 @@ namespace CutiePie.Core.Editor.PlayModeScenarios
     /// Deneysel ekran görüntüsü: Overlay Canvas'lar kısa süreliğine kameraya bağlanıp RenderTexture'a çizilir
     /// (batchmode'da ScreenCapture güvenilir değildir). Gerçek Overlay çiziminin birebiri değildir.
     /// Yalnızca CUTIEPIE_SMOKE_SHOTS ortam değişkeni bir klasör gösteriyorsa ve grafik aygıtı varsa çalışır; testi düşürmez.
+    /// Boyutlar: 1920x1080, 2400x1080 ve 2400x1080 + 100 px sol çentik taklidi (SafeArea.SimulateInsets; dosya adı _sol100).
     /// </summary>
     public static class SmokeScreenshots
     {
@@ -20,7 +21,19 @@ namespace CutiePie.Core.Editor.PlayModeScenarios
         // Dünyadaki sprite'lar arayüzün üstüne çıkmasın.
         private const int SortingShift = 10000;
 
-        private static readonly Vector2Int[] Sizes = { new Vector2Int(1920, 1080), new Vector2Int(2400, 1080) };
+        private struct Variant
+        {
+            public Vector2Int Size;
+            public float LeftNotch;
+            public string Suffix;
+        }
+
+        private static readonly Variant[] Variants =
+        {
+            new Variant { Size = new Vector2Int(1920, 1080), Suffix = string.Empty },
+            new Variant { Size = new Vector2Int(2400, 1080), Suffix = string.Empty },
+            new Variant { Size = new Vector2Int(2400, 1080), LeftNotch = 100f, Suffix = "_sol100" }
+        };
 
         private struct SavedCanvas
         {
@@ -39,9 +52,22 @@ namespace CutiePie.Core.Editor.PlayModeScenarios
                 yield break;
             }
 
-            foreach (Vector2Int size in Sizes)
+            foreach (Variant variant in Variants)
             {
-                yield return CaptureSize(Path.Combine(folder, $"{name}_{size.x}x{size.y}.png"), size);
+                Vector2Int size = variant.Size;
+                if (variant.LeftNotch > 0f)
+                {
+                    SafeArea.SimulateInsets(variant.LeftNotch, 0f);
+                }
+
+                try
+                {
+                    yield return CaptureSize(Path.Combine(folder, $"{name}_{size.x}x{size.y}{variant.Suffix}.png"), size);
+                }
+                finally
+                {
+                    SafeArea.StopSimulating();
+                }
             }
         }
 

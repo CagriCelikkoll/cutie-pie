@@ -9,7 +9,7 @@ namespace CutiePie.Core.Shop
     /// Sayı gösteren hap rozetlerin ortak tabanı (ör. Shop "N pasta hazır", Mutfak bekleyen sipariş sayısı).
     /// Sayıyı ve dinlenecek olayları türeyen sınıf verir; görünüm OvenReadyBadgeSettings'ten gelir. Sayı 0 ise hap gizlenir.
     /// Bu bileşen her zaman aktif kalan tutucudadır; yalnızca görsel çocuk (pill) açılıp kapanır.
-    /// Hap güvenli alanın (çentik) dışına taşarsa ekranın içine doğru kaydırılır.
+    /// Hap güvenli alanın (çentik; SafeArea.GetSafeArea, editörde taklit edilebilir) dışına taşarsa ekranın içine doğru kaydırılır.
     /// Alan adları sahnelerde serileşmiştir; değiştirilirse Shop ve Kitchen bağlantıları kopar.
     /// </summary>
     public abstract class CountBadge : MonoBehaviour
@@ -31,6 +31,7 @@ namespace CutiePie.Core.Shop
         [SerializeField] private LocalizedText localizedLabel;
 
         private Vector2 _basePosition;
+        private Canvas _rootCanvas;
         private Rect _lastSafeArea;
         private Vector2Int _lastScreenSize;
         private bool _clampDirty;
@@ -108,9 +109,10 @@ namespace CutiePie.Core.Shop
 
             // Cihaz döndürülünce (Landscape Left/Right) çentik diğer yana geçer; güvenli alan değişimi izlenir.
             var screenSize = new Vector2Int(Screen.width, Screen.height);
-            if (Screen.safeArea != _lastSafeArea || screenSize != _lastScreenSize)
+            Rect safeArea = CurrentSafeArea();
+            if (safeArea != _lastSafeArea || screenSize != _lastScreenSize)
             {
-                _lastSafeArea = Screen.safeArea;
+                _lastSafeArea = safeArea;
                 _lastScreenSize = screenSize;
                 _clampDirty = true;
             }
@@ -148,8 +150,9 @@ namespace CutiePie.Core.Shop
             pill.sizeDelta = new Vector2(pill.sizeDelta.x, settings.height);
 
             // Kenar kalınlığı + yazı boşluğu kadar iç boşluk; genişliği ContentSizeFitter yazıya göre verir.
+            // Alt boşluk: çizimin alt gölge payı; yazı hapın yüzünde dikeyde ortalanır.
             int padding = Mathf.RoundToInt(settings.borderWidth + settings.horizontalPadding);
-            layoutGroup.padding = new RectOffset(padding, padding, 0, 0);
+            layoutGroup.padding = new RectOffset(padding, padding, 0, Mathf.RoundToInt(settings.labelBottomPadding));
 
             borderImage.color = settings.borderColor;
             backgroundImage.color = settings.backgroundColor;
@@ -179,6 +182,42 @@ namespace CutiePie.Core.Shop
             backgroundImage.raycastTarget = false;
         }
 
+        /// <summary>
+        /// MakePill ile çizilen hapta çizimin alt gölge payının yüksekliği (Canvas birimi). border: sprite.border
+        /// (x sol, y alt, z sağ, w üst; piksel). Köşe yarıçapı height/2'ye ölçeklenir; alt+üst kenar yükseklikten büyükse
+        /// Unity ikisini birlikte küçültür. Alt kenar üstten büyük değilse 0.
+        /// </summary>
+        public static float FaceShadowHeight(Vector4 border, float height)
+        {
+            if (border.x <= 0f || height <= 0f || border.y <= border.w)
+            {
+                return 0f;
+            }
+
+            float drawScale = height * 0.5f / border.x;
+            float drawnVertical = (border.y + border.w) * drawScale;
+            float shrink = drawnVertical > height ? height / drawnVertical : 1f;
+            return (border.y - border.w) * drawScale * shrink;
+        }
+
+        // Kök Canvas (önbellekli) ve onun piksel alanındaki güvenli alan (taklit dahil).
+        private Canvas RootCanvas()
+        {
+            if (_rootCanvas == null && pill != null)
+            {
+                Canvas canvas = pill.GetComponentInParent<Canvas>();
+                _rootCanvas = canvas != null ? canvas.rootCanvas : null;
+            }
+
+            return _rootCanvas;
+        }
+
+        private Rect CurrentSafeArea()
+        {
+            Canvas root = RootCanvas();
+            return SafeArea.GetSafeArea(root != null ? root.pixelRect : new Rect(0f, 0f, Screen.width, Screen.height));
+        }
+
         // Sliced sprite'ın köşe yarıçapını yüksekliğin yarısına eşitler (tam yuvarlak uçlu hap).
         private static void MakePill(Image image, float height)
         {
@@ -202,13 +241,12 @@ namespace CutiePie.Core.Shop
             pill.anchoredPosition = _basePosition;
             LayoutRebuilder.ForceRebuildLayoutImmediate(pill);
 
-            Canvas canvas = pill.GetComponentInParent<Canvas>();
-            if (canvas == null)
+            Canvas root = RootCanvas();
+            if (root == null)
             {
                 return;
             }
 
-            Canvas root = canvas.rootCanvas;
             Camera camera = root.renderMode == RenderMode.ScreenSpaceOverlay ? null : root.worldCamera;
             float scale = root.scaleFactor > 0f ? root.scaleFactor : 1f;
 
@@ -217,7 +255,7 @@ namespace CutiePie.Core.Shop
             Vector2 min = RectTransformUtility.WorldToScreenPoint(camera, corners[0]);
             Vector2 max = RectTransformUtility.WorldToScreenPoint(camera, corners[2]);
 
-            Rect safe = Screen.safeArea;
+            Rect safe = SafeArea.GetSafeArea(root.pixelRect);
             float margin = settings.safeAreaMargin * scale;
             Vector2 shift = Vector2.zero;
 
