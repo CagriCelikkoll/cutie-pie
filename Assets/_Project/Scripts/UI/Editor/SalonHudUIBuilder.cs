@@ -13,6 +13,7 @@ namespace CutiePie.UI.Editor
     /// - SettingsPanel örneği yoksa ekler (Ayarlar butonu için) ve referansları bağlar.
     /// - Core'un eski GoldPanel ve TimerCanvas'ını YALNIZCA sahnedeki örneklerinde kapatır (Core prefab'ları değişmez).
     /// Sayılar yalnızca yerleşimdir (1920x1080 tasarım alanı, merkez 0,0); renkler RoundEndSettings'ten gelir.
+    /// G31: üst bar öğeleri Bar/SafeArea'ya taşınır (çentik), Mola kartına "Pastaneye dön" ve onay kartı eklenir.
     /// </summary>
     public static class SalonHudUIBuilder
     {
@@ -57,18 +58,38 @@ namespace CutiePie.UI.Editor
         private static readonly Vector2 ComboTextSize = new Vector2(120f, 64f);
 
         // Duraklat kartı (kart merkezine göre).
-        private static readonly Vector2 CardSize = new Vector2(720f, 560f);
-        private static readonly Vector2 TitlePosition = new Vector2(0f, 170f);
+        private static readonly Vector2 CardSize = new Vector2(720f, 720f);
+        private static readonly Vector2 TitlePosition = new Vector2(0f, 250f);
         private static readonly Vector2 TitleSize = new Vector2(600f, 100f);
         private const float TitleFontSize = 64f;
-        private static readonly Vector2 ResumePosition = new Vector2(0f, 20f);
-        private static readonly Vector2 SettingsPosition = new Vector2(0f, -140f);
+        private static readonly Vector2 ResumePosition = new Vector2(0f, 95f);
+        private static readonly Vector2 SettingsPosition = new Vector2(0f, -55f);
+        private static readonly Vector2 QuitPosition = new Vector2(0f, -205f);
         private static readonly Vector2 ButtonSize = new Vector2(440f, 124f);
         private const float ButtonFontSize = 46f;
+
+        // "Pastaneye dön" onay kartı (kart merkezine göre).
+        private static readonly Vector2 ConfirmCardSize = new Vector2(820f, 480f);
+        private static readonly Vector2 ConfirmMessagePosition = new Vector2(0f, 80f);
+        private static readonly Vector2 ConfirmMessageSize = new Vector2(700f, 220f);
+        private const float ConfirmMessageFontSize = 44f;
+        private static readonly Vector2 ConfirmYesPosition = new Vector2(-180f, -140f);
+        private static readonly Vector2 ConfirmNoPosition = new Vector2(180f, -140f);
+        private static readonly Vector2 ConfirmButtonSize = new Vector2(320f, 116f);
+
+        // Güvenli alan: kenara yakın öğeler bu çocuğa taşınır (zemin yok; bar tam ekran kalır).
+        private const string SafeAreaName = "SafeArea";
+        private static readonly Vector2 LeftAnchor = new Vector2(0f, 0.5f);
+        private static readonly Vector2 CenterAnchor = new Vector2(0.5f, 0.5f);
+        private static readonly Vector2 RightAnchor = new Vector2(1f, 0.5f);
 
         private const string KeyTitle = "salon.pause_title";
         private const string KeyResume = "salon.pause_resume";
         private const string KeySettings = "salon.pause_settings";
+        private const string KeyQuit = "salon.pause_quit";
+        private const string KeyConfirmMessage = "salon.quit_confirm_message";
+        private const string KeyConfirmYes = "salon.quit_confirm_yes";
+        private const string KeyConfirmNo = "salon.quit_confirm_no";
 
         [MenuItem(MenuPath)]
         private static void Build()
@@ -201,9 +222,13 @@ namespace CutiePie.UI.Editor
             UIBuilderShapes.EnsureVector2(fitterSo, "designSize", DesignSize, ref changed);
             fitterSo.ApplyModifiedPropertiesWithoutUndo();
 
-            UIBuilderKit.EnsureReference(so, "pauseButton", EnsurePauseButton(bar, settings, ref changed), ref changed);
+            // Çentik: öğeler güvenli alana yaslanan çocuğa taşınır (eski prefab'da doğrudan Bar'ın altındaydılar).
+            // Duraklat sol kenara, kalpler ve kombo sağ kenara bağlanır; süre/altın paneli ortada kalır. 16:9'da görünüm aynı.
+            RectTransform safe = EnsureSafeArea(bar, ref changed);
 
-            RectTransform info = EnsurePanel(bar, "InfoPanel", InfoX, InfoSize, rounded, settings, ref changed);
+            UIBuilderKit.EnsureReference(so, "pauseButton", EnsurePauseButton(safe, settings, ref changed), ref changed);
+
+            RectTransform info = EnsurePanel(safe, "InfoPanel", CenterAnchor, InfoX, InfoSize, rounded, settings, ref changed);
             UIBuilderKit.EnsureReference(so, "timeText", UIBuilderKit.EnsureText(info, "Time", null, TimePosition, TimeSize,
                 BarFontSize, settings.textColor, TextAlignmentOptions.Center, ref changed), ref changed);
             Sprite gold = CizimArt.UiSprite("ikon_altin");
@@ -211,7 +236,8 @@ namespace CutiePie.UI.Editor
             UIBuilderKit.EnsureReference(so, "goldText", UIBuilderKit.EnsureText(info, "Gold", null, GoldPosition, GoldSize,
                 BarFontSize, settings.textColor, TextAlignmentOptions.Left, ref changed), ref changed);
 
-            RectTransform heartsPanel = EnsurePanel(bar, "HeartsPanel", HeartsPanelX, HeartsPanelSize, rounded, settings, ref changed);
+            RectTransform heartsPanel = EnsurePanel(safe, "HeartsPanel", RightAnchor, HeartsPanelX, HeartsPanelSize, rounded,
+                settings, ref changed);
             RectTransform hearts = UIBuilderKit.EnsureRectChild(heartsPanel, "Hearts", Vector2.zero, HeartsSize, ref changed);
             Sprite heartFull = CizimArt.UiSprite("ikon_kalp");
             Image heart = UIBuilderKit.EnsureIcon(hearts, "HeartTemplate", Vector2.zero, HeartsSize.y, heartFull, Color.white, ref changed);
@@ -223,15 +249,58 @@ namespace CutiePie.UI.Editor
             EnsureSpriteIfEmpty(so, "heartFull", heartFull, ref changed);
             EnsureSpriteIfEmpty(so, "heartEmpty", CizimArt.UiSprite("ikon_kalp_bos"), ref changed);
 
-            RectTransform combo = EnsurePanel(bar, "Combo", ComboX, ComboSize, rounded, settings, ref changed);
+            RectTransform combo = EnsurePanel(safe, "Combo", RightAnchor, ComboX, ComboSize, rounded, settings, ref changed);
             UIBuilderKit.EnsureReference(so, "comboText", UIBuilderKit.EnsureText(combo, "Text", null, Vector2.zero, ComboTextSize,
                 BarFontSize, settings.textColor, TextAlignmentOptions.Center, ref changed), ref changed);
             UIBuilderKit.EnsureReference(so, "comboRoot", combo.gameObject, ref changed);
         }
 
-        private static Button EnsurePauseButton(RectTransform bar, RoundEndSettings settings, ref bool changed)
+        // Bar'a tam yayılan SafeArea çocuğu (yatay kenarlar); eski yerleşimdeki öğeler ona taşınır.
+        private static RectTransform EnsureSafeArea(RectTransform bar, ref bool changed)
         {
-            RectTransform tf = UIBuilderKit.EnsureRectChild(bar, "PauseButton", PausePosition, PauseSize, ref changed);
+            RectTransform safe = UIBuilderKit.EnsureStretchedChild(bar, SafeAreaName, ref changed);
+            SafeArea safeArea = UIBuilderKit.EnsureComponent<SafeArea>(safe.gameObject, ref changed);
+            var safeSo = new SerializedObject(safeArea);
+            SerializedProperty edges = safeSo.FindProperty("edges");
+            if (edges.intValue != (int)SafeAreaEdges.Horizontal)
+            {
+                edges.intValue = (int)SafeAreaEdges.Horizontal;
+                changed = true;
+            }
+
+            safeSo.ApplyModifiedPropertiesWithoutUndo();
+
+            foreach (string name in new[] { "PauseButton", "InfoPanel", "HeartsPanel", "Combo" })
+            {
+                Transform child = UIBuilderKit.FindChild(bar, name);
+                if (child != null)
+                {
+                    child.SetParent(safe, false);
+                    changed = true;
+                }
+            }
+
+            return safe;
+        }
+
+        // Yerleşim 1920x1080 tasarım alanında merkeze göre verilir; anchor'a (sol / orta / sağ kenar) göre çevrilir.
+        private static RectTransform EnsureAnchoredChild(RectTransform parent, string name, Vector2 anchor, Vector2 centerPosition,
+            Vector2 size, ref bool changed)
+        {
+            RectTransform tf = UIBuilderKit.EnsureChild(parent, name,
+                () => UIBuilderKit.CreateRect(parent, name, centerPosition, size), ref changed);
+            Vector2 position = centerPosition - Vector2.Scale(anchor - CenterAnchor, DesignSize);
+            UIBuilderKit.SetIfDifferent(ref changed, tf.anchorMin, anchor, v => tf.anchorMin = v);
+            UIBuilderKit.SetIfDifferent(ref changed, tf.anchorMax, anchor, v => tf.anchorMax = v);
+            UIBuilderKit.SetIfDifferent(ref changed, tf.pivot, CenterAnchor, v => tf.pivot = v);
+            UIBuilderKit.SetIfDifferent(ref changed, tf.anchoredPosition, position, v => tf.anchoredPosition = v);
+            UIBuilderKit.SetIfDifferent(ref changed, tf.sizeDelta, size, v => tf.sizeDelta = v);
+            return tf;
+        }
+
+        private static Button EnsurePauseButton(RectTransform safe, RoundEndSettings settings, ref bool changed)
+        {
+            RectTransform tf = EnsureAnchoredChild(safe, "PauseButton", LeftAnchor, PausePosition, PauseSize, ref changed);
             Image image = UIBuilderKit.EnsureComponent<Image>(tf.gameObject, ref changed);
             CizimArt.Ensure(image, CizimArt.UiSprite("daire_pembe"), ref changed);
 
@@ -263,10 +332,10 @@ namespace CutiePie.UI.Editor
         }
 
         // Krem zemin; tıklama yakalamaz (altındaki masa ve müşteriye dokunulabilir).
-        private static RectTransform EnsurePanel(RectTransform bar, string name, float x, Vector2 size, Sprite rounded,
-            RoundEndSettings settings, ref bool changed)
+        private static RectTransform EnsurePanel(RectTransform parent, string name, Vector2 anchor, float x, Vector2 size,
+            Sprite rounded, RoundEndSettings settings, ref bool changed)
         {
-            RectTransform tf = UIBuilderKit.EnsureRectChild(bar, name, new Vector2(x, BarY), size, ref changed);
+            RectTransform tf = EnsureAnchoredChild(parent, name, anchor, new Vector2(x, BarY), size, ref changed);
             Image image = tf.GetComponent<Image>();
             if (image == null)
             {
@@ -289,9 +358,7 @@ namespace CutiePie.UI.Editor
                 return (RectTransform)UIBuilderKit.FindChild(content, "Dim");
             }, ref changed);
 
-            RectTransform card = UIBuilderKit.EnsureChild(content, "Card",
-                () => (RectTransform)UIBuilderKit.CreateCard(content, "Card", CardSize, rounded, settings).parent, ref changed);
-            CizimArt.EnsureBox(card, CizimArt.UiSprite("panel_krem"), true, CardSize, ref changed);
+            RectTransform card = EnsureCard(content, "Card", CardSize, rounded, settings, ref changed);
             Transform inner = UIBuilderKit.FindChild(card, "Inner");
 
             UIBuilderKit.EnsureText(inner, "Title", KeyTitle, TitlePosition, TitleSize, TitleFontSize, settings.textColor,
@@ -302,14 +369,60 @@ namespace CutiePie.UI.Editor
             Button settingsButton = UIBuilderKit.EnsureButton(inner, "SettingsButton", KeySettings, SettingsPosition, ButtonSize,
                 ButtonFontSize, settings.shopButtonColor, rounded, settings, ref changed);
             CizimArt.EnsureButton(settingsButton, CizimArt.UiSprite("buton_pembe"), ButtonSize, ref changed);
+            Button quitButton = UIBuilderKit.EnsureButton(inner, "QuitButton", KeyQuit, QuitPosition, ButtonSize,
+                ButtonFontSize, settings.closeButtonColor, rounded, settings, ref changed);
+            CizimArt.EnsureButton(quitButton, CizimArt.UiSprite("buton_sari"), ButtonSize, ref changed);
 
             UIBuilderKit.EnsureReference(so, "pauseContent", content.gameObject, ref changed);
             UIBuilderKit.EnsureReference(so, "pauseCard", card.gameObject, ref changed);
             UIBuilderKit.EnsureReference(so, "resumeButton", resume, ref changed);
             UIBuilderKit.EnsureReference(so, "settingsButton", settingsButton, ref changed);
+            UIBuilderKit.EnsureReference(so, "quitButton", quitButton, ref changed);
+
+            EnsureQuitConfirmCard(content, settings, rounded, so, ref changed);
 
             // Prefab kart kapalı kaydedilir; SalonHud Awake'te de gizler.
             UIBuilderKit.EnsureActive(content.gameObject, false, ref changed);
+        }
+
+        // "Pastaneye dön" onayı: mesaj + Evet / Hayır (Shop'taki çıkış penceresi gibi pembe / mint). Kapalı kaydedilir.
+        private static void EnsureQuitConfirmCard(RectTransform content, RoundEndSettings settings, Sprite rounded,
+            SerializedObject so, ref bool changed)
+        {
+            RectTransform card = EnsureCard(content, "QuitConfirmCard", ConfirmCardSize, rounded, settings, ref changed);
+            Transform inner = UIBuilderKit.FindChild(card, "Inner");
+
+            UIBuilderKit.EnsureText(inner, "Message", KeyConfirmMessage, ConfirmMessagePosition, ConfirmMessageSize,
+                ConfirmMessageFontSize, settings.textColor, TextAlignmentOptions.Center, ref changed);
+            Button yes = UIBuilderKit.EnsureButton(inner, "YesButton", KeyConfirmYes, ConfirmYesPosition, ConfirmButtonSize,
+                ButtonFontSize, settings.closeButtonColor, rounded, settings, ref changed);
+            CizimArt.EnsureButton(yes, CizimArt.UiSprite("buton_pembe"), ConfirmButtonSize, ref changed);
+            Button no = UIBuilderKit.EnsureButton(inner, "NoButton", KeyConfirmNo, ConfirmNoPosition, ConfirmButtonSize,
+                ButtonFontSize, settings.playAgainColor, rounded, settings, ref changed);
+            CizimArt.EnsureButton(no, CizimArt.UiSprite("buton_mint"), ConfirmButtonSize, ref changed);
+
+            UIBuilderKit.EnsureReference(so, "quitConfirmCard", card.gameObject, ref changed);
+            UIBuilderKit.EnsureReference(so, "quitYesButton", yes, ref changed);
+            UIBuilderKit.EnsureReference(so, "quitNoButton", no, ref changed);
+
+            UIBuilderKit.EnsureActive(card.gameObject, false, ref changed);
+        }
+
+        // Kenarlıklı kart (dış + Inner); var olan kart da istenen boyuta getirilir, krem çizim dışa takılır.
+        private static RectTransform EnsureCard(RectTransform content, string name, Vector2 size, Sprite rounded,
+            RoundEndSettings settings, ref bool changed)
+        {
+            RectTransform card = UIBuilderKit.EnsureChild(content, name,
+                () => (RectTransform)UIBuilderKit.CreateCard(content, name, size, rounded, settings).parent, ref changed);
+            UIBuilderKit.EnsureRect(card, Vector2.zero, size + Vector2.one * (UIBuilderKit.CardBorderWidth * 2f), ref changed);
+            Transform inner = UIBuilderKit.FindChild(card, "Inner");
+            if (inner != null)
+            {
+                UIBuilderKit.EnsureRect((RectTransform)inner, Vector2.zero, size, ref changed);
+            }
+
+            CizimArt.EnsureBox(card, CizimArt.UiSprite("panel_krem"), true, size, ref changed);
+            return card;
         }
 
         private static void EnsureSpriteIfEmpty(SerializedObject so, string property, Sprite sprite, ref bool changed)

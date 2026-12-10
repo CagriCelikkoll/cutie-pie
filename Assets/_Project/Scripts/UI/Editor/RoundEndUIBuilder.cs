@@ -57,6 +57,18 @@ namespace CutiePie.UI.Editor
         private const string KeyPlayAgain = "round_end.play_again";
         private const string KeyBackToShop = "round_end.back_to_shop";
         private const string KeyUpgrades = "round_end.upgrades";
+        private const string KeyGoKitchen = "round_end.go_kitchen";
+        private const string KeyLowStockMany = "round_end.low_stock_many";
+
+        // G31 stok uyarısı: yalnızca stok azken görünür; kart LowStockExtraHeight kadar uzar (RoundEndPanel çalışma anında).
+        // Satır, en alttaki istatistik satırı ile üst buton satırının arasına ortalanır.
+        private const string LowStockMenuPath = "Cutie Pie/UI/Round Sonu Stok Uyarısını Kur";
+        private const float LowStockExtraHeight = 80f;
+        private static readonly Vector2 LowStockRowSize = new Vector2(1000f, 60f);
+        private const float LowStockFontSize = 36f;
+        private const float ScreenMargin = 16f;
+        private static float LowStockY =>
+            (StatRowY[StatRowY.Length - 1] - StatRowSize.y * 0.5f + ButtonRowY[0] + PrimaryButtonSize.y * 0.5f) * 0.5f;
 
         [MenuItem(MenuPath)]
         private static void Build()
@@ -146,6 +158,9 @@ namespace CutiePie.UI.Editor
                 so.FindProperty("upgradesPanel").objectReferenceValue = upgradesPanel;
                 so.ApplyModifiedPropertiesWithoutUndo();
 
+                // Baştan kurulumda da stok uyarısı parçaları eklenir (yerinde güncelleme menüsüyle aynı kod).
+                EnsureLowStockParts(root, settings, rounded);
+
                 // Prefab içerik kapalı kaydedilir; panel Awake'te de kendini gizler.
                 content.gameObject.SetActive(false);
 
@@ -155,6 +170,67 @@ namespace CutiePie.UI.Editor
             {
                 Object.DestroyImmediate(root);
             }
+        }
+
+        // ------------------------------------------------------------------ Stok uyarısı (yerinde)
+
+        /// <summary>
+        /// Var olan RoundEndPanel prefab'ını baştan kurmadan yalnızca stok uyarısı parçalarını ekler/eşitler
+        /// ("Mutfağa git" butonu, uyarı satırı, kart referansları). Mevcut nesneler, butonlar ve bağlantıları değişmez;
+        /// değişiklik yoksa prefab kaydedilmez. Sahnedeki örnek prefab'dan güncellenir.
+        /// </summary>
+        [MenuItem(LowStockMenuPath)]
+        private static void BuildLowStockInPlace()
+        {
+            if (AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath) == null)
+            {
+                EditorUtility.DisplayDialog("Round Sonu Stok Uyarısı",
+                    "RoundEndPanel prefab'ı yok; önce 'Cutie Pie/UI/Round Sonu Panelini Kur' menüsünü çalıştırın.", "Tamam");
+                return;
+            }
+
+            RoundEndSettings settings = UIBuilderKit.GetOrCreateSettings();
+            Sprite rounded = UIBuilderKit.GetOrCreateRoundedSprite();
+            UIBuilderKit.UpdatePrefabInPlace(PrefabPath, "RoundEndPanel", root => EnsureLowStockParts(root, settings, rounded));
+        }
+
+        // Prefab kökünde (RoundEndPanel) Content/Card/Inner altına parçaları ekler; değişiklik olduysa true.
+        private static bool EnsureLowStockParts(GameObject root, RoundEndSettings settings, Sprite rounded)
+        {
+            RoundEndPanel panel = root.GetComponent<RoundEndPanel>();
+            Transform content = UIBuilderKit.FindChild(root.transform, "Content");
+            var card = content != null ? UIBuilderKit.FindChild(content, "Card") as RectTransform : null;
+            var inner = card != null ? UIBuilderKit.FindChild(card, "Inner") as RectTransform : null;
+            if (panel == null || inner == null)
+            {
+                Debug.LogError("[RoundEndUIBuilder] RoundEndPanel / Content / Card / Inner bulunamadı; stok uyarısı eklenmedi.", root);
+                return false;
+            }
+
+            bool changed = false;
+
+            // Mutfağa git: üst satırın sol yerinde doğar; çalışma anında RoundEndPanel satırı yeniden dizer.
+            Button kitchen = UIBuilderKit.EnsureButton(inner, "KitchenButton", KeyGoKitchen,
+                new Vector2(-ButtonColumnX, ButtonRowY[0]), PrimaryButtonSize, PrimaryButtonFontSize,
+                settings.kitchenButtonColor, rounded, settings, ref changed);
+            UIBuilderKit.EnsureActive(kitchen.gameObject, false, ref changed);
+
+            RectTransform row = UIBuilderKit.EnsureRectChild(inner, "LowStockRow", new Vector2(0f, LowStockY), LowStockRowSize,
+                ref changed);
+            TMP_Text text = UIBuilderKit.EnsureText(row, "Text", KeyLowStockMany, Vector2.zero, LowStockRowSize, LowStockFontSize,
+                settings.earlyEndColor, TextAlignmentOptions.Center, ref changed);
+            UIBuilderKit.EnsureActive(row.gameObject, false, ref changed);
+
+            var so = new SerializedObject(panel);
+            UIBuilderKit.EnsureReference(so, "kitchenButton", kitchen, ref changed);
+            UIBuilderKit.EnsureReference(so, "lowStockRow", row.gameObject, ref changed);
+            UIBuilderKit.EnsureReference(so, "lowStockText", text.GetComponent<LocalizedText>(), ref changed);
+            UIBuilderKit.EnsureReference(so, "card", card, ref changed);
+            UIBuilderKit.EnsureReference(so, "cardInner", inner, ref changed);
+            UIBuilderKit.EnsureFloat(so, "lowStockExtraHeight", LowStockExtraHeight, ref changed);
+            UIBuilderKit.EnsureFloat(so, "screenMargin", ScreenMargin, ref changed);
+            so.ApplyModifiedPropertiesWithoutUndo();
+            return changed;
         }
 
         private static StarRow CreateStars(Transform card, Sprite star, RoundEndSettings settings)

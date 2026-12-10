@@ -13,11 +13,15 @@ namespace CutiePie.UI
     /// <summary>
     /// Salon'un üst barı (G27): duraklat butonu, kalan süre, altın, kalan haklar (kalpler) ve kombo çarpanı.
     /// Oyun kuralı içermez; RoundManager ve GameEvents'ten okur. Kombo yalnızca çarpan 1'den büyükken görünür.
-    /// Duraklat kartı: "Devam et" ve "Ayarlar" (SettingsPanel açılınca kart gizlenir, kapanınca geri gelir).
+    /// Duraklat kartı: "Devam et", "Ayarlar" (SettingsPanel açılınca kart gizlenir, kapanınca geri gelir) ve "Pastaneye dön".
+    /// "Pastaneye dön" önce onay sorar; Evet → RoundManager.AbandonRound() (altın, kayıt ve Shop'a dönüş onun içinde).
     /// Kart açıkken Time.timeScale = 0 olur ve SalonInput kilitlenir. Round sürmüyorsa ya da girdi başka bir nedenle kilitliyse
     /// (stok uyarısı, round sonu) açılmaz. Zaman ölçeği kart kapanınca, bileşen kapanınca ve sahne değişince MUTLAKA 1'e döner.
+    /// Geri tuşu (GameManager.Instance.Back): onay açıksa kapanır → Ayarlar açıksa kapanır → Mola açıksa Devam →
+    /// round sürüyorsa Mola açılır; hiçbiri değilse (round sonu, stok uyarısı) tüketilmez.
+    /// Uygulama arka plana geçince (OnApplicationPause) Mola açılır; oyuncu döndüğünde round Mola'da bekler.
     /// </summary>
-    public class SalonHud : MonoBehaviour
+    public class SalonHud : MonoBehaviour, IBackHandler
     {
         // Kart kapanınca geri yüklenen zaman ölçeği (oyunun normal hızı; denge değeri değildir).
         private const float NormalTimeScale = 1f;
@@ -59,6 +63,13 @@ namespace CutiePie.UI
         [SerializeField] private GameObject pauseCard;
         [SerializeField] private Button resumeButton;
         [SerializeField] private Button settingsButton;
+        [SerializeField] private Button quitButton;
+
+        [Header("Çıkış onayı")]
+        [Tooltip("\"Pastaneye dön\" sorusunun kartı (duraklat perdesinin içinde, kapalı durur).")]
+        [SerializeField] private GameObject quitConfirmCard;
+        [SerializeField] private Button quitYesButton;
+        [SerializeField] private Button quitNoButton;
 
         private readonly List<Image> hearts = new List<Image>();
         private int shownSeconds = NothingShown;
@@ -69,7 +80,8 @@ namespace CutiePie.UI
         {
             if (roundManager == null || pauseButton == null || timeText == null || goldText == null || comboRoot == null ||
                 comboText == null || heartsRoot == null || heartTemplate == null || pauseContent == null || pauseCard == null ||
-                resumeButton == null || settingsButton == null)
+                resumeButton == null || settingsButton == null || quitButton == null || quitConfirmCard == null ||
+                quitYesButton == null || quitNoButton == null)
             {
                 Debug.LogError("[SalonHud] Referanslar eksik; 'Cutie Pie/UI/Salon Üst Barını Kur' menüsünü çalıştırın.", this);
                 enabled = false;
@@ -79,15 +91,24 @@ namespace CutiePie.UI
             pauseButton.onClick.AddListener(Pause);
             resumeButton.onClick.AddListener(Resume);
             settingsButton.onClick.AddListener(OpenSettings);
+            quitButton.onClick.AddListener(OpenQuitConfirm);
+            quitYesButton.onClick.AddListener(HandleQuitYes);
+            quitNoButton.onClick.AddListener(CloseQuitConfirm);
             settingsButton.gameObject.SetActive(settingsPanel != null);
             heartTemplate.gameObject.SetActive(false);
             comboRoot.SetActive(false);
+            quitConfirmCard.SetActive(false);
             pauseContent.SetActive(false);
             timeText.text = string.Empty;
         }
 
         private void OnEnable()
         {
+            if (GameManager.Instance != null)
+            {
+                GameManager.Instance.Back.Register(this);
+            }
+
             GameEvents.CurrencyChanged += HandleCurrencyChanged;
             GameEvents.MissesChanged += ShowHearts;
             GameEvents.RoundStarted += HandleRoundStarted;
@@ -107,6 +128,11 @@ namespace CutiePie.UI
 
         private void OnDisable()
         {
+            if (GameManager.Instance != null)
+            {
+                GameManager.Instance.Back.Unregister(this);
+            }
+
             GameEvents.CurrencyChanged -= HandleCurrencyChanged;
             GameEvents.MissesChanged -= ShowHearts;
             GameEvents.RoundStarted -= HandleRoundStarted;
@@ -131,14 +157,38 @@ namespace CutiePie.UI
             {
                 settingsButton.onClick.RemoveListener(OpenSettings);
             }
+
+            if (quitButton != null)
+            {
+                quitButton.onClick.RemoveListener(OpenQuitConfirm);
+            }
+
+            if (quitYesButton != null)
+            {
+                quitYesButton.onClick.RemoveListener(HandleQuitYes);
+            }
+
+            if (quitNoButton != null)
+            {
+                quitNoButton.onClick.RemoveListener(CloseQuitConfirm);
+            }
         }
 
-        // Zaman ölçeği 0 iken de çalışır; Ayarlar kapanınca kartı geri getirir.
+        // Uygulama arka plana geçerken Mola açılır (round sürmüyorsa ya da girdi kilitliyse Pause hiçbir şey yapmaz).
+        private void OnApplicationPause(bool pauseStatus)
+        {
+            if (pauseStatus && enabled)
+            {
+                Pause();
+            }
+        }
+
+        // Zaman ölçeği 0 iken de çalışır; Ayarlar ya da çıkış onayı kapanınca kartı geri getirir.
         private void Update()
         {
             if (paused)
             {
-                bool showCard = settingsPanel == null || !settingsPanel.IsOpen;
+                bool showCard = !QuitConfirmOpen && (settingsPanel == null || !settingsPanel.IsOpen);
                 if (pauseCard.activeSelf != showCard)
                 {
                     pauseCard.SetActive(showCard);
@@ -235,6 +285,7 @@ namespace CutiePie.UI
             paused = true;
             SalonInput.Lock();
             Time.timeScale = 0f;
+            quitConfirmCard.SetActive(false);
             pauseCard.SetActive(true);
             pauseContent.SetActive(true);
         }
@@ -268,6 +319,11 @@ namespace CutiePie.UI
                 settingsPanel.Close();
             }
 
+            if (quitConfirmCard != null)
+            {
+                quitConfirmCard.SetActive(false);
+            }
+
             if (pauseContent != null)
             {
                 pauseContent.SetActive(false);
@@ -285,6 +341,85 @@ namespace CutiePie.UI
 
             pauseCard.SetActive(false);
             settingsPanel.Open();
+        }
+
+        // ------------------------------------------------------------------ Pastaneye dön
+
+        private bool QuitConfirmOpen => quitConfirmCard != null && quitConfirmCard.activeSelf;
+
+        // Mola kartı gizlenir, aynı perdede onay sorusu açılır.
+        private void OpenQuitConfirm()
+        {
+            if (!paused || QuitConfirmOpen)
+            {
+                return;
+            }
+
+            pauseCard.SetActive(false);
+            quitConfirmCard.SetActive(true);
+        }
+
+        // Hayır: soru kapanır, Mola kartı Update'te geri gelir.
+        private void CloseQuitConfirm()
+        {
+            if (QuitConfirmOpen)
+            {
+                quitConfirmCard.SetActive(false);
+            }
+        }
+
+        // Evet: round yarıda bırakılır. Altın, kayıt, timeScale ve Shop'a dönüş RoundManager.AbandonRound'dadır;
+        // sahne değişince HandleActiveSceneChanged kartı kapatır.
+        private void HandleQuitYes()
+        {
+            if (!paused || !QuitConfirmOpen)
+            {
+                return;
+            }
+
+            quitConfirmCard.SetActive(false);
+            if (!roundManager.AbandonRound())
+            {
+                // Round bu arada bittiyse yarıda bırakılacak bir şey yok; Mola kapanır.
+                Resume();
+            }
+        }
+
+        // ------------------------------------------------------------------ Geri tuşu
+
+        /// <summary>
+        /// Android geri tuşu: onay sorusu → Ayarlar → Mola (Devam) sırasıyla en üstteki kapanır; hiçbiri açık değilse ve
+        /// round sürüyorsa Mola açılır. Round sonu ekranı ya da stok uyarısı açıkken false (geri tuşu tüketilmez).
+        /// </summary>
+        public bool HandleBack()
+        {
+            if (QuitConfirmOpen)
+            {
+                CloseQuitConfirm();
+                return true;
+            }
+
+            if (paused)
+            {
+                if (settingsPanel != null && settingsPanel.IsOpen)
+                {
+                    settingsPanel.Close();
+                }
+                else
+                {
+                    Resume();
+                }
+
+                return true;
+            }
+
+            if (roundManager.IsRunning && !SalonInput.IsLocked)
+            {
+                Pause();
+                return true;
+            }
+
+            return false;
         }
 
         // Round başında / sonunda girdi kilidi SalonRound'undur.
