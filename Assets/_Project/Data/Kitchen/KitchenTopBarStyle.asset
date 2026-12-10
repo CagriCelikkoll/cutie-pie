@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: eeef17cc6952d775bb7ffd3a74f11258, type: 3}
+  m_Name: KitchenTopBarStyle
+  m_EditorClassIdentifier: 
+  shopStyle: {fileID: 11400000, guid: 1e52253352c74ff4ca83bd9d8ed7ef50, type: 2}
+  transparentBar: 1
+  stripColor: {r: 0.9843137, g: 0.8901961, b: 0.91764706, a: 0.9}
+  stripHeight: 129.6
+  backBackground: ui/daire_pembe.png
+  backIcon: ui/ikon_geri.png
+  titleBackground: ui/panel_krem.png
+  titleWidth: 200
+  titlePadding: 24
+  titleFontSize: 36
+  titleTextColor: {r: 0.35686275, g: 0.22745098, b: 0.18039216, a: 1}
+  ordersWidth: 250
+  ordersFontSize: 32
+  badgeHeight: 44
+  badgeFontSize: 22
+  badgeInsetFromRight: 0
+  badgeOffsetFromTop: -14

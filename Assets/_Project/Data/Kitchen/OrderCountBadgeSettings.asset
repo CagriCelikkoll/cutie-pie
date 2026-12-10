@@ -12,17 +12,19 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 1c467b3ab61fefc47bee6820ebdd02d5, type: 3}
   m_Name: OrderCountBadgeSettings
   m_EditorClassIdentifier: 
-  backgroundColor: {r: 0.24313726, g: 0.5568628, b: 0.43137255, a: 1}
-  borderColor: {r: 1, g: 1, b: 1, a: 1}
+  backgroundColor: {r: 1, g: 1, b: 1, a: 1}
+  borderColor: {r: 0, g: 0, b: 0, a: 0}
   textColor: {r: 1, g: 1, b: 1, a: 1}
-  borderWidth: 3
-  height: 34
-  horizontalPadding: 12
+  borderWidth: 0
+  height: 44
+  horizontalPadding: 22
+  labelBottomPadding: 9.777778
   font: {fileID: 11400000, guid: f9365dac75f620e4082f9e884756d6a9, type: 2}
-  fontSize: 17
+  fontSize: 22
   bold: 1
-  insetFromButtonRight: 10
-  offsetFromButtonTop: 0
+  horizontalAnchor: 1
+  insetFromButtonRight: 0
+  offsetFromButtonTop: -14
   safeAreaMargin: 8
   oneKey: kitchen.orders_badge
   otherKey: kitchen.orders_badge
