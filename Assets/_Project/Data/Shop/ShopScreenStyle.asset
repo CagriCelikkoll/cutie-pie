@@ -28,3 +28,17 @@ MonoBehaviour:
   comingSoonTextColor: {r: 0.35686275, g: 0.22745098, b: 0.18039216, a: 1}
   comingSoonFontSize: 48
   comingSoonBackground: ui/panel_krem.png
+  quitBackdropColor: {r: 0, g: 0, b: 0, a: 0.55}
+  quitPanelCenter: {x: 960, y: 540}
+  quitPanelSize: {x: 820, y: 400}
+  quitPanelBackground: ui/panel_krem.png
+  quitPanelPadding: 48
+  quitTextColor: {r: 0.35686275, g: 0.22745098, b: 0.18039216, a: 1}
+  quitFontSize: 52
+  quitButtonSize: {x: 300, y: 96}
+  quitButtonSpacing: 56
+  quitButtonFontSize: 40
+  quitYesBackground: ui/buton_pembe.png
+  quitYesTextColor: {r: 1, g: 1, b: 1, a: 1}
+  quitNoBackground: ui/buton_mint.png
+  quitNoTextColor: {r: 0.18431373, g: 0.36862746, b: 0.30588236, a: 1}

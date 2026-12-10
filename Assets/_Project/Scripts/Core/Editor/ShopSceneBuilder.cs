@@ -20,6 +20,8 @@ namespace CutiePie.Core.Editor
     /// ikinci çalıştırma sahnede fark üretmez.
     /// ShopScreen'in butonları, "Yakında" paneli, Geliştirmeler/Ayarlar butonları (kalıcı onClick) ve rozet (OvenReadyBadge)
     /// silinmez, yerinde düzenlenir; bağlantıları korunur.
+    /// Geri tuşu için: ShopScreen'e sahnedeki UpgradesPanel / SettingsPanel bağlanır ve "Oyundan çıkmak istiyor musun?" penceresi
+    /// (QuitDialog: tam ekran karartma + panel_krem panel + Evet/Hayır) kurulur; kapalı kaydedilir. Ölçüler ShopScreenStyle'dadır.
     /// Katmanlar: Sky (gökyüzü + bulutlar, ekranı kaplar) → Ground (kaldırım, üst çizgisi dükkânın tabanıyla hizalı, ekranı
     /// kaplar) → Content (DesignAreaFitter: dükkân, yazılar, butonlar, üst bar; her ekranda bütünüyle görünür).
     /// </summary>
@@ -51,6 +53,10 @@ namespace CutiePie.Core.Editor
         private const string ShowcaseTextKey = "shop.showcase_locked";
         private const string CashierTextKey = "shop.open_shop";
         private const string KitchenTextKey = "shop.kitchen";
+        private const string QuitQuestionKey = "shop.quit.question";
+        private const string QuitYesKey = "shop.quit.yes";
+        private const string QuitNoKey = "shop.quit.no";
+        private const string QuitDialogName = "QuitDialog";
 
         // Eski yer tutucu sahne parçaları.
         private static readonly string[] Placeholders = { "Background", "Floor", "ShowcaseArea", "CashierArea", "KitchenArea" };
@@ -211,6 +217,8 @@ namespace CutiePie.Core.Editor
             BuildTextButton(ctx, content, cashier, ctx.Ui(CashierName), CashierTextKey);
             BuildTextButton(ctx, content, kitchen, ctx.Ui(KitchenName), KitchenTextKey);
             BuildComingSoon(ctx, content, comingSoon);
+            BuildQuitDialog(ctx, canvas, serializedScreen);
+            BindBackPanels(serializedScreen);
 
             // Arkadan öne sıra.
             string[] order =
@@ -226,7 +234,92 @@ namespace CutiePie.Core.Editor
             canvas.Find("Sky").SetSiblingIndex(0);
             canvas.Find("Ground").SetSiblingIndex(1);
             content.SetSiblingIndex(2);
+            canvas.Find(QuitDialogName).SetAsLastSibling();
         }
+
+        // ---- Geri tuşu: sahnedeki Geliştirmeler ve Ayarlar panelleri (prefab örnekleri) ShopScreen'e bağlanır.
+        private static void BindBackPanels(SerializedObject serializedScreen)
+        {
+            var upgradesPanel = Object.FindObjectOfType<UpgradesPanel>(true);
+            var settingsPanel = Object.FindObjectOfType<SettingsPanel>(true);
+            if (upgradesPanel == null || settingsPanel == null)
+            {
+                throw new InvalidOperationException("[ShopSceneBuilder] Shop.unity'de UpgradesPanel ya da SettingsPanel yok.");
+            }
+
+            serializedScreen.Update();
+            serializedScreen.FindProperty("upgradesPanel").objectReferenceValue = upgradesPanel;
+            serializedScreen.FindProperty("settingsPanel").objectReferenceValue = settingsPanel;
+            serializedScreen.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        // ---- "Oyundan çıkmak istiyor musun?": tam ekran karartma (tıklamayı keser) → tasarım alanı → panel (soru + Evet/Hayır).
+        private static void BuildQuitDialog(Context ctx, Transform canvas, SerializedObject serializedScreen)
+        {
+            ShopScreenStyle style = ctx.Style;
+            GameObject dialog = EnsureChild(canvas, QuitDialogName);
+            Stretch(dialog);
+            Image backdrop = dialog.GetOrAdd<Image>();
+            backdrop.sprite = null;
+            backdrop.type = Image.Type.Simple;
+            backdrop.color = style.quitBackdropColor;
+            backdrop.raycastTarget = true;
+
+            RectTransform area = Stretch(EnsureChild(dialog.transform, "Area"));
+            var fitter = area.gameObject.GetOrAdd<DesignAreaFitter>();
+            var fitterSo = new SerializedObject(fitter);
+            fitterSo.FindProperty("designSize").vector2Value = ctx.DesignSize;
+            fitterSo.ApplyModifiedPropertiesWithoutUndo();
+
+            Vector2 size = style.quitPanelSize;
+            Image panel = EnsureChild(area, "Panel").GetOrAdd<Image>();
+            SetSliced(ctx, panel, ctx.Sprite(style.quitPanelBackground), size);
+            panel.raycastTarget = true;
+            Place(panel.rectTransform, new Box
+            {
+                x = style.quitPanelCenter.x - size.x * 0.5f,
+                y = style.quitPanelCenter.y - size.y * 0.5f,
+                w = size.x,
+                h = size.y
+            });
+
+            float pad = style.quitPanelPadding;
+            Vector2 buttonSize = style.quitButtonSize;
+            BuildLabel(ctx, panel.transform, "Question", new Box
+            {
+                x = pad,
+                y = pad,
+                w = size.x - pad * 2f,
+                h = Mathf.Max(1f, size.y - pad * 3f - buttonSize.y),
+                boyut = style.quitFontSize,
+                renk = Html(style.quitTextColor)
+            }, QuitQuestionKey, TextAlignmentOptions.Center);
+
+            float rowWidth = buttonSize.x * 2f + style.quitButtonSpacing;
+            float rowX = (size.x - rowWidth) * 0.5f;
+            float rowY = size.y - pad - buttonSize.y;
+            Button yes = EnsureChild(panel.transform, "YesButton").GetOrAdd<Image>().gameObject.GetOrAdd<Button>();
+            Button no = EnsureChild(panel.transform, "NoButton").GetOrAdd<Image>().gameObject.GetOrAdd<Button>();
+            BuildTextButton(ctx, (RectTransform)panel.transform, yes, new Box
+            {
+                x = rowX, y = rowY, w = buttonSize.x, h = buttonSize.y, arkaplan = style.quitYesBackground,
+                boyut = style.quitButtonFontSize, renk = Html(style.quitYesTextColor)
+            }, QuitYesKey);
+            BuildTextButton(ctx, (RectTransform)panel.transform, no, new Box
+            {
+                x = rowX + buttonSize.x + style.quitButtonSpacing, y = rowY, w = buttonSize.x, h = buttonSize.y,
+                arkaplan = style.quitNoBackground, boyut = style.quitButtonFontSize, renk = Html(style.quitNoTextColor)
+            }, QuitNoKey);
+
+            serializedScreen.Update();
+            serializedScreen.FindProperty("quitDialog").objectReferenceValue = dialog;
+            serializedScreen.FindProperty("quitYesButton").objectReferenceValue = yes;
+            serializedScreen.FindProperty("quitNoButton").objectReferenceValue = no;
+            serializedScreen.ApplyModifiedPropertiesWithoutUndo();
+            dialog.SetActive(false);
+        }
+
+        private static string Html(Color color) => "#" + ColorUtility.ToHtmlStringRGBA(color);
 
         private static Button FindButton(Transform canvas, string name)
         {

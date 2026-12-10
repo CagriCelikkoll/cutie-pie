@@ -21,9 +21,12 @@ namespace CutiePie.Kitchen
     /// - Özel sipariş sonuç ekranındaki "Mutfağa dön" (OrderResultView.ContinueClicked) → CakeBuilder ve pano kapanır, dolap.
     ///   CakeBuilder'ın taban adımındaki Geri ise panoya döner (yalnızca CakeBuilder.Closed; pano açık kalır).
     /// - İstisna: tezgâhta kilitli fırından açılan Geliştirmeler mağazası kapanınca tezgâha dönülür (yarım tarif korunur).
+    /// Android geri tuşu (IBackHandler, GameManager.Instance.Back) aynı kurallarla, en üstte açık olan önce:
+    /// Geliştirmeler kapanır → CakeBuilder (sonuç kartı açıksa "Mutfağa dön", değilse builder'ın Geri'si) → pano kapanır →
+    /// tezgâh / Süsle-Dilimle (onay açıksa "Hayır", değilse kendi Geri'si = onay penceresi) → dolaptan Shop.
     /// Canvas sırası sahnededir: zemin 0, dolap/tezgâh 5, süsle 6, pano zemini 10, pano 11, üst bar 12, CakeBuilder 13, mağaza 20.
     /// </summary>
-    public class KitchenScreen : MonoBehaviour
+    public class KitchenScreen : MonoBehaviour, IBackHandler
     {
         [Header("Üst bar")]
         [Tooltip("Kendi iç Canvas'ı olan üst bar; tezgâh ve Süsle/Dilimle açıkken gizlenir.")]
@@ -55,6 +58,9 @@ namespace CutiePie.Kitchen
         // Panonun içindeki CakeBuilder'ın sonuç kartı (oynanış prefab'ı; sahneye ayrı alan eklememek için Awake'te bulunur).
         private OrderResultView orderResult;
 
+        // Panonun içindeki özel sipariş yapım ekranı (oynanış prefab'ı; Awake'te bulunur).
+        private CakeBuilder orderBuilder;
+
         // ------------------------------------------------------------------ Yaşam döngüsü
 
         private void Awake()
@@ -73,14 +79,21 @@ namespace CutiePie.Kitchen
             {
                 orderResult = orderBoard.GetComponentInChildren<OrderResultView>(true);
                 LogIfMissing(orderResult, nameof(OrderResultView));
+                orderBuilder = orderBoard.GetComponentInChildren<CakeBuilder>(true);
+                LogIfMissing(orderBuilder, nameof(CakeBuilder));
             }
         }
 
         private void OnEnable()
         {
+            if (GameManager.Instance != null)
+            {
+                GameManager.Instance.Back.Register(this);
+            }
+
             if (backButton != null)
             {
-                backButton.onClick.AddListener(HandleBack);
+                backButton.onClick.AddListener(HandleBackClicked);
             }
 
             if (ordersButton != null)
@@ -114,9 +127,14 @@ namespace CutiePie.Kitchen
 
         private void OnDisable()
         {
+            if (GameManager.Instance != null)
+            {
+                GameManager.Instance.Back.Unregister(this);
+            }
+
             if (backButton != null)
             {
-                backButton.onClick.RemoveListener(HandleBack);
+                backButton.onClick.RemoveListener(HandleBackClicked);
             }
 
             if (ordersButton != null)
@@ -279,7 +297,7 @@ namespace CutiePie.Kitchen
         // ------------------------------------------------------------------ Geri
 
         // Shop'a yalnızca dolaptan çıkılır; pano açıksa önce pano kapanır (dolapta kalınır).
-        private void HandleBack()
+        private void HandleBackClicked()
         {
             if (OrdersOpen)
             {
@@ -298,6 +316,45 @@ namespace CutiePie.Kitchen
             {
                 GameManager.Instance.GoToShop();
             }
+        }
+
+        /// <summary>
+        /// Android geri tuşu: en üstte açık olan önce. Mutfakta her zaman tüketilir (true); dolaptaysa Shop'a gidilir.
+        /// </summary>
+        public bool HandleBack()
+        {
+            // Mağaza (Canvas 20) en üsttedir; tezgâhtan açıldıysa kapanınca tezgâh görünür kalır.
+            if (upgradesPanel != null && upgradesPanel.IsOpen)
+            {
+                upgradesPanel.Close();
+                return true;
+            }
+
+            // Sonuç kartı açıkken geri = "Mutfağa dön": pano (ve CakeBuilder) kapanır, dolap.
+            if (orderResult != null && orderResult.IsOpen)
+            {
+                SetOrdersOpen(false);
+                return true;
+            }
+
+            if (orderBuilder != null && orderBuilder.HandleBack())
+            {
+                return true;
+            }
+
+            if (OrdersOpen)
+            {
+                SetOrdersOpen(false);
+                return true;
+            }
+
+            if ((counter != null && counter.HandleBack()) || (finish != null && finish.HandleBack()))
+            {
+                return true;
+            }
+
+            HandleBackClicked();
+            return true;
         }
 
         private void LogIfMissing(Object reference, string fieldName)
