@@ -30,6 +30,10 @@ namespace CutiePie.Core.Shop
         [Tooltip("Yazının iki yanındaki boşluk (kenarın içinden ölçülür).")]
         [Min(0f)] public float horizontalPadding;
 
+        [Tooltip("Yazının altındaki boşluk: çizimin alt gölge payı (yazı hapın yüzünde dikeyde ortalanır). Shop'ta ShopSceneBuilder " +
+                 "rozet çiziminden hesaplayıp yazar; gölgesiz çizimde 0.")]
+        [Min(0f)] public float labelBottomPadding;
+
         [Header("Yazı")]
         public TMP_FontAsset font;
 

@@ -18,6 +18,7 @@ MonoBehaviour:
   borderWidth: 0
   height: 54
   horizontalPadding: 27
+  labelBottomPadding: 11.999999
   font: {fileID: 11400000, guid: f9365dac75f620e4082f9e884756d6a9, type: 2}
   fontSize: 24
   bold: 1
