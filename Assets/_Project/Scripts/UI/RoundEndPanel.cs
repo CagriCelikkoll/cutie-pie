@@ -13,7 +13,7 @@ namespace CutiePie.UI
     /// Round sonu ekranı. GameEvents.RoundEnded gelince salonun üstünde açılır, RoundStarted gelince kapanır.
     /// Kazanılan altın ve bahşiş sayarak çıkar, en yüksek kombo yazılır, yıldızlar tek tek dolar;
     /// round 3 kaçırmayla erken bittiyse uyarı satırı görünür.
-    /// Butonlar: Reklam izle 2x (bir kez, kazanç 0 ise gizli), Tekrar oyna, Pastaneye dön, Geliştirmeler.
+    /// Butonlar: Reklam izle 2x (bir kez; kazanç 0 ise veya reklamlar kapalıysa gizli), Tekrar oyna, Pastaneye dön, Geliştirmeler.
     /// Reklam oynarken tüm butonlar kapalıdır.
     /// </summary>
     public class RoundEndPanel : MonoBehaviour
@@ -169,7 +169,7 @@ namespace CutiePie.UI
             starRow.ResetStars(settings);
 
             // Kazanç yoksa ikiye katlanacak bir şey de yok: buton gizlenir.
-            bool hasAd = result.goldEarned > 0;
+            bool hasAd = result.goldEarned > 0 && GameManager.Instance != null && GameManager.Instance.Ads != null && GameManager.Instance.Ads.IsEnabled;
             adButton.gameObject.SetActive(hasAd);
             if (playAgainRect != null)
             {
