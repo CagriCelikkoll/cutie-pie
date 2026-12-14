@@ -76,6 +76,9 @@ namespace CutiePie.UI
         private float shownMultiplier = NothingShown;
         private bool paused;
 
+        /// <summary>Kalplerin dizildiği kutu (G34 rehberi vurgular).</summary>
+        public RectTransform HeartsRoot => heartsRoot;
+
         private void Awake()
         {
             if (roundManager == null || pauseButton == null || timeText == null || goldText == null || comboRoot == null ||

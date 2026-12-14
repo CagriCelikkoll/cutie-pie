@@ -38,7 +38,8 @@ namespace CutiePie.UI.Editor
         private const float LanguageFontSize = 56f;
         private const float SelectedFrameWidth = 12f;
 
-        // LanguageButtonY ile Kapat arasındaki boşluk (yaklaşık y = -140) ses satırına ayrılmıştır.
+        // LanguageButtonY ile Kapat arasındaki boşlukta (y = -140) G34 "Rehberi yeniden göster" butonu durur
+        // (TutorialUIBuilder ekler); ses satırı gelince kart büyütülmeli.
 
         private static readonly Vector2 CloseButtonPosition = new Vector2(0f, -290f);
         private static readonly Vector2 CloseButtonSize = new Vector2(480f, 104f);
@@ -111,6 +112,10 @@ namespace CutiePie.UI.Editor
                 }
 
                 so.ApplyModifiedPropertiesWithoutUndo();
+
+                // G34: "Rehberi yeniden göster" butonu (dil butonları ile Kapat arasındaki boşlukta).
+                bool replayChanged = false;
+                TutorialUIBuilder.EnsureSettingsReplayButton(root, ref replayChanged);
 
                 // Prefab içerik kapalı kaydedilir; panel Awake'te de kendini kapatır.
                 content.gameObject.SetActive(false);

@@ -13,11 +13,14 @@ namespace CutiePie.UI
     /// Dil butonları GameManager.Instance.Localization.SetLanguage çağırır; etkin dilin butonu vurgulanır.
     /// Vurgu LanguageChanged ile yenilenir (dil başka bir yerden değişse de doğru kalır). Dil burada kaydedilmez.
     /// Köşede sürüm numarası (Application.version) yazar. Ses satırı AudioManager gelince eklenecek.
+    /// G34: "Rehberi yeniden göster" tüm ilk açılış rehberlerini sıfırlar (TutorialProgress); ekranlar bir sonraki açılışta gösterir.
     /// </summary>
     public class SettingsPanel : MonoBehaviour
     {
         // Yerelleştirme anahtarı; metin Localization/tr.json ve en.json'dadır ("Sürüm {0}").
         private const string KeyVersion = "settings.version";
+        private const string KeyReplayTutorial = "settings.replay_tutorial";
+        private const string KeyReplayTutorialDone = "settings.replay_tutorial_done";
 
         /// <summary>Tek dil butonu; kod GameConfig.languages'teki koddur (ör. tr, en).</summary>
         [Serializable]
@@ -49,6 +52,13 @@ namespace CutiePie.UI
         [Tooltip("\"Sürüm {0}\" metni; {0} yerine Application.version yazılır.")]
         [SerializeField] private LocalizedText versionText;
 
+        [Header("Rehber (G34)")]
+        [Tooltip("\"Rehberi yeniden göster\" butonu; boşsa satır yok.")]
+        [SerializeField] private Button replayTutorialButton;
+
+        [Tooltip("Butonun yazısı; basılınca onay metnine döner, panel yeniden açılınca eski hâline gelir.")]
+        [SerializeField] private LocalizedText replayTutorialLabel;
+
         // Butonlara eklenen dinleyiciler; OnDestroy'da aynı nesnelerle kaldırılır.
         private UnityAction[] languageHandlers = Array.Empty<UnityAction>();
         private LocalizationService subscribed;
@@ -60,6 +70,11 @@ namespace CutiePie.UI
             if (closeButton != null)
             {
                 closeButton.onClick.AddListener(Close);
+            }
+
+            if (replayTutorialButton != null)
+            {
+                replayTutorialButton.onClick.AddListener(HandleReplayTutorial);
             }
 
             languageHandlers = new UnityAction[languages.Length];
@@ -92,6 +107,11 @@ namespace CutiePie.UI
                 closeButton.onClick.RemoveListener(Close);
             }
 
+            if (replayTutorialButton != null)
+            {
+                replayTutorialButton.onClick.RemoveListener(HandleReplayTutorial);
+            }
+
             for (int i = 0; i < languages.Length && i < languageHandlers.Length; i++)
             {
                 if (languages[i] != null && languages[i].button != null && languageHandlers[i] != null)
@@ -113,6 +133,7 @@ namespace CutiePie.UI
             content.SetActive(true);
             Subscribe();
             RefreshLanguageButtons();
+            ShowReplayTutorialState(false);
         }
 
         public void Close()
@@ -121,6 +142,28 @@ namespace CutiePie.UI
             if (content != null)
             {
                 content.SetActive(false);
+            }
+        }
+
+        // ------------------------------------------------------------------ Rehber
+
+        // Tüm ekranların rehberi sıfırlanır; her ekran bir sonraki açılışında rehberini yeniden gösterir.
+        private void HandleReplayTutorial()
+        {
+            TutorialProgress.ResetAll();
+            ShowReplayTutorialState(true);
+        }
+
+        private void ShowReplayTutorialState(bool done)
+        {
+            if (replayTutorialButton != null)
+            {
+                replayTutorialButton.interactable = !done;
+            }
+
+            if (replayTutorialLabel != null)
+            {
+                replayTutorialLabel.SetKey(done ? KeyReplayTutorialDone : KeyReplayTutorial);
             }
         }
 
