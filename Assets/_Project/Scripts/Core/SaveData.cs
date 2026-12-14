@@ -45,6 +45,25 @@ namespace CutiePie.Core
 
         /// <summary>Seçili dil kodu; boşsa varsayılan dil. G15'te doldurulur.</summary>
         public string languageCode;
+
+        // --- İlerleme (G33; saveVersion 2'de eklendi, eski kayıtlarda boş başlar) ---
+
+        /// <summary>Seviye başına en iyi yıldız ve skor. ProgressService yönetir.</summary>
+        public List<LevelRecordEntry> levelRecords = new List<LevelRecordEntry>();
+    }
+
+    /// <summary>Bir seviyenin kayıtlı rekoru. Kayıt varsa seviye en az bir kez bitirilmiştir.</summary>
+    [Serializable]
+    public class LevelRecordEntry
+    {
+        /// <summary>LevelData.id değeri.</summary>
+        public string levelId;
+
+        /// <summary>En iyi yıldız (0-3).</summary>
+        public int bestStars;
+
+        /// <summary>En iyi skor (round kazancı, 2x reklam bonusu hariç).</summary>
+        public int bestScore;
     }
 
     /// <summary>Bir ürünün kayıtlı stoğu.</summary>

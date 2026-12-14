@@ -185,7 +185,34 @@ namespace CutiePie.Core
             }
 
             SanitizeKitchen(data);
+            SanitizeLevelRecords(data);
             return true;
+        }
+
+        // Rekor satırlarındaki hatalar tüm kaydı bozuk saymak yerine ayıklanır; aynı seviye iki kez varsa en iyiler birleşir.
+        private static void SanitizeLevelRecords(SaveData data)
+        {
+            data.levelRecords ??= new List<LevelRecordEntry>();
+            data.levelRecords.RemoveAll(e => e == null || string.IsNullOrEmpty(e.levelId));
+
+            var merged = new List<LevelRecordEntry>(data.levelRecords.Count);
+            foreach (LevelRecordEntry entry in data.levelRecords)
+            {
+                entry.bestStars = Mathf.Max(0, entry.bestStars);
+                entry.bestScore = Mathf.Max(0, entry.bestScore);
+
+                LevelRecordEntry existing = merged.Find(e => e.levelId == entry.levelId);
+                if (existing == null)
+                {
+                    merged.Add(entry);
+                    continue;
+                }
+
+                existing.bestStars = Mathf.Max(existing.bestStars, entry.bestStars);
+                existing.bestScore = Mathf.Max(existing.bestScore, entry.bestScore);
+            }
+
+            data.levelRecords = merged;
         }
 
         // Mutfak alanlarındaki hatalı satırlar tüm kaydı bozuk saymak yerine ayıklanır.
@@ -503,6 +530,54 @@ namespace CutiePie.Core
 
             _data.pendingOrderRefreshUtcTicks[index] = completedUtcTicks;
             return true;
+        }
+
+        // ------------------------------------------------------------------ Seviye rekorları
+
+        /// <summary>Kayıtlı seviye rekorları (salt okunur); kayıt yüklenmediyse boş. Erişim için ProgressService kullanılmalı.</summary>
+        public IReadOnlyList<LevelRecordEntry> LevelRecords =>
+            (IReadOnlyList<LevelRecordEntry>)_data?.levelRecords ?? Array.Empty<LevelRecordEntry>();
+
+        /// <summary>Seviyenin rekoru; seviye hiç bitirilmediyse veya kayıt yüklenmediyse false (değerler 0).</summary>
+        public bool TryGetLevelRecord(string levelId, out int bestStars, out int bestScore)
+        {
+            LevelRecordEntry entry = FindLevelRecord(levelId);
+            bestStars = entry != null ? entry.bestStars : 0;
+            bestScore = entry != null ? entry.bestScore : 0;
+            return entry != null;
+        }
+
+        /// <summary>
+        /// Seviyenin rekorunu olduğu gibi yazar (karşılaştırma ProgressService'tedir; diske yazmak için Save çağrılmalı).
+        /// Kayıt yüklenmediyse veya id boşsa false.
+        /// </summary>
+        public bool SetLevelRecord(string levelId, int bestStars, int bestScore)
+        {
+            if (!IsLoaded || string.IsNullOrEmpty(levelId))
+            {
+                return false;
+            }
+
+            LevelRecordEntry entry = FindLevelRecord(levelId);
+            if (entry == null)
+            {
+                entry = new LevelRecordEntry { levelId = levelId };
+                _data.levelRecords.Add(entry);
+            }
+
+            entry.bestStars = Mathf.Max(0, bestStars);
+            entry.bestScore = Mathf.Max(0, bestScore);
+            return true;
+        }
+
+        private LevelRecordEntry FindLevelRecord(string levelId)
+        {
+            if (string.IsNullOrEmpty(levelId))
+            {
+                return null;
+            }
+
+            return _data?.levelRecords.Find(e => e.levelId == levelId);
         }
 
         // ------------------------------------------------------------------ Yazma
