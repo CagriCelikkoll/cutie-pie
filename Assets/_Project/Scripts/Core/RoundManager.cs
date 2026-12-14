@@ -127,7 +127,8 @@ namespace CutiePie.Core
         /// Round'u yarıda bırakır (Salon'daki Mola kartının "Çık" düğmesi bunu çağırır) ve Shop'a gider.
         /// - Altın: yalnızca servis anında eklenen ödeme ve bahşiş korunur (EconomyManager onları zaten eklemiştir).
         ///   Kombo farkı round sonunda eklendiği için yarıda bırakmada EKLENMEZ.
-        /// - Yıldız hesaplanmaz; RoundEnded yayınlanmaz, round sonu ekranı açılmaz; yeni GameEvents olayı yoktur.
+        /// - Yıldız hesaplanmaz, seviye rekoru (ProgressService) yazılmaz; RoundEnded yayınlanmaz, round sonu ekranı açılmaz;
+        ///   yeni GameEvents olayı yoktur.
         /// - Time.timeScale 1'e döner (Mola kartı onu 0 yapmış olabilir); kayıt hemen yazılır (altın ve round içinde düşen stok).
         /// Round sürmüyorsa hiçbir şey yapmaz ve false döner.
         /// </summary>
@@ -207,7 +208,7 @@ namespace CutiePie.Core
             AddComboBonusToEconomy();
 
             int goldEarned = _paymentTotal + _tipsTotal + _comboBonusTotal;
-            GameEvents.RaiseRoundEnded(new RoundResult
+            var result = new RoundResult
             {
                 goldEarned = goldEarned,
                 tipsEarned = _tipsTotal,
@@ -215,8 +216,26 @@ namespace CutiePie.Core
                 highestCombo = _highestStreak,
                 stars = CalculateStars(CurrentLevel, goldEarned),
                 misses = _misses,
-                completed = completed
-            });
+                completed = completed,
+                levelId = CurrentLevel.id
+            };
+
+            // Rekor olay yayınlanmadan yazılır: round sonu ekranı rekor alanlarını hazır bulur,
+            // SaveSystem de RoundEnded'daki kayıtta rekoru diske yazar (dinleyici sırasına bağlı kalınmaz).
+            RecordProgress(result);
+            GameEvents.RaiseRoundEnded(result);
+        }
+
+        private static void RecordProgress(RoundResult result)
+        {
+            ProgressService progress = GameManager.Instance != null ? GameManager.Instance.Progress : null;
+            if (progress == null)
+            {
+                Debug.LogWarning("[RoundManager] ProgressService yok; round rekoru yazılmadı.");
+                return;
+            }
+
+            progress.RecordRound(result);
         }
 
         private void AddComboBonusToEconomy()

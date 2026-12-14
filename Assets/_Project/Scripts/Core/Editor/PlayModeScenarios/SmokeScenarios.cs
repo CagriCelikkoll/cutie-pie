@@ -599,6 +599,7 @@ namespace CutiePie.Core.Editor.PlayModeScenarios
             yield return OpenSalon(changes);
             var round = SmokeTestContext.Find<RoundManager>();
             Assert.IsTrue(round.IsRunning);
+            string levelId = round.CurrentLevel.id;
 
             int ended = 0;
             Action<RoundResult> onEnded = r => ended++;
@@ -632,6 +633,79 @@ namespace CutiePie.Core.Editor.PlayModeScenarios
             yield return SmokeTestContext.Boot();
             Assert.AreEqual(SaveLoadState.LoadedFromFile, SaveSystem.Instance.LoadState);
             Assert.AreEqual(goldBefore + earned, EconomyManager.Instance.Get(CurrencyType.Gold));
+
+            // G33: yarıda bırakılan round rekor yazmaz.
+            Assert.IsFalse(Game.Progress.HasRecord(levelId), "Yarıda bırakılan round rekor yazdı.");
+            Assert.AreEqual(0, Game.Progress.GetBestScore(levelId));
+            Assert.AreEqual(0, Game.Progress.TotalStars);
+        }
+
+        // G33: round biter → rekor RoundEnded'da sonuçla gelir ve kayda yazılır; kapat-aç sonrası durur.
+        // Daha kötü ikinci round rekoru değiştirmez ve "yeni rekor" işaretlenmez.
+        private static IEnumerator SalonRoundEndKeepsRecord()
+        {
+            var changes = new List<Vector2Int>();
+            yield return OpenSalon(changes);
+            var round = SmokeTestContext.Find<RoundManager>();
+            string levelId = round.CurrentLevel.id;
+            Assert.IsFalse(Game.Progress.HasRecord(levelId), "Yeni kayıtta rekor olmamalı.");
+
+            var results = new List<RoundResult>();
+            Action<RoundResult> onEnded = r => results.Add(r);
+            GameEvents.RoundEnded += onEnded;
+            _cleanup += () => GameEvents.RoundEnded -= onEnded;
+
+            // Kazançla, kaçırma sınırıyla erken biter (erken biten round da rekor sayılır).
+            for (int i = 0; i < 6; i++)
+            {
+                GameEvents.RaiseCustomerServed(new CustomerInfo(3000 + i, null, -1), 30, 5);
+            }
+
+            for (int i = 0; i < round.MaxMisses; i++)
+            {
+                GameEvents.RaiseCustomerLeftAngry(new CustomerInfo(3100 + i, null, -1));
+            }
+
+            Assert.AreEqual(1, results.Count);
+            RoundResult first = results[0];
+            Assert.IsFalse(first.completed);
+            Assert.AreEqual(levelId, first.levelId);
+            Assert.Greater(first.goldEarned, 0);
+            Assert.Greater(first.stars, 0, "Test kazancı en az 1 yıldız vermeli (Level eşiklerini kontrol edin).");
+            Assert.IsFalse(first.hadPreviousRecord);
+            Assert.IsTrue(first.isNewBestScore);
+            Assert.IsTrue(first.isNewBestStars);
+            Assert.IsTrue(SmokeTestContext.Find<RoundEndPanel>().IsOpen);
+
+            // Kapat-aç: rekor kayıttan geri gelir.
+            yield return SmokeTestContext.Shutdown();
+            yield return SmokeTestContext.Boot();
+            Assert.AreEqual(SaveLoadState.LoadedFromFile, SaveSystem.Instance.LoadState);
+            Assert.IsTrue(Game.Progress.HasRecord(levelId));
+            Assert.AreEqual(first.goldEarned, Game.Progress.GetBestScore(levelId));
+            Assert.AreEqual(first.stars, Game.Progress.GetBestStars(levelId));
+            Assert.AreEqual(first.stars, Game.Progress.TotalStars);
+
+            // Daha kötü ikinci round (kazanç 0): rekor değişmez.
+            yield return SmokeTestContext.Shutdown();
+            changes.Clear();
+            yield return OpenSalon(changes);
+            round = SmokeTestContext.Find<RoundManager>();
+            results.Clear();
+            for (int i = 0; i < round.MaxMisses; i++)
+            {
+                GameEvents.RaiseCustomerLeftAngry(new CustomerInfo(3200 + i, null, -1));
+            }
+
+            Assert.AreEqual(1, results.Count);
+            RoundResult second = results[0];
+            Assert.IsTrue(second.hadPreviousRecord);
+            Assert.AreEqual(first.goldEarned, second.previousBestScore);
+            Assert.AreEqual(first.stars, second.previousBestStars);
+            Assert.IsFalse(second.isNewBestScore);
+            Assert.IsFalse(second.isNewBestStars);
+            Assert.AreEqual(first.goldEarned, Game.Progress.GetBestScore(levelId));
+            Assert.AreEqual(first.stars, Game.Progress.GetBestStars(levelId));
         }
 
         // ------------------------------------------------------------------ 6: kapat-aç

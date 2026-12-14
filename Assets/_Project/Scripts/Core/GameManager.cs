@@ -32,6 +32,9 @@ namespace CutiePie.Core
         /// <summary>Ortak pasta stoğu. Kullanım: GameManager.Instance.Stock.TryTake("id", 1).</summary>
         public StockManager Stock { get; private set; }
 
+        /// <summary>Seviye rekorları ve toplam yıldız. Kullanım: GameManager.Instance.Progress.GetBestScore("level_01").</summary>
+        public ProgressService Progress { get; private set; }
+
         /// <summary>
         /// Android geri tuşu (Escape). Ekranlar IBackHandler olarak OnEnable'da Back.Register(this), OnDisable'da
         /// Back.Unregister(this) yapar; en son kaydolan önce sorulur.
@@ -73,6 +76,8 @@ namespace CutiePie.Core
             Upgrades = new UpgradeManager(config.upgrades);
 
             Stock = new StockManager(config.kitchen, Upgrades);
+
+            Progress = new ProgressService(config.levels);
 
             // Dolap Kapasitesi alınınca açık ekranlar (dolabın "Dolu" etiketi) yeni kapasiteyle yenilensin.
             GameEvents.UpgradePurchased += HandleUpgradePurchased;
