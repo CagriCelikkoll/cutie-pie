@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
 using CutiePie.Core.Data;
+using CutiePie.UI;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
@@ -60,16 +61,30 @@ namespace CutiePie.Core.Editor.PlayModeScenarios
             GameClock.DebugOffset = TimeSpan.Zero;
             Time.timeScale = 1f;
             UnityEngine.Random.InitState(1);
+
+            // Rehberler açılıp gerçek PlayerPrefs'e yazmasın. Depo nesnesi varken TutorialProgress PlayerPrefs'e gitmez.
+            TutorialProgress.TestStore = new Dictionary<string, int>();
+            foreach (string id in TutorialIds.All)
+            {
+                TutorialProgress.MarkShown(id);
+            }
         }
 
-        /// <summary>Geçici klasörü siler. TestDirectory bilerek dolu kalır (Play sürüyor).</summary>
+        /// <summary>Geçici klasörü siler. TestDirectory bilerek dolu kalır (Play sürüyor). Rehber deposu hata olsa da boşalır.</summary>
         public static void EndIsolation()
         {
-            Time.timeScale = 1f;
-            GameClock.DebugOffset = TimeSpan.Zero;
-            if (!string.IsNullOrEmpty(_directory) && Directory.Exists(_directory))
+            try
             {
-                Directory.Delete(_directory, true);
+                Time.timeScale = 1f;
+                GameClock.DebugOffset = TimeSpan.Zero;
+                if (!string.IsNullOrEmpty(_directory) && Directory.Exists(_directory))
+                {
+                    Directory.Delete(_directory, true);
+                }
+            }
+            finally
+            {
+                TutorialProgress.TestStore = null;
             }
         }
 
@@ -199,21 +214,41 @@ namespace CutiePie.Core.Editor.PlayModeScenarios
         {
             var stack = new Stack<IEnumerator>();
             stack.Push(root);
-            while (stack.Count > 0)
+            try
             {
-                IEnumerator top = stack.Peek();
-                if (!top.MoveNext())
+                while (stack.Count > 0)
                 {
-                    stack.Pop();
+                    IEnumerator top = stack.Peek();
+                    if (!top.MoveNext())
+                    {
+                        stack.Pop();
+                        DisposeEnumerator(top);
+                    }
+                    else if (top.Current is IEnumerator inner)
+                    {
+                        stack.Push(inner);
+                    }
+                    else
+                    {
+                        yield return top.Current;
+                    }
                 }
-                else if (top.Current is IEnumerator inner)
+            }
+            finally
+            {
+                // Hata yarıda keserse iç enumerator'ların finally'leri (ör. yalıtımın kalkması) yine çalışır.
+                while (stack.Count > 0)
                 {
-                    stack.Push(inner);
+                    DisposeEnumerator(stack.Pop());
                 }
-                else
-                {
-                    yield return top.Current;
-                }
+            }
+        }
+
+        private static void DisposeEnumerator(IEnumerator enumerator)
+        {
+            if (enumerator is IDisposable disposable)
+            {
+                disposable.Dispose();
             }
         }
 

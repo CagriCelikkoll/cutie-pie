@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace CutiePie.UI
@@ -23,8 +24,29 @@ namespace CutiePie.UI
         private const string KeyPrefix = "cutiepie.tutorial.";
         private const int ShownValue = 1;
 
-        public static bool IsShown(string id) =>
-            !string.IsNullOrEmpty(id) && PlayerPrefs.GetInt(KeyPrefix + id, 0) == ShownValue;
+#if UNITY_EDITOR
+        /// <summary>
+        /// Yalnızca editör testleri. null değilken (içi boş olsa bile) okuma ve yazma buraya gider;
+        /// PlayerPrefs'e hiç dokunulmaz. Oyun derlemesinde bu alan yoktur. Test bitince null yapılır.
+        /// </summary>
+        public static Dictionary<string, int> TestStore;
+#endif
+
+        public static bool IsShown(string id)
+        {
+            if (string.IsNullOrEmpty(id))
+            {
+                return false;
+            }
+
+#if UNITY_EDITOR
+            if (TestStore != null)
+            {
+                return TestStore.TryGetValue(id, out int value) && value == ShownValue;
+            }
+#endif
+            return PlayerPrefs.GetInt(KeyPrefix + id, 0) == ShownValue;
+        }
 
         public static void MarkShown(string id)
         {
@@ -33,6 +55,13 @@ namespace CutiePie.UI
                 return;
             }
 
+#if UNITY_EDITOR
+            if (TestStore != null)
+            {
+                TestStore[id] = ShownValue;
+                return;
+            }
+#endif
             PlayerPrefs.SetInt(KeyPrefix + id, ShownValue);
             PlayerPrefs.Save();
         }
@@ -40,6 +69,17 @@ namespace CutiePie.UI
         /// <summary>Tüm rehberler, ekranları bir sonraki açılışta yeniden gösterilir.</summary>
         public static void ResetAll()
         {
+#if UNITY_EDITOR
+            if (TestStore != null)
+            {
+                foreach (string id in TutorialIds.All)
+                {
+                    TestStore.Remove(id);
+                }
+
+                return;
+            }
+#endif
             foreach (string id in TutorialIds.All)
             {
                 PlayerPrefs.DeleteKey(KeyPrefix + id);

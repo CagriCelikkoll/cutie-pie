@@ -88,6 +88,9 @@ namespace CutiePie.PlayModeTests
         [UnityTest]
         public IEnumerator SalonRoundEndKeepsRecord() => Run(nameof(SalonRoundEndKeepsRecord));
 
+        [UnityTest]
+        public IEnumerator SalonTutorialBackMarksShown() => Run(nameof(SalonTutorialBackMarksShown));
+
         private static IEnumerator Run(string scenario) => (IEnumerator)Invoke("Run", scenario);
 
         // Yansımanın tek noktası. İstisna sarmalanmadan dışarı verilir (Assert hataları okunur kalsın).
