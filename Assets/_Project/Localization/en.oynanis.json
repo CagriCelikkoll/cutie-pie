@@ -183,6 +183,23 @@
     { "key": "kitchen.decorate.hint.pipe", "value": "Pipe {0} around the edge!" },
     { "key": "kitchen.decorate.hint.drag", "value": "Now drag toppings onto the cake!" },
     { "key": "kitchen.decorate.hint.full", "value": "The cake is full!" },
-    { "key": "order.decorate.ready", "value": "Great! Tap Next." }
+    { "key": "order.decorate.ready", "value": "Great! Tap Next." },
+    { "key": "tutorial.skip", "value": "Skip" },
+    { "key": "tutorial.tap_hint", "value": "Tap to continue" },
+    { "key": "tutorial.shop.1", "value": "Welcome! This is your bakery." },
+    { "key": "tutorial.shop.2", "value": "Tap \"Open shop\" to open the café. Customers will come in." },
+    { "key": "tutorial.shop.3", "value": "We bake the cakes we sell in the kitchen. Come here when the display runs low!" },
+    { "key": "tutorial.salon.1", "value": "Customers show what they want in their bubble. Tap them to put the order on the ticket." },
+    { "key": "tutorial.salon.2", "value": "Grab a tray and put a plate on it. Add a cake slice from the display and a drink from the machine." },
+    { "key": "tutorial.salon.3", "value": "Drag the tray to the customer's table! Hurry before they run out of patience. An angry customer takes one of your hearts." },
+    { "key": "tutorial.cabinet.1", "value": "These are the cakes in your café. When slices run low, bake more here." },
+    { "key": "tutorial.cabinet.2", "value": "Pick a cake, tap \"Make\" and head to the counter!" },
+    { "key": "tutorial.cabinet.3", "value": "Cakes in the oven bake here, even when the game is closed. When they're ready, tap \"Take out\"." },
+    { "key": "tutorial.cabinet.3_empty", "value": "Cakes you put in the oven bake in the strip at the top, even when the game is closed. When they're ready, tap \"Take out\"." },
+    { "key": "tutorial.orders.1", "value": "Customers want special cakes too! Tap a ticket and make the exact cake on it." },
+    { "key": "tutorial.orders.2", "value": "The closer it looks, the more gold you get. Make it very close and you get a tip too!" },
+    { "key": "tutorial.orders.3", "value": "New tickets arrive over time." },
+    { "key": "settings.replay_tutorial", "value": "Show tutorial again" },
+    { "key": "settings.replay_tutorial_done", "value": "The tutorial will show when you open each screen" }
   ]
 }

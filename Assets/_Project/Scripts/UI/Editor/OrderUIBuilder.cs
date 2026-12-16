@@ -187,7 +187,11 @@ namespace CutiePie.UI.Editor
             }
 
             GameObject builder = CakeBuilderUIBuilder.BuildPrefab();
-            return BuildBoard(ui, order, rounded, card, builder);
+            BuildBoard(ui, order, rounded, card, builder);
+
+            // G34: pano baştan kurulduğu için ilk açılış rehberi yeniden eklenir (yerinde güncelleme).
+            TutorialUIBuilder.PatchOrderBoard();
+            return AssetDatabase.LoadAssetAtPath<GameObject>(BoardPath);
         }
 
         /// <summary>Data/Salon/OrderUISettings.asset; yoksa varsayılan değerlerle oluşturur.</summary>

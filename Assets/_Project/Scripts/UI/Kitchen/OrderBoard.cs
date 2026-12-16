@@ -8,11 +8,13 @@ using UnityEngine;
 namespace CutiePie.UI
 {
     /// <summary>
-    /// Özel sipariş panosu (G20). Kendi Canvas'ı olan prefab'dır (Prefabs/UI/Kitchen/OrderBoard.prefab, sıralama 5).
-    /// Mutfak ekranının sağ sütununda hep görünür; kapatma düğmesi yoktur.
+    /// Özel sipariş panosu (G20). Kendi Canvas'ı olan prefab'dır (Prefabs/UI/Kitchen/OrderBoard.prefab).
+    /// Mutfakta kapalı durur; üst bardaki "Siparişler" butonu açıp kapatır (açma/kapatma ve arkasındaki zemin KitchenScreen'dedir;
+    /// panonun kendi kapatma düğmesi yoktur, üst barın Geri'si ya da geri tuşu kapatır).
     /// - KitchenSettings.boardSize kadar yer: dolu yer fiş kartıdır (hedef pastanın küçük çizimi + ödül altını).
     /// - Boş yerlerin ilki "Yeni sipariş mm:ss" geri sayımını, diğerleri "Sırada" yazısını gösterir.
     /// - Fişe dokununca iç içe CakeBuilder (pasta yapım ekranı, tam ekran) açılır ve OrderSelected yayınlanır.
+    /// - G34: pano ilk kez açılınca prefab içindeki ScreenTutorial bir kez gösterilir (ilk fiş → ödül → geri sayım, görünüyorsa).
     /// Pano servisine yalnızca GameManager.Instance.Orders üzerinden erişilir. CustomOrderBoardChanged ile yenilenir;
     /// olay kaçsa da kare başı karşılaştırma görünümü düzeltir. Geri sayım gerçek zamanlıdır (Time.timeScale'den etkilenmez).
     /// </summary>
@@ -26,6 +28,14 @@ namespace CutiePie.UI
 
         [Tooltip("İç içe CakeBuilder.prefab örneği (alt Canvas, sıralama 6); fişe dokununca açılır.")]
         [SerializeField] private CakeBuilder cakeBuilder;
+
+        [Tooltip("G34 ilk açılış rehberi (prefab içinde). Boşsa rehber yok.")]
+        [SerializeField] private ScreenTutorial tutorial;
+
+        // Rehber balonlarının sırası (ScreenTutorial.steps ile aynı; TutorialUIBuilder kurar).
+        private const int TutorialStepTicket = 0;
+        private const int TutorialStepReward = 1;
+        private const int TutorialStepCountdown = 2;
 
         /// <summary>Fişe dokunuldu; panodaki güncel fiş verilir.</summary>
         public event Action<CustomOrder> OrderSelected;
@@ -53,6 +63,7 @@ namespace CutiePie.UI
         {
             started = true;
             RefreshAll();
+            TryShowTutorial();
         }
 
         private void OnEnable()
@@ -64,6 +75,7 @@ namespace CutiePie.UI
             if (started)
             {
                 RefreshAll();
+                TryShowTutorial();
             }
         }
 
@@ -192,6 +204,44 @@ namespace CutiePie.UI
             }
 
             return false;
+        }
+
+        // ------------------------------------------------------------------ Rehber (G34)
+
+        // Hedefler kartlar kurulduktan sonra verilir: ilk fiş (yoksa bütün liste) ve geri sayım kartı (yoksa o balon atlanır).
+        private void TryShowTutorial()
+        {
+            if (tutorial == null || tutorial.IsDone || tutorial.IsOpen)
+            {
+                return;
+            }
+
+            Transform ticket = cardContainer;
+            Transform countdown = null;
+            foreach (OrderCard card in cards)
+            {
+                if (card == null)
+                {
+                    continue;
+                }
+
+                if (card.CurrentView == OrderCard.View.Ticket && ticket == cardContainer)
+                {
+                    ticket = card.transform;
+                }
+                else if (card.CurrentView == OrderCard.View.Countdown && countdown == null)
+                {
+                    countdown = card.transform;
+                }
+            }
+
+            tutorial.SetTargets(TutorialStepTicket, ticket);
+            tutorial.SetTargets(TutorialStepReward, ticket);
+            tutorial.SetTargets(TutorialStepCountdown, countdown);
+
+            // Delikler ve ok Mutfak üst barındaki öğelere (altın, Siparişler...) değmez.
+            tutorial.SetAvoid(TutorialScreenQuery.FindTopBarItems(transform));
+            tutorial.TryShow();
         }
 
         private static bool HasPendingRefresh()
