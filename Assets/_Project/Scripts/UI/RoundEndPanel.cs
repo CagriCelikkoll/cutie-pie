@@ -20,6 +20,10 @@ namespace CutiePie.UI
     /// altındaysa kart uzar, istatistiklerle butonlar arasında uyarı satırı görünür (tek pasta azaldıysa adıyla) ve üst satırın
     /// başına nabız atan "Mutfağa git" gelir. Üst satır: [Mutfağa git?] [Tekrar oyna] [2x?]; genişlikler prefab'daki
     /// Tekrar oyna / 2x yerlerinden hesaplanır. Stok yeterliyse kart ve yerleşim prefab'daki gibidir.
+    /// G35 rekor: seviyenin önceki rekoru varken skor veya yıldız rekoru kırıldıysa yıldızların sağında eğik "Yeni rekor!" rozeti
+    /// yıldızlar dolduktan sonra zıplayarak çıkar, sonra hafifçe nabız atıp parlar (gerçek zamanlı). Alt satırı: skor rekoru
+    /// kırıldıysa önceki skor, yalnızca yıldız rekoru kırıldıysa "Yıldız rekoru!". Rekor kırılmadıysa aynı yerde sade
+    /// "En iyi: {0}" satırı görünür. İlk oyunda ikisi de görünmez. Kartı uzatmaz.
     /// </summary>
     public class RoundEndPanel : MonoBehaviour
     {
@@ -34,6 +38,9 @@ namespace CutiePie.UI
         private const string KeyAdClaimed = "round_end.ad_claimed";
         private const string KeyLowStockOne = "round_end.low_stock_one";
         private const string KeyLowStockMany = "round_end.low_stock_many";
+        private const string KeyPreviousRecord = "round_end.previous_record";
+        private const string KeyStarRecord = "round_end.star_record";
+        private const string KeyBestScore = "round_end.best_score";
 
         [SerializeField] private RoundEndSettings settings;
 
@@ -84,6 +91,24 @@ namespace CutiePie.UI
         [Tooltip("Uzayan kart ekrana sığmazsa küçültülürken ekranın üst/alt kenarında bırakılan pay (yerleşim; builder yazar).")]
         [SerializeField] private float screenMargin;
 
+        [Header("Rekor")]
+        [Tooltip("Yıldızların sağındaki eğik \"Yeni rekor!\" rozeti (kapalı durur); ölçeği zıplama/nabız için kodla sürülür.")]
+        [SerializeField] private RectTransform recordBadge;
+
+        [Tooltip("Rozetin alt satırı: önceki rekor ya da yıldız rekoru.")]
+        [SerializeField] private LocalizedText recordDetailText;
+
+        [Tooltip("Rozetin arkasındaki parlama; saydamlığı dalgalanır.")]
+        [SerializeField] private Image recordGlow;
+
+        [Tooltip("Rozetin köşelerindeki pırıldayan yıldızlar.")]
+        [SerializeField] private RectTransform[] recordSparkles;
+
+        [Tooltip("Rekor kırılmadığında rozetin yerinde görünen sade \"En iyi\" satırı (kapalı durur).")]
+        [SerializeField] private GameObject bestScoreRow;
+
+        [SerializeField] private LocalizedText bestScoreText;
+
         private RoundResult result;
         private int shownGold;
         private bool adPlaying;
@@ -117,6 +142,13 @@ namespace CutiePie.UI
         private readonly List<ProductData> lowStockProducts = new List<ProductData>();
         private bool lowStockShown;
 
+        // Rekor rozeti açık mı; zıplamanın başladığı gerçek zaman (yıldızlar dolmadan önce < 0, rozet görünmez).
+        private bool recordShown;
+        private float recordRevealTime = -1f;
+
+        // Editör önizlemesi: sahte sonuçla açıldıysa 2x reklam butonu gizlenir (gerçek altın verilmesin).
+        private bool previewing;
+
         public bool IsOpen => content != null && content.activeSelf;
 
         private void Awake()
@@ -131,6 +163,12 @@ namespace CutiePie.UI
             {
                 Debug.LogWarning("[RoundEndPanel] Stok uyarısı parçaları eksik; uyarı gösterilmez. " +
                                  "'Cutie Pie/UI/Round Sonu Stok Uyarısını Kur' menüsünü çalıştırın.", this);
+            }
+
+            if (recordBadge == null || recordDetailText == null || bestScoreRow == null || bestScoreText == null)
+            {
+                Debug.LogWarning("[RoundEndPanel] Rekor rozeti parçaları eksik; rekor gösterilmez. " +
+                                 "'Cutie Pie/UI/Round Sonu Rekor Rozetini Kur' menüsünü çalıştırın.", this);
             }
 
             if (playAgainButton != null)
@@ -190,12 +228,23 @@ namespace CutiePie.UI
             {
                 RefreshAdButton();
                 PulseKitchenButton();
+                AnimateRecordBadge();
             }
         }
 
         // ------------------------------------------------------------------ Açma / kapama
 
-        private void Show(RoundResult roundResult)
+        private void Show(RoundResult roundResult) => Open(roundResult, false);
+
+#if UNITY_EDITOR
+        /// <summary>
+        /// Yalnızca editör testi: paneli sahte bir sonuçla açar. RoundEnded yayınlanmaz (kayıt, rekor, altın değişmez);
+        /// 2x reklam butonu gizlenir. "Cutie Pie/UI/Test/Rekor Önizle" menüleri kullanır.
+        /// </summary>
+        public void PreviewResult(RoundResult fakeResult) => Open(fakeResult, true);
+#endif
+
+        private void Open(RoundResult roundResult, bool preview)
         {
             if (roundResult == null || settings == null || content == null || starRow == null || adButton == null)
             {
@@ -203,6 +252,7 @@ namespace CutiePie.UI
             }
 
             showVersion++;
+            previewing = preview;
             result = roundResult;
             adPlaying = false;
             bonusClaimed = false;
@@ -238,13 +288,15 @@ namespace CutiePie.UI
             starRow.ResetStars(settings);
 
             // Kazanç yoksa ikiye katlanacak bir şey de yok: buton gizlenir.
-            bool hasAd = result.goldEarned > 0 && GameManager.Instance != null && GameManager.Instance.Ads != null && GameManager.Instance.Ads.IsEnabled;
+            bool hasAd = !previewing && result.goldEarned > 0 && GameManager.Instance != null && GameManager.Instance.Ads != null &&
+                         GameManager.Instance.Ads.IsEnabled;
             adButton.gameObject.SetActive(hasAd);
 
             // Stok azsa kart uzar ve "Mutfağa git" üst satırın başına gelir; satır görünen butonlara göre dizilir
             // (2x gizliyse Tekrar oyna eskisi gibi ortaya alınır).
             ShowLowStock(FindLowStockProducts());
             LayoutPrimaryRow(hasAd, lowStockShown);
+            ShowRecord();
             SetKey(adButtonLabel, KeyWatchAd);
             SetMainButtonsInteractable(true);
             RefreshAdButton();
@@ -258,8 +310,11 @@ namespace CutiePie.UI
         {
             showVersion++;
             adPlaying = false;
+            previewing = false;
             StopRoutines();
             ResetKitchenPulse();
+            recordShown = false;
+            recordRevealTime = -1f;
 
             if (upgradesPanel != null)
             {
@@ -288,6 +343,13 @@ namespace CutiePie.UI
 
             SetTips(result.tipsEarned);
             yield return starRow.Fill(result.stars, settings);
+
+            // Rekor rozeti yıldızlardan sonra zıplayarak çıkar (AnimateRecordBadge sürer).
+            if (recordShown)
+            {
+                recordRevealTime = Time.unscaledTime;
+            }
+
             revealRoutine = null;
         }
 
@@ -661,6 +723,96 @@ namespace CutiePie.UI
             if (kitchenRect != null)
             {
                 kitchenRect.localScale = Vector3.one;
+            }
+        }
+
+        // ------------------------------------------------------------------ Rekor
+
+        // Önceki rekor varken skor veya yıldız rekoru kırıldıysa rozet, kırılmadıysa "En iyi" satırı; ilk oyunda hiçbiri.
+        // Skor 2x reklam bonusunu içermez; bonus alınsa da rozet ve önceki rekor değişmez.
+        private void ShowRecord()
+        {
+            bool hadRecord = result.hadPreviousRecord;
+            bool newRecord = hadRecord && (result.isNewBestScore || result.isNewBestStars);
+
+            recordShown = newRecord && recordBadge != null;
+            recordRevealTime = -1f;
+
+            if (recordBadge != null)
+            {
+                recordBadge.gameObject.SetActive(recordShown);
+
+                // Yıldızlar dolana kadar görünmez; zıplama 0 ölçekten başlar.
+                recordBadge.localScale = Vector3.zero;
+            }
+
+            if (recordShown)
+            {
+                // Skor rekoru varsa önceki skor yazılır (yıldız rekoru da kırılmış olabilir, yıldızlar kartta görünür).
+                if (result.isNewBestScore)
+                {
+                    SetKey(recordDetailText, KeyPreviousRecord, result.previousBestScore);
+                }
+                else
+                {
+                    SetKey(recordDetailText, KeyStarRecord);
+                }
+            }
+
+            bool showBest = hadRecord && !newRecord && bestScoreRow != null;
+            if (bestScoreRow != null)
+            {
+                bestScoreRow.SetActive(showBest);
+            }
+
+            if (showBest)
+            {
+                SetKey(bestScoreText, KeyBestScore, result.previousBestScore);
+            }
+        }
+
+        // Zıplama (recordPopCurve), sonra hafif nabız + parlama + köşe yıldızlarının pırıltısı. Gerçek zamanlıdır.
+        private void AnimateRecordBadge()
+        {
+            if (!recordShown || recordBadge == null || settings == null || recordRevealTime < 0f)
+            {
+                return;
+            }
+
+            float elapsed = Time.unscaledTime - recordRevealTime;
+            float popDuration = settings.recordPopDuration;
+
+            // Nabız dalgası (0..1), zıplama bittiği anda 0'dan başlar; zıplama sırasında 0'da kalır.
+            float pulseTime = Mathf.Max(0f, elapsed - popDuration);
+            float wave = settings.recordPulseFrequency > 0f
+                ? 0.5f - 0.5f * Mathf.Cos(pulseTime * settings.recordPulseFrequency * 2f * Mathf.PI)
+                : 0f;
+
+            float scale = elapsed < popDuration
+                ? settings.recordPopCurve.Evaluate(elapsed / popDuration)
+                : Mathf.Lerp(1f, settings.recordPulseScale, wave);
+            recordBadge.localScale = Vector3.one * scale;
+
+            if (recordGlow != null)
+            {
+                Color glow = settings.recordGlowColor;
+                glow.a = Mathf.Lerp(settings.recordGlowAlphaMin, settings.recordGlowAlphaMax, wave);
+                recordGlow.color = glow;
+            }
+
+            if (recordSparkles != null)
+            {
+                // Yıldızlar rozet büyürken küçülür (ters fazda pırıltı) ve döner.
+                float sparkleScale = Mathf.Lerp(1f, settings.recordSparkleMinScale, wave);
+                Quaternion spin = Quaternion.Euler(0f, 0f, -elapsed * settings.recordSparkleSpinSpeed);
+                foreach (RectTransform sparkle in recordSparkles)
+                {
+                    if (sparkle != null)
+                    {
+                        sparkle.localScale = Vector3.one * sparkleScale;
+                        sparkle.localRotation = spin;
+                    }
+                }
             }
         }
 
