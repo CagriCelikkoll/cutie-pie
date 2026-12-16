@@ -49,10 +49,16 @@ namespace CutiePie.Core.Editor.PlayModeScenarios
 
         private static IEnumerator TearDown()
         {
-            _cleanup?.Invoke();
-            _cleanup = null;
-            yield return SmokeTestContext.Shutdown();
-            SmokeTestContext.EndIsolation();
+            try
+            {
+                _cleanup?.Invoke();
+                _cleanup = null;
+                yield return SmokeTestContext.Shutdown();
+            }
+            finally
+            {
+                SmokeTestContext.EndIsolation();
+            }
         }
 
         // ------------------------------------------------------------------ 1–2: açılış ve mutfağa geçiş
@@ -706,6 +712,45 @@ namespace CutiePie.Core.Editor.PlayModeScenarios
             Assert.IsFalse(second.isNewBestStars);
             Assert.AreEqual(first.goldEarned, Game.Progress.GetBestScore(levelId));
             Assert.AreEqual(first.stars, Game.Progress.GetBestStars(levelId));
+        }
+
+        // G34: salon kimliği depoda yokken ilk müşteri rehberi açar. Geri tuşu kapatır, gösterildi işaretler,
+        // timeScale'i 1'e alır. Yazma test deposuna gider; gerçek PlayerPrefs değişmez.
+        private static IEnumerator SalonTutorialBackMarksShown()
+        {
+            Assert.IsNotNull(TutorialProgress.TestStore, "Rehber test deposu kurulu değil.");
+            Dictionary<string, int> prefsBefore = ReadTutorialPrefs();
+            Assert.IsTrue(TutorialProgress.TestStore.Remove(TutorialIds.Salon));
+            Assert.IsFalse(TutorialProgress.IsShown(TutorialIds.Salon));
+
+            var changes = new List<Vector2Int>();
+            yield return OpenSalon(changes);
+
+            ScreenTutorial tutorial = SmokeTestContext.Find<SalonTutorial>().GetComponent<ScreenTutorial>();
+            if (!tutorial.IsOpen)
+            {
+                Time.timeScale = 10f;
+            }
+
+            yield return SmokeTestContext.Until(() => tutorial.IsOpen, "Salon rehberi açılmadı.", 40f);
+            Assert.AreEqual(0f, Time.timeScale, "Rehber açılınca zaman durmadı.");
+
+            Assert.IsTrue(Game.Back.Handle(), "Geri tuşu rehberi kapatmadı.");
+            Assert.IsFalse(tutorial.IsOpen, "Geri tuşundan sonra rehber açık kaldı.");
+            Assert.IsTrue(TutorialProgress.IsShown(TutorialIds.Salon), "Rehber gösterildi olarak işaretlenmedi.");
+            Assert.AreEqual(1f, Time.timeScale, "Rehber kapanınca timeScale 1'e dönmedi.");
+            CollectionAssert.AreEquivalent(prefsBefore, ReadTutorialPrefs(), "Rehber gerçek PlayerPrefs'e yazıldı.");
+        }
+
+        private static Dictionary<string, int> ReadTutorialPrefs()
+        {
+            var values = new Dictionary<string, int>();
+            foreach (string id in TutorialIds.All)
+            {
+                values[id] = PlayerPrefs.GetInt("cutiepie.tutorial." + id, 0);
+            }
+
+            return values;
         }
 
         // ------------------------------------------------------------------ 6: kapat-aç

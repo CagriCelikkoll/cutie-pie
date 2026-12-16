@@ -24,6 +24,8 @@ namespace CutiePie.UI
     ///   kartta "Dolu" etiketi görünür ve seçiliyse "… yap" butonu pasif olup "Dolap dolu" yazar.
     /// Fırın durumu GameManager.Instance.Ovens'tan okunur; OvenReady / BatchCollected / BakeStarted / StockChanged ile ve
     /// olaysız değişimler (test aracıyla sıfırlama, saat) için her karede hafif bir kontrolle güncellenir.
+    /// G34: dolap ilk kez görününce prefab içindeki ScreenTutorial (kartlar → yap butonu → fırın şeridi; şerit boşsa son balon
+    /// vurgusuz) bir kez gösterilir. Delikler Mutfak üst barına değmez; rehber açıkken aşçının kendi balonu gizlenir.
     /// </summary>
     public class CakeCabinetPanel : MonoBehaviour
     {
@@ -54,6 +56,16 @@ namespace CutiePie.UI
 
         [Header("Fırın şeridi (G24)")]
         [SerializeField] private CabinetOvenStrip ovenStrip;
+
+        [Header("İlk açılış rehberi (G34)")]
+        [Tooltip("Prefab içindeki rehber; dolap ilk kez görününce açılır. Boşsa rehber yok.")]
+        [SerializeField] private ScreenTutorial tutorial;
+
+        [Tooltip("Dolabın aşçısının konuşma balonu (\"Hangi pastayı yapalım?\"); rehber açıkken gizlenir.")]
+        [SerializeField] private GameObject chefBubble;
+
+        // Balonu rehber mi gizledi? Yalnızca kendi gizlediğini geri açar.
+        private bool bubbleHiddenByTutorial;
 
         /// <summary>"… yap"a basıldı: seçilen tarifin id'si.</summary>
         public event Action<string> RecipeChosen;
@@ -122,6 +134,12 @@ namespace CutiePie.UI
             if (ovenStrip != null)
             {
                 ovenStrip.CollectClicked += HandleCollectClicked;
+            }
+
+            if (tutorial != null && tutorial.Overlay != null)
+            {
+                tutorial.Overlay.Opened += HandleTutorialOpened;
+                tutorial.Overlay.Closed += HandleTutorialClosed;
             }
         }
 
@@ -194,6 +212,12 @@ namespace CutiePie.UI
                 ovenStrip.CollectClicked -= HandleCollectClicked;
             }
 
+            if (tutorial != null && tutorial.Overlay != null)
+            {
+                tutorial.Overlay.Opened -= HandleTutorialOpened;
+                tutorial.Overlay.Closed -= HandleTutorialClosed;
+            }
+
             foreach (CakeCabinetCard card in cards)
             {
                 if (card != null)
@@ -215,6 +239,36 @@ namespace CutiePie.UI
 
             content.SetActive(true);
             RefreshAll();
+
+            // Start'tan önceki çağrılarda değil (kartlar henüz kurulmadı); Start da Show'u çağırır.
+            // Delikler ve ok Mutfak üst barındaki öğelere (altın, Geri...) değmez.
+            if (started && tutorial != null && !tutorial.IsDone)
+            {
+                tutorial.SetAvoid(TutorialScreenQuery.FindTopBarItems(transform));
+                tutorial.TryShow();
+            }
+        }
+
+        // ------------------------------------------------------------------ Rehber (G34)
+
+        // Rehber açıkken dolabın aşçısının kendi balonu gizlenir (iki balon üst üste görünmesin).
+        private void HandleTutorialOpened()
+        {
+            if (chefBubble != null && chefBubble.activeSelf)
+            {
+                chefBubble.SetActive(false);
+                bubbleHiddenByTutorial = true;
+            }
+        }
+
+        private void HandleTutorialClosed()
+        {
+            if (bubbleHiddenByTutorial && chefBubble != null)
+            {
+                chefBubble.SetActive(true);
+            }
+
+            bubbleHiddenByTutorial = false;
         }
 
         public void Hide()
