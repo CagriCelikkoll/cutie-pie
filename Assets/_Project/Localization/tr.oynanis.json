@@ -89,6 +89,8 @@
     { "key": "kitchen.cabinet.locked", "value": "{0}. seviyede açılır" },
     { "key": "kitchen.cabinet.pick", "value": "Bir pasta seç" },
     { "key": "kitchen.cabinet.make", "value": "{0} yap" },
+    { "key": "kitchen.cabinet.ask_pick", "value": "Bir pasta seç!" },
+    { "key": "kitchen.cabinet.bake", "value": "Pastayı yap" },
     { "key": "kitchen.counter.step.ingredients", "value": "Malzemeler" },
     { "key": "kitchen.counter.step.mix", "value": "Karıştır" },
     { "key": "kitchen.counter.step.bake", "value": "Fırına koy" },

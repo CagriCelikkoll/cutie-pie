@@ -1085,7 +1085,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &10356571223029620
 RectTransform:
   m_ObjectHideFlags: 0
@@ -1408,7 +1408,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: kitchen.cabinet.ask
+  m_text: kitchen.cabinet.ask_pick
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: f9365dac75f620e4082f9e884756d6a9, type: 2}
   m_sharedMaterial: {fileID: -6403697500570122265, guid: f9365dac75f620e4082f9e884756d6a9, type: 2}
@@ -1489,7 +1489,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 52fbacb38de2ff9459961806124e2aee, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  key: kitchen.cabinet.ask
+  key: kitchen.cabinet.ask_pick
 --- !u!1 &4227951084418235376
 GameObject:
   m_ObjectHideFlags: 0
@@ -3014,7 +3014,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: kitchen.cabinet.pick
+  m_text: kitchen.cabinet.bake
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: f9365dac75f620e4082f9e884756d6a9, type: 2}
   m_sharedMaterial: {fileID: -6403697500570122265, guid: f9365dac75f620e4082f9e884756d6a9, type: 2}
@@ -3095,7 +3095,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 52fbacb38de2ff9459961806124e2aee, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  key: kitchen.cabinet.pick
+  key: kitchen.cabinet.bake
 --- !u!1 &6923339835224465462
 GameObject:
   m_ObjectHideFlags: 0

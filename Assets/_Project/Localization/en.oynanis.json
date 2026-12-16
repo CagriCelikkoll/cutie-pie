@@ -89,6 +89,8 @@
     { "key": "kitchen.cabinet.locked", "value": "Unlocks at level {0}" },
     { "key": "kitchen.cabinet.pick", "value": "Pick a cake" },
     { "key": "kitchen.cabinet.make", "value": "Make {0}" },
+    { "key": "kitchen.cabinet.ask_pick", "value": "Pick a cake!" },
+    { "key": "kitchen.cabinet.bake", "value": "Bake it!" },
     { "key": "kitchen.counter.step.ingredients", "value": "Ingredients" },
     { "key": "kitchen.counter.step.mix", "value": "Mix" },
     { "key": "kitchen.counter.step.bake", "value": "Bake" },

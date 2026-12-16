@@ -16,7 +16,9 @@ namespace CutiePie.UI.Editor
     ///   DesignAreaFitter ile her en-boy oranında ekrana sığar ve ölçeklenir; uzun ekranlarda yanlarda zemin görünür).
     ///   Content'te çizim sırası (arkadan öne): aşçı (kafası kornişin arkasından taşar) → dolap (cam gövde, raflar,
     ///   kaydırılan kartlar) → taban → dantel → aşçının elleri → korniş ("PASTA DOLABI") → konuşma balonu → fırın şeridi (G24,
-    ///   sol üst) → "… yap" butonu. Kartta G24 ile "Dolu" etiketi (FullTag, kapalı kaydedilir) vardır.
+    ///   sol üst) → "Pastayı yap" butonu. Kartta G24 ile "Dolu" etiketi (FullTag, kapalı kaydedilir) vardır.
+    /// G37 (seçim akışı): aşçı balonu "Bir pasta seç!" der; "Pastayı yap" butonu kapalı kaydedilir, panel seçim olunca açar.
+    ///   Var olan prefab'a yalnızca bu kısmı uygulamak için "Cutie Pie/UI/Dolap Seçim Akışını Güncelle" (yerinde günceller).
     ///   G22'nin ilk sürümüyle kurulmuş prefab'da tam ekran "Content" kutusu "Screen" olarak yeniden adlandırılır ve objeler
     ///   yeni Content'e taşınır (yeniden yaratılmaz).
     /// Prefab'lar silinip yeniden yaratılmaz (UIBuilderKit.UpdatePrefabInPlace): fileID'ler korunur; değişiklik yoksa kaydedilmez.
@@ -28,6 +30,7 @@ namespace CutiePie.UI.Editor
     public static class CakeCabinetUIBuilder
     {
         private const string MenuPath = "Cutie Pie/UI/Pasta Dolabı Oluştur";
+        private const string SelectionFlowMenuPath = "Cutie Pie/UI/Dolap Seçim Akışını Güncelle";
         private const string CardPrefabPath = UIBuilderKit.KitchenPrefabFolder + "/CakeCabinetCard.prefab";
         private const string PanelPrefabPath = UIBuilderKit.KitchenPrefabFolder + "/CakeCabinetPanel.prefab";
 
@@ -181,14 +184,101 @@ namespace CutiePie.UI.Editor
         private const float CheckGlyphSize = 22f;
 
         private const string KeyTitle = "kitchen.cabinet.title";
-        private const string KeyAsk = "kitchen.cabinet.ask";
-        private const string KeyPick = "kitchen.cabinet.pick";
+        // G37: aşçı balonu ve buton metni (eski kitchen.cabinet.ask / .pick anahtarları dosyada kalır).
+        private const string KeyAsk = "kitchen.cabinet.ask_pick";
+        private const string KeyBake = "kitchen.cabinet.bake";
 
         [MenuItem(MenuPath)]
         private static void BuildFromMenu()
         {
             BuildPrefabs();
             AssetDatabase.SaveAssets();
+        }
+
+        /// <summary>
+        /// G37: var olan panel prefab'ına yalnızca seçim akışını uygular (balon metni, buton metni, buton kapalı).
+        /// Prefab yeniden kurulmaz; fileID'ler korunur, değişiklik yoksa kaydedilmez.
+        /// </summary>
+        [MenuItem(SelectionFlowMenuPath)]
+        private static void UpdateSelectionFlowFromMenu()
+        {
+            string path = AssetDatabase.LoadAssetAtPath<GameObject>(PanelPrefabPath) != null ? PanelPrefabPath
+                : AssetDatabase.LoadAssetAtPath<GameObject>(LegacyPanelPrefabPath) != null ? LegacyPanelPrefabPath
+                : null;
+            if (path == null)
+            {
+                Debug.LogError($"[CakeCabinetUIBuilder] '{PanelPrefabPath}' yok; önce '{MenuPath}' menüsünü çalıştırın.");
+                return;
+            }
+
+            UIBuilderKit.UpdatePrefabInPlace(path, "CakeCabinetPanel", EnsureSelectionFlow);
+            AssetDatabase.SaveAssets();
+        }
+
+        // Screen/Content altındaki Bubble/Inner/Text ve MakeButton/Inner/Label bulunur; biri yoksa hiçbir şey değişmez.
+        private static bool EnsureSelectionFlow(GameObject root)
+        {
+            Transform screen = UIBuilderKit.FindChild(root.transform, ScreenName);
+            Transform content = screen != null ? UIBuilderKit.FindChild(screen, ContentName) : null;
+            TMP_Text bubbleText = FindText(content, "Bubble", "Inner", "Text");
+            Transform make = content != null ? UIBuilderKit.FindChild(content, "MakeButton") : null;
+            TMP_Text makeLabel = FindText(make, "Inner", "Label");
+            if (bubbleText == null || makeLabel == null)
+            {
+                Debug.LogError("[CakeCabinetUIBuilder] Panelde Screen/Content/Bubble/Inner/Text ya da MakeButton/Inner/Label yok; " +
+                               $"önce '{MenuPath}' menüsünü çalıştırın. Prefab değiştirilmedi.");
+                return false;
+            }
+
+            bool changed = false;
+            ApplySelectionFlow(bubbleText, make.gameObject, makeLabel, ref changed);
+            return changed;
+        }
+
+        // Balon "Bir pasta seç!", buton "Pastayı yap" ve kapalı (panel seçim olunca açar).
+        private static void ApplySelectionFlow(TMP_Text bubbleText, GameObject makeButton, TMP_Text makeLabel, ref bool changed)
+        {
+            EnsureTextKey(bubbleText, KeyAsk, ref changed);
+            EnsureTextKey(makeLabel, KeyBake, ref changed);
+            UIBuilderKit.EnsureActive(makeButton, false, ref changed);
+        }
+
+        private static TMP_Text FindText(Transform from, params string[] path)
+        {
+            Transform current = from;
+            foreach (string name in path)
+            {
+                if (current == null)
+                {
+                    return null;
+                }
+
+                current = UIBuilderKit.FindChild(current, name);
+            }
+
+            return current != null ? current.GetComponent<TMP_Text>() : null;
+        }
+
+        // Var olan metnin LocalizedText anahtarını (ve editörde görünen yer tutucu metni) değiştirir.
+        private static void EnsureTextKey(TMP_Text text, string key, ref bool changed)
+        {
+            LocalizedText localized = text.GetComponent<LocalizedText>();
+            if (localized == null)
+            {
+                Debug.LogError($"[CakeCabinetUIBuilder] '{text.name}' metninde LocalizedText yok; '{key}' anahtarı yazılamadı.", text);
+                return;
+            }
+
+            var so = new SerializedObject(localized);
+            SerializedProperty prop = so.FindProperty("key");
+            if (prop != null && prop.stringValue != key)
+            {
+                prop.stringValue = key;
+                so.ApplyModifiedPropertiesWithoutUndo();
+                changed = true;
+            }
+
+            UIBuilderKit.SetIfDifferent(ref changed, text.text, key, v => text.text = v);
         }
 
         /// <summary>Kart ve panel prefab'larını yerinde günceller (yoksa oluşturur); panel prefab asset'ini döndürür.</summary>
@@ -481,9 +571,10 @@ namespace CutiePie.UI.Editor
 
             EnsureArtPiece(content, "Base", BasePosition, BaseSize, CizimArt.Kitchen("dolap/taban"), ref changed);
             EnsureArtPiece(content, "Lace", LacePosition, LaceSize, CizimArt.Kitchen("dolap/dantel"), ref changed);
-            EnsureBubble(content, s, rounded, circle, ref changed);
+            TMP_Text bubbleText = EnsureBubble(content, s, rounded, circle, ref changed);
             CabinetOvenStrip strip = EnsureOvenStrip(content, s, rounded, ref changed);
             (Button make, LocalizedText makeLabel) = EnsureMakeButton(content, s, rounded, ref changed);
+            ApplySelectionFlow(bubbleText, make.gameObject, makeLabel.GetComponent<TMP_Text>(), ref changed);
 
             // Aşçı dolabın, eller kornişin arkasında çizilir.
             EnsureSiblingOrder(content, ref changed, ContentChildren);
@@ -679,7 +770,7 @@ namespace CutiePie.UI.Editor
             CizimArt.EnsureBox(inner.parent, CizimArt.Kitchen("dolap/kornis"), false, CorniceSize, ref changed);
         }
 
-        private static void EnsureBubble(RectTransform content, CakeCabinetSettings s, Sprite rounded, Sprite circle,
+        private static TMP_Text EnsureBubble(RectTransform content, CakeCabinetSettings s, Sprite rounded, Sprite circle,
             ref bool changed)
         {
             RectTransform inner = EnsureBorderedBox(content, "Bubble", BubblePosition, BubbleSize, BubbleBorder, rounded,
@@ -694,7 +785,7 @@ namespace CutiePie.UI.Editor
             UseSimpleDrawing(tailSmall, ref changed);
 
             Vector2 textSize = BubbleSize - Vector2.one * (BubbleBorder * 2f) - new Vector2(30f, 10f);
-            UIBuilderKit.EnsureText(inner, "Text", KeyAsk, Vector2.zero, textSize, BubbleFontSize, s.textColor,
+            return UIBuilderKit.EnsureText(inner, "Text", KeyAsk, Vector2.zero, textSize, BubbleFontSize, s.textColor,
                 TextAlignmentOptions.Center, ref changed);
         }
 
@@ -758,7 +849,7 @@ namespace CutiePie.UI.Editor
 
                 Button button = UIBuilderKit.AddButton(created.gameObject, innerImage);
                 button.interactable = false;
-                UIBuilderKit.CreateText(innerTf, "Label", KeyPick, Vector2.zero, labelSize, MakeFontSize, s.buttonTextColor,
+                UIBuilderKit.CreateText(innerTf, "Label", KeyBake, Vector2.zero, labelSize, MakeFontSize, s.buttonTextColor,
                     TextAlignmentOptions.Center);
                 return created;
             }, ref changed);
