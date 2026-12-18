@@ -12,6 +12,8 @@ namespace CutiePie.Salon
     /// Kilitli masa geliştirmeyle açılınca kısa bir "açılma" animasyonu oynar (gövde büyüyüp küçülür, parıltı söner).
     /// Görünüm: SalonSettings'te masa görselleri varsa sırasına göre renkli masa + sandalye, boşken vazo, kirliyken kirli
     /// tabak, teslimde tepsi yerine servis çizimleri, kilitliyken kilitli masa; yoksa duruma göre renkli kutu.
+    /// Sıralama: masanın tüm parçaları ön kenarının y'sine göre derinlik sırası alır (SalonSortOrder.Depth);
+    /// aynı y'de sandalye → oturan müşteri → masa → masa üstü → tepsi → parıltı.
     /// </summary>
     public class Table : MonoBehaviour, IDropTarget, IPointerClickHandler
     {
@@ -65,6 +67,12 @@ namespace CutiePie.Salon
         /// <summary>Tepsinin bırakılacağı nokta: masanın merkezi (üstündeki müşteri de snapDistance içinde kalır).</summary>
         public Vector3 SnapPoint => transform.position;
 
+        /// <summary>Masa görselinin ön (alt) kenarının dünya y'si; derinlik sırası buna göre hesaplanır.</summary>
+        public float FrontY => transform.position.y + (settings != null ? settings.tableVisualBottomY : 0f);
+
+        /// <summary>Bu masanın y adımında verilen ofsetin sırası (SalonSortOrder.Depth* ofsetleri).</summary>
+        public int DepthOrder(int layer) => SalonSortOrder.Depth(FrontY, layer);
+
         /// <summary>Durum her değiştiğinde tetiklenir.</summary>
         public event Action<Table> StateChanged;
 
@@ -79,6 +87,7 @@ namespace CutiePie.Salon
             settings = salonSettings;
             delivery = orderDelivery;
             Occupant = null;
+            ApplyDepthOrder();
             ClearServedTray();
             StopSparkle();
             StopUnlock();
@@ -280,7 +289,7 @@ namespace CutiePie.Salon
 
             // Görselli masada tepsi masanın üst yüzeyine oturur; yer tutucu kutuda merkezde kalır.
             Vector2 offset = HasArt ? settings.trayOnTableOffset : Vector2.zero;
-            tray.PlaceOnTable(transform, settings != null ? settings.trayOnTableScale : 1f, SalonSortOrder.TrayOnTable, offset);
+            tray.PlaceOnTable(transform, settings != null ? settings.trayOnTableScale : 1f, DepthOrder(SalonSortOrder.DepthTrayOnTable), offset);
 
             if (TryShowServed(tray))
             {
@@ -516,6 +525,27 @@ namespace CutiePie.Salon
 
             ShowItem(vase, settings.tableVaseSprite, settings.tableVaseOffset, State == TableState.Empty);
             ShowItem(dirtyOverlay, settings.tableDirtyOverlaySprite, settings.tableDirtyOffset, State == TableState.Dirty);
+        }
+
+        // Masa yerinden oynamadığı için sıra kurulumda bir kez atanır (prefab'taki varsayılanların yerine).
+        private void ApplyDepthOrder()
+        {
+            SetDepth(chair, SalonSortOrder.DepthChair);
+            SetDepth(body, SalonSortOrder.DepthTable);
+            SetDepth(lockVisual != null ? lockVisual.GetComponent<SpriteRenderer>() : null, SalonSortOrder.DepthTableLock);
+            SetDepth(vase, SalonSortOrder.DepthTableItem);
+            SetDepth(dirtyOverlay, SalonSortOrder.DepthTableItem);
+            SetDepth(servedPlate, SalonSortOrder.DepthTableItem);
+            SetDepth(servedDrink, SalonSortOrder.DepthTableItemFront);
+            SetDepth(sparkle, SalonSortOrder.DepthTableSparkle);
+        }
+
+        private void SetDepth(SpriteRenderer target, int layer)
+        {
+            if (target != null)
+            {
+                target.sortingOrder = DepthOrder(layer);
+            }
         }
 
         private void FitToTable(SpriteRenderer target, Sprite sprite, Color color, Sprite scaleReference)

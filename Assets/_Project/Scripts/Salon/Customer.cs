@@ -27,7 +27,8 @@ namespace CutiePie.Salon
     /// Round bitince (GameEvents.RoundEnded) olduğu yerde donar: yürümez, sabrı akmaz, dokunma yok sayılır.
     /// Görünüm: SalonSettings.customerLooks'tan rastgele bir karakter; sabra göre normal → sabırsız → kızgın, yerken mutlu.
     /// Karakter yoksa CustomerTypeData.sprite ya da tipin yer tutucu rengi.
-    /// Sıralama: yürürken masaların önünde, otururken ve yerken kendi masasının arkasında çizilir.
+    /// Sıralama (SalonSortOrder.Depth): yürürken her karede ayak y'sine göre (aşağıdaki önde; masanın önünden geçerken önde,
+    /// arkasından geçerken arkada), otururken ve yerken kendi masasının sandalyesiyle masası arasında çizilir.
     /// Yürürken iki kareli tam boy çizim oynar (walkFramesPerSecond), oturunca büst görseline dönülür.
     /// Sabrı bitip giderken üzgün yürüme kareleri (CustomerLook.sadWalk1/2) oynar; yoksa normal yürüme kareleri.
     /// </summary>
@@ -82,6 +83,7 @@ namespace CutiePie.Salon
             name = $"Customer_{id}";
 
             ApplyAppearance();
+            ApplySortOrder();
             if (body != null)
             {
                 bodyBasePosition = body.transform.localPosition;
@@ -137,6 +139,10 @@ namespace CutiePie.Salon
                     {
                         Sit();
                     }
+                    else
+                    {
+                        ApplySortOrder();
+                    }
 
                     break;
 
@@ -173,6 +179,10 @@ namespace CutiePie.Salon
                     if (MoveTowards(exitPosition))
                     {
                         Destroy(gameObject);
+                    }
+                    else
+                    {
+                        ApplySortOrder();
                     }
 
                     break;
@@ -346,16 +356,24 @@ namespace CutiePie.Salon
         /// <summary>Müşteriye karakter görseli verildi mi? (Tüm tipler için ortak; CustomerTypeData.sprite'tan önce gelir.)</summary>
         private bool HasMoodArt => look != null;
 
-        // Yürüyen müşteri masaların önünde, oturan masasının arkasında (yalnızca görselli müşteri).
+        // Derinlik sırası: otururken/yerken masasının y adımında sandalyeyle masa arasında; yürürken ayak y'sine göre.
+        // Oturan müşterinin ayağı masanın ön kenarına denk gelir; masanın sırası kullanılır ki oturunca sıçrama olmasın.
         private void ApplySortOrder()
         {
-            if (body == null || !HasMoodArt)
+            if (body == null)
             {
                 return;
             }
 
             bool atTable = State == CustomerState.Seated || State == CustomerState.Eating;
-            body.sortingOrder = atTable ? SalonSortOrder.CustomerSeated : SalonSortOrder.CustomerWalking(Id);
+            if (atTable && Table != null)
+            {
+                body.sortingOrder = Table.DepthOrder(SalonSortOrder.DepthCustomerSeated);
+                return;
+            }
+
+            float footY = transform.position.y + (settings != null ? settings.customerVisualBottomY : 0f);
+            body.sortingOrder = SalonSortOrder.Depth(footY, SalonSortOrder.CustomerWalkingLayer(Id));
         }
 
         // İki kareli yürüme: yalnızca gövde görseli değişir, müşterinin konumu ve yürüme süresi değişmez.
@@ -441,7 +459,6 @@ namespace CutiePie.Salon
         {
             Vector2 size = settings.customerVisualSize;
             SpriteFitter.GetOrAdd(body).Configure(size, new Vector2(0f, settings.customerVisualBottomY + size.y * 0.5f), FitAlignment.Bottom);
-            ApplySortOrder();
 
             if (patienceBar != null)
             {
