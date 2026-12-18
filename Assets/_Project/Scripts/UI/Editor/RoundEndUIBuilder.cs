@@ -1,4 +1,5 @@
 using CutiePie.Core;
+using CutiePie.Core.Data;
 using CutiePie.Core.Localization;
 using TMPro;
 using UnityEditor;
@@ -69,6 +70,31 @@ namespace CutiePie.UI.Editor
         private const float ScreenMargin = 16f;
         private static float LowStockY =>
             (StatRowY[StatRowY.Length - 1] - StatRowSize.y * 0.5f + ButtonRowY[0] + PrimaryButtonSize.y * 0.5f) * 0.5f;
+
+        // G35 rekor rozeti: yıldız satırının sağındaki boş yerde, eğik etiket. Kartı uzatmaz; "En iyi" satırı aynı yeri kullanır
+        // (ikisi aynı anda görünmez). Yıldızların sağ kenarı x = 235, kartın iç kenarı x = 560.
+        private const string RecordMenuPath = "Cutie Pie/UI/Round Sonu Rekor Rozetini Kur";
+        private const string KeyNewRecord = "round_end.new_record";
+        private const string KeyPreviousRecord = "round_end.previous_record";
+        private const string KeyBestScore = "round_end.best_score";
+        private static readonly Vector2 RecordSlotPosition = new Vector2(400f, StarsY);
+        private static readonly Vector2 RecordBadgeSize = new Vector2(280f, 124f);
+        private const float RecordBadgeAngle = -6f;
+        private const float RecordBorderWidth = 6f;
+        private const float RecordGlowPadding = 14f;
+        private static readonly Vector2 RecordTitlePosition = new Vector2(0f, 22f);
+        private static readonly Vector2 RecordTitleSize = new Vector2(240f, 56f);
+        private const float RecordTitleFontSize = 40f;
+        private static readonly Vector2 RecordDetailPosition = new Vector2(0f, -30f);
+        private static readonly Vector2 RecordDetailSize = new Vector2(256f, 40f);
+        private const float RecordDetailFontSize = 26f;
+        private const float RecordSparkleSize = 40f;
+        private static readonly Vector2 RecordSparkleOffset = new Vector2(128f, 54f);
+        private static readonly Vector2 BestScoreSize = new Vector2(280f, 60f);
+        private const float BestScoreFontSize = 30f;
+
+        // Editör testi: oyun modunda round sonu panelini sahte sonuçla açar (RoundEnded yayınlanmaz, kayıt değişmez).
+        private const string PreviewMenuRoot = "Cutie Pie/UI/Test/Rekor Önizle/";
 
         [MenuItem(MenuPath)]
         private static void Build()
@@ -160,6 +186,7 @@ namespace CutiePie.UI.Editor
 
                 // Baştan kurulumda da stok uyarısı parçaları eklenir (yerinde güncelleme menüsüyle aynı kod).
                 EnsureLowStockParts(root, settings, rounded);
+                EnsureRecordParts(root, settings, rounded, star);
 
                 // Prefab içerik kapalı kaydedilir; panel Awake'te de kendini gizler.
                 content.gameObject.SetActive(false);
@@ -231,6 +258,193 @@ namespace CutiePie.UI.Editor
             UIBuilderKit.EnsureFloat(so, "screenMargin", ScreenMargin, ref changed);
             so.ApplyModifiedPropertiesWithoutUndo();
             return changed;
+        }
+
+        // ------------------------------------------------------------------ Rekor rozeti (yerinde)
+
+        /// <summary>
+        /// Var olan RoundEndPanel prefab'ını baştan kurmadan yalnızca rekor parçalarını ekler/eşitler ("Yeni rekor!" rozeti,
+        /// "En iyi" satırı, referanslar). Mevcut nesneler ve bağlantıları değişmez; değişiklik yoksa prefab kaydedilmez.
+        /// </summary>
+        [MenuItem(RecordMenuPath)]
+        private static void BuildRecordInPlace()
+        {
+            if (AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath) == null)
+            {
+                EditorUtility.DisplayDialog("Round Sonu Rekor Rozeti",
+                    "RoundEndPanel prefab'ı yok; önce 'Cutie Pie/UI/Round Sonu Panelini Kur' menüsünü çalıştırın.", "Tamam");
+                return;
+            }
+
+            RoundEndSettings settings = UIBuilderKit.GetOrCreateSettings();
+            Sprite rounded = UIBuilderKit.GetOrCreateRoundedSprite();
+            Sprite star = UIBuilderKit.GetOrCreateStarSprite();
+            UIBuilderKit.UpdatePrefabInPlace(PrefabPath, "RoundEndPanel", root => EnsureRecordParts(root, settings, rounded, star));
+        }
+
+        // Content/Card/Inner altına rozeti ve "En iyi" satırını ekler (Inner'ın son çocukları: diğer her şeyin üstünde çizilir).
+        // Renk ve font yalnızca ilk eklenişte verilir; yerleşim ve referanslar her seferinde eşitlenir.
+        private static bool EnsureRecordParts(GameObject root, RoundEndSettings settings, Sprite rounded, Sprite star)
+        {
+            RoundEndPanel panel = root.GetComponent<RoundEndPanel>();
+            Transform content = UIBuilderKit.FindChild(root.transform, "Content");
+            var card = content != null ? UIBuilderKit.FindChild(content, "Card") as RectTransform : null;
+            var inner = card != null ? UIBuilderKit.FindChild(card, "Inner") as RectTransform : null;
+            if (panel == null || inner == null)
+            {
+                Debug.LogError("[RoundEndUIBuilder] RoundEndPanel / Content / Card / Inner bulunamadı; rekor rozeti eklenmedi.", root);
+                return false;
+            }
+
+            bool changed = false;
+
+            // Rozet kökünde görsel yok; ölçeği (zıplama/nabız) RoundEndPanel sürer, prefab'da 1'dir.
+            RectTransform badge = UIBuilderKit.EnsureRectChild(inner, "RecordBadge", RecordSlotPosition, RecordBadgeSize, ref changed);
+            EnsureRotation(badge, RecordBadgeAngle, ref changed);
+            UIBuilderKit.EnsureScale(badge, Vector3.one, ref changed);
+
+            Image glow = EnsureStretchedImage(badge, "Glow", -RecordGlowPadding, rounded, settings.recordGlowColor, ref changed);
+            EnsureStretchedImage(badge, "Border", 0f, rounded, settings.recordBorderColor, ref changed);
+            EnsureStretchedImage(badge, "Fill", RecordBorderWidth, rounded, settings.recordBadgeColor, ref changed);
+
+            UIBuilderKit.EnsureText(badge, "Title", KeyNewRecord, RecordTitlePosition, RecordTitleSize, RecordTitleFontSize,
+                settings.recordTitleColor, TextAlignmentOptions.Center, ref changed);
+            TMP_Text detail = UIBuilderKit.EnsureText(badge, "Detail", KeyPreviousRecord, RecordDetailPosition, RecordDetailSize,
+                RecordDetailFontSize, settings.recordDetailColor, TextAlignmentOptions.Center, ref changed);
+
+            Image sparkleLeft = UIBuilderKit.EnsureIcon(badge, "SparkleLeft",
+                new Vector2(-RecordSparkleOffset.x, RecordSparkleOffset.y), RecordSparkleSize, star, settings.recordBorderColor,
+                ref changed);
+            Image sparkleRight = UIBuilderKit.EnsureIcon(badge, "SparkleRight", RecordSparkleOffset, RecordSparkleSize, star,
+                settings.recordBorderColor, ref changed);
+            UIBuilderKit.EnsureActive(badge.gameObject, false, ref changed);
+
+            RectTransform bestRow = UIBuilderKit.EnsureRectChild(inner, "BestScoreRow", RecordSlotPosition, BestScoreSize, ref changed);
+            TMP_Text bestText = UIBuilderKit.EnsureText(bestRow, "Text", KeyBestScore, Vector2.zero, BestScoreSize, BestScoreFontSize,
+                settings.bestScoreTextColor, TextAlignmentOptions.Center, ref changed, false);
+            UIBuilderKit.EnsureActive(bestRow.gameObject, false, ref changed);
+
+            var so = new SerializedObject(panel);
+            UIBuilderKit.EnsureReference(so, "recordBadge", badge, ref changed);
+            UIBuilderKit.EnsureReference(so, "recordDetailText", detail.GetComponent<LocalizedText>(), ref changed);
+            UIBuilderKit.EnsureReference(so, "recordGlow", glow, ref changed);
+            EnsureReferenceArray(so, "recordSparkles", new Object[] { sparkleLeft.rectTransform, sparkleRight.rectTransform },
+                ref changed);
+            UIBuilderKit.EnsureReference(so, "bestScoreRow", bestRow.gameObject, ref changed);
+            UIBuilderKit.EnsureReference(so, "bestScoreText", bestText.GetComponent<LocalizedText>(), ref changed);
+            so.ApplyModifiedPropertiesWithoutUndo();
+            return changed;
+        }
+
+        // Üst kutuya yayılan (inset < 0: dışarı taşan), tıklama almayan dilimli görsel.
+        private static Image EnsureStretchedImage(Transform parent, string name, float inset, Sprite sprite, Color color,
+            ref bool changed)
+        {
+            // EnsureStretchedChild inset'i 0'a çektiği için kullanılmaz (her çalıştırmada değişiklik sayılırdı).
+            RectTransform tf = UIBuilderKit.EnsureChild(parent, name, () => UIBuilderKit.CreateStretched(parent, name), ref changed);
+            UIBuilderKit.EnsureStretchedRect(tf, inset, ref changed);
+            Image image = tf.GetComponent<Image>();
+            if (image == null)
+            {
+                image = UIBuilderKit.AddSlicedImage(tf.gameObject, sprite, color);
+                image.raycastTarget = false;
+                changed = true;
+            }
+
+            return image;
+        }
+
+        private static void EnsureRotation(Transform tf, float angle, ref bool changed)
+        {
+            Quaternion rotation = Quaternion.Euler(0f, 0f, angle);
+            if (Quaternion.Angle(tf.localRotation, rotation) > 0.01f)
+            {
+                tf.localRotation = rotation;
+                changed = true;
+            }
+        }
+
+        private static void EnsureReferenceArray(SerializedObject so, string property, Object[] values, ref bool changed)
+        {
+            SerializedProperty prop = so.FindProperty(property);
+            if (prop == null || !prop.isArray)
+            {
+                Debug.LogError($"[RoundEndUIBuilder] {so.targetObject.GetType().Name}.{property} dizisi bulunamadı.", so.targetObject);
+                return;
+            }
+
+            if (prop.arraySize != values.Length)
+            {
+                prop.arraySize = values.Length;
+                changed = true;
+            }
+
+            for (int i = 0; i < values.Length; i++)
+            {
+                SerializedProperty element = prop.GetArrayElementAtIndex(i);
+                if (element.objectReferenceValue != values[i])
+                {
+                    element.objectReferenceValue = values[i];
+                    changed = true;
+                }
+            }
+        }
+
+        // ------------------------------------------------------------------ Rekor önizleme (editör testi)
+        // Oyun modunda, Salon açıkken panel sahte sonuçla açılır. RoundEnded yayınlanmaz: SaveSystem kaydetmez, ProgressService
+        // rekoru değişmez, altın eklenmez; 2x reklam butonu gizlidir. Arkadaki round durmaz; en temizi round bittikten sonra denemek.
+
+        [MenuItem(PreviewMenuRoot + "Skor ve yıldız rekoru")]
+        private static void PreviewScoreRecord() => Preview(new RoundResult
+        {
+            goldEarned = 1250, tipsEarned = 180, highestCombo = 6, stars = 3, completed = true,
+            hadPreviousRecord = true, previousBestScore = 840, previousBestStars = 2, isNewBestScore = true, isNewBestStars = true,
+        });
+
+        [MenuItem(PreviewMenuRoot + "Sadece yıldız rekoru")]
+        private static void PreviewStarRecord() => Preview(new RoundResult
+        {
+            goldEarned = 900, tipsEarned = 120, highestCombo = 4, stars = 2, completed = true,
+            hadPreviousRecord = true, previousBestScore = 1500, previousBestStars = 1, isNewBestStars = true,
+        });
+
+        [MenuItem(PreviewMenuRoot + "Erken bitti + skor rekoru")]
+        private static void PreviewEarlyScoreRecord() => Preview(new RoundResult
+        {
+            goldEarned = 99999, tipsEarned = 12345, highestCombo = 12, stars = 1, misses = 3, completed = false,
+            hadPreviousRecord = true, previousBestScore = 88888, previousBestStars = 3, isNewBestScore = true,
+        });
+
+        [MenuItem(PreviewMenuRoot + "Rekor yok (En iyi satırı)")]
+        private static void PreviewNoRecord() => Preview(new RoundResult
+        {
+            goldEarned = 700, tipsEarned = 90, highestCombo = 3, stars = 2, completed = true,
+            hadPreviousRecord = true, previousBestScore = 1500, previousBestStars = 3,
+        });
+
+        [MenuItem(PreviewMenuRoot + "İlk oyun (hiçbiri)")]
+        private static void PreviewFirstPlay() => Preview(new RoundResult
+        {
+            goldEarned = 600, tipsEarned = 60, highestCombo = 2, stars = 1, completed = true,
+        });
+
+        [MenuItem(PreviewMenuRoot + "Skor ve yıldız rekoru", true)]
+        [MenuItem(PreviewMenuRoot + "Sadece yıldız rekoru", true)]
+        [MenuItem(PreviewMenuRoot + "Erken bitti + skor rekoru", true)]
+        [MenuItem(PreviewMenuRoot + "Rekor yok (En iyi satırı)", true)]
+        [MenuItem(PreviewMenuRoot + "İlk oyun (hiçbiri)", true)]
+        private static bool CanPreview() => EditorApplication.isPlaying;
+
+        private static void Preview(RoundResult fake)
+        {
+            RoundEndPanel panel = Object.FindObjectOfType<RoundEndPanel>();
+            if (panel == null)
+            {
+                Debug.LogWarning("[RoundEndUIBuilder] Oyun modunda RoundEndPanel bulunamadı; Salon sahnesinde deneyin.");
+                return;
+            }
+
+            panel.PreviewResult(fake);
         }
 
         private static StarRow CreateStars(Transform card, Sprite star, RoundEndSettings settings)

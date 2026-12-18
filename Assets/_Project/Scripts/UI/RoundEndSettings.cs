@@ -64,6 +64,50 @@ namespace CutiePie.UI
         [Tooltip("Nabız animasyonunun saniyedeki atım sayısı (gerçek zamanlı).")]
         [Min(0f)] public float kitchenPulseFrequency = 1.2f;
 
+        [Header("Rekor rozeti")]
+        [Tooltip("Rozetin pembe zemini (builder prefab'ı kurarken kullanır).")]
+        public Color recordBadgeColor = new Color(1f, 0.62f, 0.74f, 1f);
+
+        [Tooltip("Rozetin altın kenarı ve köşe yıldızları (builder prefab'ı kurarken kullanır).")]
+        public Color recordBorderColor = new Color(1f, 0.8f, 0.3f, 1f);
+
+        [Tooltip("\"Yeni rekor!\" yazısının rengi.")]
+        public Color recordTitleColor = Color.white;
+
+        [Tooltip("Rozetin alt satırının (önceki rekor / yıldız rekoru) rengi.")]
+        public Color recordDetailColor = new Color(0.5f, 0.2f, 0.3f, 1f);
+
+        [Tooltip("Rozetin arkasındaki parlamanın rengi; saydamlığı aşağıdaki aralıkta dalgalanır.")]
+        public Color recordGlowColor = new Color(1f, 0.86f, 0.4f, 1f);
+
+        [Tooltip("Parlamanın en düşük saydamlığı.")]
+        [Range(0f, 1f)] public float recordGlowAlphaMin = 0.2f;
+
+        [Tooltip("Parlamanın en yüksek saydamlığı.")]
+        [Range(0f, 1f)] public float recordGlowAlphaMax = 0.65f;
+
+        [Tooltip("Yıldızlar dolduktan sonra rozetin zıplayarak çıkma süresi.")]
+        [Min(0.01f)] public float recordPopDuration = 0.45f;
+
+        [Tooltip("Zıplama boyunca rozet ölçeği (yatay: 0-1 arası ilerleme). 0'dan başlayıp 1'de bitmeli.")]
+        public AnimationCurve recordPopCurve = new AnimationCurve(
+            new Keyframe(0f, 0f), new Keyframe(0.6f, 1.15f), new Keyframe(1f, 1f));
+
+        [Tooltip("Zıplamadan sonra rozetin hafif büyüyüp küçülmesinde ulaşılan en büyük ölçek (1: animasyon yok).")]
+        [Min(1f)] public float recordPulseScale = 1.05f;
+
+        [Tooltip("Rozet nabzının ve parlamanın saniyedeki atım sayısı (gerçek zamanlı).")]
+        [Min(0f)] public float recordPulseFrequency = 0.9f;
+
+        [Tooltip("Köşe yıldızlarının dönme hızı (derece/saniye).")]
+        public float recordSparkleSpinSpeed = 90f;
+
+        [Tooltip("Köşe yıldızlarının pırıltıda küçüldüğü ölçek (1: pırıltı yok).")]
+        [Range(0f, 1f)] public float recordSparkleMinScale = 0.7f;
+
+        [Tooltip("Rekor kırılmadığında görünen \"En iyi\" satırının rengi.")]
+        public Color bestScoreTextColor = new Color(0.42f, 0.27f, 0.32f, 0.75f);
+
         [Header("Geliştirme mağazası")]
         [Tooltip("Her geliştirme kartının zemini.")]
         public Color upgradeCardColor = new Color(1f, 0.91f, 0.86f, 1f);
