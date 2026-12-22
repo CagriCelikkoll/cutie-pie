@@ -188,10 +188,12 @@ namespace CutiePie.UI.Editor
 
         // Fırın şeridinin hedefi şeridin görünen kutusudur (fırın boşken kapalı): o zaman son balon vurgusuz, boş-şerit
         // metniyle gösterilir.
+        // G37: seçim yokken "Pastayı yap" butonu gizlidir; 2. balon önce kartlara bakar (ok ilk görünen hedefe), buton
+        // görünürse o da ayrı delik alır. Katman gizli hedefleri zaten atlar.
         private static StepDef[] CabinetSteps(Object cards, Object makeButton, Object ovenStripBox) => new[]
         {
             new StepDef("tutorial.cabinet.1", Targets(cards)),
-            new StepDef("tutorial.cabinet.2", Targets(makeButton)),
+            new StepDef("tutorial.cabinet.2", Targets(cards, makeButton)),
             new StepDef("tutorial.cabinet.3", Targets(ovenStripBox), emptyKey: "tutorial.cabinet.3_empty"),
         };
 
@@ -205,6 +207,22 @@ namespace CutiePie.UI.Editor
 
         private static Object[] Targets(Object target) =>
             target != null ? new[] { (Object)ToTransform(target) } : Array.Empty<Object>();
+
+        // Birden çok hedef (sıra önemli: ok ilk görünen hedefe bakar); boş olanlar atlanır.
+        private static Object[] Targets(Object first, Object second)
+        {
+            var list = new List<Object>(2);
+            foreach (Object target in new[] { first, second })
+            {
+                Transform tf = target != null ? ToTransform(target) : null;
+                if (tf != null)
+                {
+                    list.Add(tf);
+                }
+            }
+
+            return list.ToArray();
+        }
 
         private static Transform ToTransform(Object target) =>
             target is Component component ? component.transform : target is GameObject go ? go.transform : null;

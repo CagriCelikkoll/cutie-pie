@@ -11,8 +11,10 @@ namespace CutiePie.UI
 {
     /// <summary>
     /// Mutfağın giriş ekranı: Pasta Dolabı (G22). Kendi Canvas'ı olan prefab'dır (Prefabs/UI/Kitchen/CakeCabinetPanel.prefab).
-    /// Kafede satılan tatlıları ve her birinden salonda kalan dilimi gösterir; oyuncu bir tatlı seçip "… yap"a basınca
+    /// Kafede satılan tatlıları ve her birinden salonda kalan dilimi gösterir; oyuncu bir tatlı seçip "Pastayı yap"a basınca
     /// RecipeChosen(tarif id'si) yayınlanır (tezgâh ekranına geçişi dinleyen taraf yapar).
+    /// G37: karta dokunmak yalnızca seçer. Seçim yokken "Pastayı yap" butonu gizlidir (aşçı balonu "Bir pasta seç!" der);
+    /// seçim olunca görünür.
     /// Tarifler varsayılan olarak GameConfig.kitchen.recipes'ten gelir (SetRecipes ile değiştirilebilir).
     /// Stok yalnızca GameManager.Instance.Stock'tan okunur; kartlar GameEvents.StockChanged ile canlı güncellenir.
     /// Kilit bilgisi projede henüz yoktur: LockLevelProvider atanmazsa tüm tarifler açık sayılır.
@@ -21,16 +23,15 @@ namespace CutiePie.UI
     ///   CollectHandler ile toplar (varsayılan: DirectOvenCollectHandler, dilimler doğrudan stoğa; G25: bağlayan taraf
     ///   DecorateAndSliceCollectHandler takar, süsleme/dilimleme ekranı araya girer).
     /// - Dolap kapasitesi: stok + fırındaki o üründen gelecek dilim ≥ kapasite (Core: StockManager.GetCapacity) ise
-    ///   kartta "Dolu" etiketi görünür ve seçiliyse "… yap" butonu pasif olup "Dolap dolu" yazar.
+    ///   kartta "Dolu" etiketi görünür ve seçiliyse "Pastayı yap" butonu görünür kalır ama pasif olup "Dolap dolu" yazar.
     /// Fırın durumu GameManager.Instance.Ovens'tan okunur; OvenReady / BatchCollected / BakeStarted / StockChanged ile ve
     /// olaysız değişimler (test aracıyla sıfırlama, saat) için her karede hafif bir kontrolle güncellenir.
-    /// G34: dolap ilk kez görününce prefab içindeki ScreenTutorial (kartlar → yap butonu → fırın şeridi; şerit boşsa son balon
+    /// G34: dolap ilk kez görününce prefab içindeki ScreenTutorial (kartlar → kartlar + yap butonu (gizliyse atlanır) → fırın şeridi; şerit boşsa son balon
     /// vurgusuz) bir kez gösterilir. Delikler Mutfak üst barına değmez; rehber açıkken aşçının kendi balonu gizlenir.
     /// </summary>
     public class CakeCabinetPanel : MonoBehaviour
     {
-        private const string KeyPick = "kitchen.cabinet.pick";
-        private const string KeyMake = "kitchen.cabinet.make";
+        private const string KeyBake = "kitchen.cabinet.bake";
         private const string KeyFull = "kitchen.cabinet.full";
 
         [SerializeField] private CakeCabinetSettings settings;
@@ -67,7 +68,7 @@ namespace CutiePie.UI
         // Balonu rehber mi gizledi? Yalnızca kendi gizlediğini geri açar.
         private bool bubbleHiddenByTutorial;
 
-        /// <summary>"… yap"a basıldı: seçilen tarifin id'si.</summary>
+        /// <summary>"Pastayı yap"a basıldı: seçilen tarifin id'si.</summary>
         public event Action<string> RecipeChosen;
 
         private readonly List<CakeCabinetCard> cards = new List<CakeCabinetCard>();
@@ -489,30 +490,24 @@ namespace CutiePie.UI
             UpdateMakeButton();
         }
 
+        // Seçim yoksa buton gizli; seçim varsa "Pastayı yap", dolap doluysa görünür ama pasif "Dolap dolu".
         private void UpdateMakeButton()
         {
             bool hasSelection = selected != null && selected.Recipe != null;
             bool full = hasSelection && selected.IsFull;
+            if (makeButton != null && makeButton.gameObject.activeSelf != hasSelection)
+            {
+                makeButton.gameObject.SetActive(hasSelection);
+            }
+
             KitchenUIUtil.SetInteractable(makeButton, hasSelection && !full);
 
-            if (makeLabel == null)
+            if (makeLabel == null || !hasSelection)
             {
                 return;
             }
 
-            if (full)
-            {
-                makeLabel.SetKey(KeyFull);
-            }
-            else if (hasSelection)
-            {
-                // Ad, metin her yenilendiğinde (dil değişimi dahil) güncel dilden çözülür.
-                makeLabel.SetKey(KeyMake, new LocalizedKeyArg(selected.Recipe.nameKey));
-            }
-            else
-            {
-                makeLabel.SetKey(KeyPick);
-            }
+            makeLabel.SetKey(full ? KeyFull : KeyBake);
         }
 
         private void HandleMakeClicked()
@@ -566,23 +561,6 @@ namespace CutiePie.UI
             if (cardsBuilt)
             {
                 RefreshFullState();
-            }
-        }
-
-        /// <summary>
-        /// Biçim argümanı olarak yerelleştirilmiş metin: string.Format her çağrıldığında anahtarı güncel dilden çözer.
-        /// Böylece LocalizedText dil değişince yenilendiğinde "{0} yap" içindeki tarif adı da yeni dilde yazılır.
-        /// </summary>
-        private sealed class LocalizedKeyArg
-        {
-            private readonly string key;
-
-            public LocalizedKeyArg(string key) => this.key = key;
-
-            public override string ToString()
-            {
-                LocalizationService service = Game != null ? Game.Localization : null;
-                return service != null ? service.Get(key) : key ?? string.Empty;
             }
         }
     }
