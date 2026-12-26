@@ -598,6 +598,55 @@ namespace CutiePie.Core.Editor.PlayModeScenarios
             Assert.IsFalse(screen.QuitDialogOpen);
         }
 
+        // Ayarlar → "Gizlilik Politikası": GameConfig'deki adresi ister (sahte açıcı, tarayıcı açılmaz); adres boşsa düğme gizli.
+        private static IEnumerator SettingsPrivacyPolicy()
+        {
+            const int maxLines = 2;
+            const float minFontSize = 34f;
+
+            yield return SmokeTestContext.Boot();
+            var settings = SmokeTestContext.Find<SettingsPanel>();
+            var button = SmokeTestContext.Ref<Button>(settings, "privacyPolicyButton");
+            GameConfig config = Game.Config;
+            string url = config.privacyPolicyUrl;
+            var opened = new List<string>();
+            settings.UrlOpener = opened.Add;
+            _cleanup = () => config.privacyPolicyUrl = url;
+
+            foreach (string language in new[] { "tr", "en" })
+            {
+                Game.Localization.SetLanguage(language);
+                settings.Open();
+                yield return null;
+                var label = button.GetComponentInChildren<TMP_Text>();
+                label.ForceMeshUpdate();
+                Assert.AreEqual(Game.Localization.Get("settings.privacy_policy"), label.text);
+                Assert.LessOrEqual(label.textInfo.lineCount, maxLines, language + ": yazı iki satırı geçiyor.");
+                Assert.IsFalse(label.isTextOverflowing, language + ": yazı taşıyor.");
+                Assert.GreaterOrEqual(label.fontSize, minFontSize, language + ": yazı çok küçüldü.");
+                yield return SmokeScreenshots.Capture("ayarlar_" + language);
+                settings.Close();
+            }
+
+            settings.Open();
+            SmokeTestContext.Click(settings, "privacyPolicyButton");
+            CollectionAssert.AreEqual(new[] { url }, opened, "Düğme GameConfig'deki adresi istemedi.");
+            settings.Close();
+
+            foreach (string empty in new[] { string.Empty, null, "  " })
+            {
+                config.privacyPolicyUrl = empty;
+                settings.Open();
+                Assert.IsFalse(button.gameObject.activeSelf, "Adres boşken düğme görünüyor.");
+                settings.Close();
+            }
+
+            config.privacyPolicyUrl = url;
+            settings.Open();
+            Assert.IsTrue(button.gameObject.activeSelf, "Adres varken düğme gizli.");
+            Assert.AreEqual(1, opened.Count);
+        }
+
         // Mola → "Çık": servis anında kazanılan altın korunur, kombo farkı eklenmez, RoundEnded yok, timeScale 1, Shop; kayıtta durur.
         private static IEnumerator SalonAbandonRound()
         {

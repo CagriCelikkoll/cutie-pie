@@ -59,9 +59,16 @@ namespace CutiePie.UI
         [Tooltip("Butonun yazısı; basılınca onay metnine döner, panel yeniden açılınca eski hâline gelir.")]
         [SerializeField] private LocalizedText replayTutorialLabel;
 
+        [Header("Gizlilik politikası")]
+        [Tooltip("GameConfig.privacyPolicyUrl adresini tarayıcıda açar; adres boşsa gizlenir.")]
+        [SerializeField] private Button privacyPolicyButton;
+
         // Butonlara eklenen dinleyiciler; OnDestroy'da aynı nesnelerle kaldırılır.
         private UnityAction[] languageHandlers = Array.Empty<UnityAction>();
         private LocalizationService subscribed;
+
+        /// <summary>Adresi açan işlem; testler gerçek tarayıcı açılmasın diye değiştirir.</summary>
+        public Action<string> UrlOpener { get; set; } = Application.OpenURL;
 
         public bool IsOpen => content != null && content.activeSelf;
 
@@ -75,6 +82,11 @@ namespace CutiePie.UI
             if (replayTutorialButton != null)
             {
                 replayTutorialButton.onClick.AddListener(HandleReplayTutorial);
+            }
+
+            if (privacyPolicyButton != null)
+            {
+                privacyPolicyButton.onClick.AddListener(HandlePrivacyPolicy);
             }
 
             languageHandlers = new UnityAction[languages.Length];
@@ -112,6 +124,11 @@ namespace CutiePie.UI
                 replayTutorialButton.onClick.RemoveListener(HandleReplayTutorial);
             }
 
+            if (privacyPolicyButton != null)
+            {
+                privacyPolicyButton.onClick.RemoveListener(HandlePrivacyPolicy);
+            }
+
             for (int i = 0; i < languages.Length && i < languageHandlers.Length; i++)
             {
                 if (languages[i] != null && languages[i].button != null && languageHandlers[i] != null)
@@ -134,6 +151,7 @@ namespace CutiePie.UI
             Subscribe();
             RefreshLanguageButtons();
             ShowReplayTutorialState(false);
+            RefreshPrivacyPolicyButton();
         }
 
         public void Close()
@@ -164,6 +182,30 @@ namespace CutiePie.UI
             if (replayTutorialLabel != null)
             {
                 replayTutorialLabel.SetKey(done ? KeyReplayTutorialDone : KeyReplayTutorial);
+            }
+        }
+
+        // ------------------------------------------------------------------ Gizlilik politikası
+
+        private static string PrivacyPolicyUrl =>
+            GameManager.Instance != null && GameManager.Instance.Config != null
+                ? GameManager.Instance.Config.privacyPolicyUrl
+                : null;
+
+        private void RefreshPrivacyPolicyButton()
+        {
+            if (privacyPolicyButton != null)
+            {
+                privacyPolicyButton.gameObject.SetActive(!string.IsNullOrWhiteSpace(PrivacyPolicyUrl));
+            }
+        }
+
+        private void HandlePrivacyPolicy()
+        {
+            string url = PrivacyPolicyUrl;
+            if (!string.IsNullOrWhiteSpace(url))
+            {
+                UrlOpener?.Invoke(url.Trim());
             }
         }
 

@@ -45,6 +45,11 @@ namespace CutiePie.UI.Editor
         private static readonly Vector2 CloseButtonSize = new Vector2(480f, 104f);
         private const float CloseFontSize = 42f;
 
+        // "Gizlilik Politikası" Kapat'ın solunda, iki satır yazı. Kapat ile arası yanlış dokunmaya karşı 41 birimdir.
+        private static readonly Vector2 PrivacyButtonPosition = new Vector2(-403f, -290f);
+        private static readonly Vector2 PrivacyButtonSize = new Vector2(244f, 104f);
+        private const float PrivacyFontSize = 38f;
+
         // Sürüm yazısı kartın sağ alt köşesine yaslanır (Kapat butonuyla çakışmayacak genişlikte).
         private static readonly Vector2 VersionOffset = new Vector2(-30f, 18f);
         private static readonly Vector2 VersionSize = new Vector2(260f, 50f);
@@ -54,6 +59,7 @@ namespace CutiePie.UI.Editor
         private const string KeyLanguage = "settings.language";
         private const string KeyVersion = "settings.version";
         private const string KeyClose = "common.close";
+        private const string KeyPrivacy = "settings.privacy_policy";
 
         // Dil butonları soldan sağa; kodlar GameConfig.languages'teki kodlarla aynı olmalı.
         private static readonly (string code, string labelKey)[] Languages =
@@ -117,6 +123,9 @@ namespace CutiePie.UI.Editor
                 bool replayChanged = false;
                 TutorialUIBuilder.EnsureSettingsReplayButton(root, ref replayChanged);
 
+                bool privacyChanged = false;
+                EnsurePrivacyPolicyButton(root, ref privacyChanged);
+
                 // Prefab içerik kapalı kaydedilir; panel Awake'te de kendini kapatır.
                 content.gameObject.SetActive(false);
 
@@ -126,6 +135,26 @@ namespace CutiePie.UI.Editor
             {
                 Object.DestroyImmediate(root);
             }
+        }
+
+        /// <summary>Karta "Gizlilik Politikası" butonunu ekler ve panele bağlar; var olan prefab'da da yerinde çalışır.</summary>
+        internal static void EnsurePrivacyPolicyButton(GameObject root, ref bool changed)
+        {
+            var panel = root.GetComponent<SettingsPanel>();
+            Transform inner = root.transform.Find("Content/Card/Inner");
+            if (panel == null || inner == null)
+            {
+                Debug.LogError("[SettingsUIBuilder] SettingsPanel ya da Content/Card/Inner bulunamadı; gizlilik butonu eklenmedi.");
+                return;
+            }
+
+            RoundEndSettings ui = UIBuilderKit.GetOrCreateSettings();
+            Button button = UIBuilderKit.EnsureButton(inner, "PrivacyPolicyButton", KeyPrivacy, PrivacyButtonPosition,
+                PrivacyButtonSize, PrivacyFontSize, ui.languageIdleColor, UIBuilderKit.GetOrCreateRoundedSprite(), ui, ref changed);
+
+            var so = new SerializedObject(panel);
+            UIBuilderKit.EnsureReference(so, "privacyPolicyButton", button, ref changed);
+            so.ApplyModifiedPropertiesWithoutUndo();
         }
 
         // Grup: arkada çerçeve (yalnızca seçiliyken açık), önde buton. Kardeş sırası çizim sırasıdır.

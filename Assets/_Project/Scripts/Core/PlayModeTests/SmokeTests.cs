@@ -71,6 +71,9 @@ namespace CutiePie.PlayModeTests
         public IEnumerator ShopBackKey() => Run(nameof(ShopBackKey));
 
         [UnityTest]
+        public IEnumerator SettingsPrivacyPolicy() => Run(nameof(SettingsPrivacyPolicy));
+
+        [UnityTest]
         public IEnumerator SalonAbandonRound() => Run(nameof(SalonAbandonRound));
 
         [UnityTest]

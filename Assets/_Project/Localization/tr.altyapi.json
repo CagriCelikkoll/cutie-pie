@@ -51,6 +51,7 @@
     { "key": "shop.open_shop", "value": "Dükkânı aç" },
     { "key": "shop.showcase_locked", "value": "Vitrin · Yakında" },
     { "key": "kitchen.orders", "value": "Siparişler" },
-    { "key": "kitchen.orders_badge", "value": "{0}" }
+    { "key": "kitchen.orders_badge", "value": "{0}" },
+    { "key": "settings.privacy_policy", "value": "Gizlilik Politikası" }
   ]
 }
