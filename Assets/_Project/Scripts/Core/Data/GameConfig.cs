@@ -74,6 +74,10 @@ namespace CutiePie.Core.Data
 
         [Tooltip("FakeAdsService'in sahte reklamı bekleme süresi (gerçek zamanlı saniye).")]
         [Min(0f)] public float fakeAdDurationSeconds;
+
+        [Header("Gizlilik")]
+        [Tooltip("Ayarlar'daki \"Gizlilik Politikası\" düğmesinin tarayıcıda açtığı adres. Boşsa düğme gizlenir.")]
+        public string privacyPolicyUrl;
     }
 
     /// <summary>
