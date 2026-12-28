@@ -24,6 +24,33 @@ namespace CutiePie.Salon
 
         public int CurrentPage => page;
 
+        /// <summary>Rafın kategorisi (vitrin: pasta, makine: içecek).</summary>
+        public ProductCategory Category => category;
+
+        /// <summary>
+        /// Ürünün bulunduğu yuvayı verir; ürün başka sayfadaysa raf o sayfaya geçer (G40 Salon rehberi kullanır).
+        /// Ürün bu rafın menüsünde yoksa false.
+        /// </summary>
+        public bool TryShowProduct(ProductData product, out ShelfSlot slot)
+        {
+            slot = null;
+            int index = product != null ? products.IndexOf(product) : -1;
+            if (index < 0 || slots.Length == 0)
+            {
+                return false;
+            }
+
+            int productPage = index / slots.Length;
+            if (productPage != page)
+            {
+                page = productPage;
+                ShowPage();
+            }
+
+            slot = slots[index % slots.Length];
+            return slot != null;
+        }
+
         /// <summary>Round başında çağrılır. stock: vitrin için dilim stoğu, içecek rafında null.</summary>
         public void Setup(LevelData level, IShowcaseStock showcaseStock)
         {

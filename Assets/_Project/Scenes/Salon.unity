@@ -2761,6 +2761,30 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 1519682726}
     - target: {fileID: 6887566601430300754, guid: f49d2dc657ab11f49ab817a9a5458f1c, type: 3}
+      propertyPath: trashBin
+      value: 
+      objectReference: {fileID: 734389868}
+    - target: {fileID: 6887566601430300754, guid: f49d2dc657ab11f49ab817a9a5458f1c, type: 3}
+      propertyPath: cakeShelf
+      value: 
+      objectReference: {fileID: 1596029482}
+    - target: {fileID: 6887566601430300754, guid: f49d2dc657ab11f49ab817a9a5458f1c, type: 3}
+      propertyPath: trayStack
+      value: 
+      objectReference: {fileID: 1918310449}
+    - target: {fileID: 6887566601430300754, guid: f49d2dc657ab11f49ab817a9a5458f1c, type: 3}
+      propertyPath: drinkShelf
+      value: 
+      objectReference: {fileID: 520524766}
+    - target: {fileID: 6887566601430300754, guid: f49d2dc657ab11f49ab817a9a5458f1c, type: 3}
+      propertyPath: plateStack
+      value: 
+      objectReference: {fileID: 412800140}
+    - target: {fileID: 6887566601430300754, guid: f49d2dc657ab11f49ab817a9a5458f1c, type: 3}
+      propertyPath: prepCounter
+      value: 
+      objectReference: {fileID: 1569522883}
+    - target: {fileID: 6887566601430300754, guid: f49d2dc657ab11f49ab817a9a5458f1c, type: 3}
       propertyPath: tableManager
       value: 
       objectReference: {fileID: 133322891}
