@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using CutiePie.Core;
 using CutiePie.Core.Data;
 using UnityEngine;
 using Random = UnityEngine.Random;
@@ -13,6 +14,7 @@ namespace CutiePie.Salon
     /// kuyruk doluysa o deneme atlanır. Bekleme yerleri girişe göre SalonSettings.GetDoorQueueOffset'ten gelir.
     /// Her karede önce kuyruk işlenir: boşalan masa sıradaki ilk müşteriye verilir (yeni gelenden önce), sipariş o anda seçilir.
     /// Kuyruktan çıkan (masaya giden veya sabrı bitip giden) müşterinin arkasındakiler öne yürür.
+    /// Sabır CustomerTypeData.patienceTiers'tan, süresi dolarak biten round sayısına göre gelir; sayı round başında bir kez okunur.
     /// SalonRound, RoundStarted'da StartSpawning, RoundEnded'da StopSpawning çağırır.
     /// Stok ayırma (G16): yeni müşteri bir pastayı ancak o pastanın serbest dilimi varsa ister.
     /// Serbest = stok − ayrılan; ayrılan = max(0, bekleyen sipariş − tezgâhtaki tepsilerdeki dilim).
@@ -37,6 +39,7 @@ namespace CutiePie.Salon
         private IShowcaseStock stock;
         private PrepCounter prepCounter;
         private Func<ProductData, bool> canOrderCake;
+        private int completedRounds;
         private float elapsed;
         private float timeUntilNext;
         private int nextCustomerId = 1;
@@ -78,6 +81,7 @@ namespace CutiePie.Salon
 
             ClearCustomers();
             level = levelData;
+            completedRounds = GameManager.Instance != null ? GameManager.Instance.Progress.CompletedRounds : 0;
             elapsed = 0f;
             timeUntilNext = 0f;
             IsSpawning = true;
@@ -164,7 +168,7 @@ namespace CutiePie.Salon
                 return;
             }
 
-            customer.Init(nextCustomerId++, type, table, CreateOrder(), entrancePosition, settings);
+            customer.Init(nextCustomerId++, type, type.GetPatienceSeconds(completedRounds), table, CreateOrder(), entrancePosition, settings);
         }
 
         private void SpawnAtDoor(CustomerTypeData type)
@@ -173,7 +177,7 @@ namespace CutiePie.Salon
             Customer customer = Instantiate(customerPrefab, entrancePosition, Quaternion.identity, customerContainer);
             Vector3 spot = GetQueuePosition(doorQueue.Count);
             doorQueue.Add(customer);
-            customer.InitWaiting(nextCustomerId++, type, spot, entrancePosition, settings);
+            customer.InitWaiting(nextCustomerId++, type, type.GetPatienceSeconds(completedRounds), spot, entrancePosition, settings);
         }
 
         private CustomerOrder CreateOrder() => CustomerOrder.Create(level, stock != null ? canOrderCake : null);

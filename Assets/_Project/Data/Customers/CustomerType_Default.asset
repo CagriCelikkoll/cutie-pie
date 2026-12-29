@@ -14,6 +14,15 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   id: customer_default
   patienceSeconds: 20
+  patienceTiers:
+  - minCompletedRounds: 0
+    patienceSeconds: 24
+  - minCompletedRounds: 3
+    patienceSeconds: 22
+  - minCompletedRounds: 7
+    patienceSeconds: 20
+  - minCompletedRounds: 12
+    patienceSeconds: 18
   tipMultiplier: 1.5
   sprite: {fileID: 0}
   placeholderColor: {r: 1, g: 0.75, b: 0.8, a: 1}

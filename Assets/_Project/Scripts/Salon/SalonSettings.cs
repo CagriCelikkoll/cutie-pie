@@ -95,17 +95,20 @@ namespace CutiePie.Salon
         [Min(0)] public int doorQueueCapacity = 2;
 
         [Tooltip("Kapıda beklerken sabrın azalma hızı, masadakine oranla (0.5 = yarı hızda). " +
-                 "Masaya oturunca sabır kaldığı yerden masa hızıyla devam eder.")]
+                 "Masaya oturunca refillPatienceOnSeat kapalıysa sabır kaldığı yerden masa hızıyla devam eder.")]
         [Range(0f, 1f)] public float doorPatienceDrainMultiplier = 0.5f;
+
+        [Tooltip("Açıksa kapıdan masaya geçen müşterinin sabrı tam dolar; kapalıysa kapıda kaldığı yerden devam eder.")]
+        public bool refillPatienceOnSeat = true;
 
         [Tooltip("Kuyruğun ilk bekleme yeri, giriş noktasına (Entrance) göre (birim). Kapı çiziminin sağ altı.")]
         public Vector2 doorQueueFirstOffset = new Vector2(0.9f, -0.8f);
 
         [Tooltip("Her sonraki bekleme yerinin bir öncekine göre kayması (birim); kuyruk aşağı doğru dizilir. " +
                  "Aşağı kayma, arkadaki müşterinin y-sıralamasında önde çizilmesini sağlar; y değeri 0 olmamalı. " +
-                 "Ayakta figür ≈ 1.0 x 2.42 birim (merkeze göre y -1.49 … 0.93); |y| bundan küçükse figürler kısmen örtüşür. " +
-                 "Tasarım alanının sağ kenarı x = 9.6: girişten x kayması toplamı figürün sağ yarısıyla (≈ 0.48) bunu aşmamalı.")]
-        public Vector2 doorQueueStep = new Vector2(0.1f, -1.5f);
+                 "Ayakta figür ≈ 1.0 x 2.42 birim (merkeze göre y -1.49 … 0.93); |y| 2.7'den küçükse arkadakinin sabır barı öndekinin üstüne biner. " +
+                 "Tasarım alanının sağ kenarı x = 9.6: girişten x kayması toplamı sabır barının sağ yarısıyla (0.5) bunu aşmamalı.")]
+        public Vector2 doorQueueStep = new Vector2(0f, -2.75f);
 
         [Tooltip("Kapıda ayakta bekleyen müşteride sabır barının yüksekliği (ayakta başın tepesi ≈ 0.93). " +
                  "Masaya oturunca customerPatienceBarOffsetY kullanılır. Bar SalonSortOrder.Overlay ile tüm müşterilerin üstünde çizilir.")]

@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using CutiePie.Core.Data;
 using NUnit.Framework;
+using UnityEditor;
 using UnityEngine;
 
 namespace CutiePie.Core.Editor.Tests
@@ -261,6 +262,56 @@ namespace CutiePie.Core.Editor.Tests
             Assert.AreEqual(0, _progress.GetBestScore(LevelA));
             Assert.AreEqual(2, _progress.GetBestStars(LevelB));
             Assert.AreEqual(300, _progress.GetBestScore(LevelB));
+        }
+
+        // ------------------------------------------------------------------ Bitirilen round sayısı ve sabır basamakları
+
+        [Test]
+        public void CompletedRounds_IncreaseOnlyWhenTimeRunsOut()
+        {
+            LoadV2(null);
+            _progress.RecordRound(Round(LevelA, 1, 100));
+            _progress.RecordRound(new RoundResult { levelId = LevelA, goldEarned = 500, completed = false });
+            _progress.RecordRound(Round(LevelB, 0, 0));
+            Assert.AreEqual(2, _progress.CompletedRounds);
+        }
+
+        [TestCase("", 0)]
+        [TestCase(",\"completedRounds\":9", 9)]
+        [TestCase(",\"completedRounds\":-4", 0)]
+        public void CompletedRounds_FromSave(string field, int expected)
+        {
+            Load("{\"saveVersion\":2,\"gold\":50,\"currentLevelId\":\"level_a\"" + field + "}");
+            Assert.AreEqual(SaveLoadState.LoadedFromFile, _save.LoadState);
+            Assert.AreEqual(expected, _progress.CompletedRounds);
+        }
+
+        [TestCase(0, 24f)]
+        [TestCase(2, 24f)]
+        [TestCase(3, 22f)]
+        [TestCase(6, 22f)]
+        [TestCase(7, 20f)]
+        [TestCase(11, 20f)]
+        [TestCase(12, 18f)]
+        [TestCase(500, 18f)]
+        public void DefaultCustomer_PatienceTiers(int completedRounds, float expected)
+        {
+            var type = AssetDatabase.LoadAssetAtPath<CustomerTypeData>("Assets/_Project/Data/Customers/CustomerType_Default.asset");
+            Assert.AreEqual(expected, type.GetPatienceSeconds(completedRounds));
+        }
+
+        [Test]
+        public void PatienceTiers_EmptyUsesBase_OrderDoesNotMatter()
+        {
+            var type = Create<CustomerTypeData>();
+            type.patienceSeconds = 15f;
+            Assert.AreEqual(15f, type.GetPatienceSeconds(5));
+
+            type.patienceTiers.Add(new PatienceTier { minCompletedRounds = 4, patienceSeconds = 10f });
+            type.patienceTiers.Add(new PatienceTier { minCompletedRounds = 1, patienceSeconds = 12f });
+            Assert.AreEqual(15f, type.GetPatienceSeconds(0));
+            Assert.AreEqual(12f, type.GetPatienceSeconds(3));
+            Assert.AreEqual(10f, type.GetPatienceSeconds(5));
         }
 
         // ------------------------------------------------------------------ Yardımcılar

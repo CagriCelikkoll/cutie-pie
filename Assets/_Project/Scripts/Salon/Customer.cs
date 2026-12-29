@@ -36,7 +36,7 @@ namespace CutiePie.Salon
     /// Sabrı bitip giderken üzgün yürüme kareleri (CustomerLook.sadWalk1/2) oynar; yoksa normal yürüme kareleri.
     /// Kapıda bekleme (G41): CustomerSpawner boş masa yokken müşteriyi InitWaiting ile kapıda başlatır. Müşteri bekleme
     /// yerine yürür, ayakta durur (walk1; sabır kırmızıysa sadWalk1) ve sabrı doorPatienceDrainMultiplier hızında azalır.
-    /// Masa boşalınca AssignTable ile masaya yürür; sabır masada kaldığı yerden devam eder. Sabrı kapıda biterse
+    /// Masa boşalınca AssignTable ile masaya yürür; sabrı refillPatienceOnSeat açıksa tam dolar. Sabrı kapıda biterse
     /// masadakiyle aynı LeaveAngry yolundan gider (CustomerLeftAngry, masa sırası -1).
     /// </summary>
     public class Customer : MonoBehaviour, IPointerClickHandler
@@ -47,6 +47,7 @@ namespace CutiePie.Salon
 
         private SalonSettings settings;
         private Vector3 exitPosition;
+        private float patienceMax;
         private float patienceLeft;
         private float eatTimeLeft;
         private float shakeTimeLeft;
@@ -72,7 +73,7 @@ namespace CutiePie.Salon
         public SpriteRenderer Body => body;
 
         /// <summary>Kalan sabır oranı (0-1).</summary>
-        public float PatienceRatio => Type != null && Type.patienceSeconds > 0f ? patienceLeft / Type.patienceSeconds : 0f;
+        public float PatienceRatio => patienceMax > 0f ? patienceLeft / patienceMax : 0f;
 
         /// <summary>Sabır barı yeşil mi (bahşiş koşulu)?</summary>
         public bool IsPatienceGreen => settings != null && settings.IsPatienceGreen(PatienceRatio);
@@ -83,19 +84,23 @@ namespace CutiePie.Salon
         /// <summary>Kapıda bekliyor mu? (CustomerSpawner kuyruğu bununla günceller.)</summary>
         public bool IsWaitingAtDoor => State == CustomerState.WaitingAtDoor;
 
-        /// <summary>CustomerSpawner oluşturduktan hemen sonra çağırır: müşteri ayrılmış masasına yürür.</summary>
-        public void Init(int id, CustomerTypeData type, Table table, CustomerOrder order, Vector3 exit, SalonSettings salonSettings) =>
-            Begin(id, type, table, order, exit, salonSettings, CustomerState.WalkingIn);
+        /// <summary>
+        /// CustomerSpawner oluşturduktan hemen sonra çağırır: müşteri ayrılmış masasına yürür.
+        /// patienceSeconds: round başında belirlenen tam sabır.
+        /// </summary>
+        public void Init(int id, CustomerTypeData type, float patienceSeconds, Table table, CustomerOrder order, Vector3 exit, SalonSettings salonSettings) =>
+            Begin(id, type, patienceSeconds, table, order, exit, salonSettings, CustomerState.WalkingIn);
 
         /// <summary>
         /// Boş masa yokken CustomerSpawner çağırır: müşteri masasız ve siparişsiz başlar, bekleme yerine yürür.
         /// Sabır barı hemen görünür. Sipariş, masa atandığında (AssignTable) seçilir.
         /// </summary>
-        public void InitWaiting(int id, CustomerTypeData type, Vector3 queuePosition, Vector3 exit, SalonSettings salonSettings)
+        public void InitWaiting(int id, CustomerTypeData type, float patienceSeconds, Vector3 queuePosition, Vector3 exit,
+            SalonSettings salonSettings)
         {
             queueTarget = queuePosition;
             atQueueSpot = false;
-            Begin(id, type, null, null, exit, salonSettings, CustomerState.WaitingAtDoor);
+            Begin(id, type, patienceSeconds, null, null, exit, salonSettings, CustomerState.WaitingAtDoor);
 
             if (patienceBar != null)
             {
@@ -119,7 +124,7 @@ namespace CutiePie.Salon
 
         /// <summary>
         /// Kapıda bekleyen müşteriye masa verir (masa önceden Reserve edilmiş olmalı); müşteri masaya yürür.
-        /// Sabır kaldığı yerden devam eder (yürürken akmaz, oturunca masa hızıyla akar). Kapıda değilse false döner.
+        /// Sabır tam dolar (refillPatienceOnSeat kapalıysa kaldığı yerden devam eder); yürürken akmaz. Kapıda değilse false döner.
         /// </summary>
         public bool AssignTable(Table table, CustomerOrder order)
         {
@@ -130,6 +135,11 @@ namespace CutiePie.Salon
 
             Table = table;
             Order = order;
+            if (settings.refillPatienceOnSeat)
+            {
+                patienceLeft = patienceMax;
+            }
+
             State = CustomerState.WalkingIn;
             walkTime = 0f;
 
@@ -151,8 +161,8 @@ namespace CutiePie.Salon
             return true;
         }
 
-        private void Begin(int id, CustomerTypeData type, Table table, CustomerOrder order, Vector3 exit, SalonSettings salonSettings,
-            CustomerState startState)
+        private void Begin(int id, CustomerTypeData type, float patienceSeconds, Table table, CustomerOrder order, Vector3 exit,
+            SalonSettings salonSettings, CustomerState startState)
         {
             Id = id;
             Type = type;
@@ -160,7 +170,8 @@ namespace CutiePie.Salon
             Order = order;
             exitPosition = exit;
             settings = salonSettings;
-            patienceLeft = type != null ? type.patienceSeconds : 0f;
+            patienceMax = patienceSeconds;
+            patienceLeft = patienceSeconds;
             State = startState;
             name = $"Customer_{id}";
 
@@ -297,7 +308,7 @@ namespace CutiePie.Salon
 
             if (patienceBar != null)
             {
-                // Kapıda bekleyen müşterinin sabrı kaldığı yerden gösterilir (doğrudan gelen müşteride 1).
+                // refillPatienceOnSeat kapalıysa kapıdan gelenin sabrı kaldığı yerden gösterilir (diğerlerinde 1).
                 patienceBar.Show();
                 patienceBar.SetRatio(PatienceRatio);
             }
