@@ -1,5 +1,6 @@
 using CutiePie.Core;
 using CutiePie.Core.Localization;
+using CutiePie.Salon;
 using TMPro;
 using UnityEditor;
 using UnityEngine;
@@ -24,6 +25,8 @@ namespace CutiePie.UI.Editor
         private const string MenuPath = "Cutie Pie/UI/Geliştirme Panelini Güncelle";
         private const string CardPrefabPath = UIBuilderKit.PrefabFolder + "/UpgradeCard.prefab";
         private const string PanelPrefabPath = UIBuilderKit.PrefabFolder + "/UpgradesPanel.prefab";
+
+        private const string SalonSettingsPath = "Assets/_Project/Data/Salon/SalonSettings.asset";
 
         // Round sonu ekranının (10) üstünde. İç içe kullanımda RoundEndUIBuilder da bunu uygular.
         public const int CanvasSortingOrder = 20;
@@ -182,6 +185,7 @@ namespace CutiePie.UI.Editor
 
             var so = new SerializedObject(card);
             UIBuilderKit.EnsureReference(so, "settings", settings, ref changed);
+            UIBuilderKit.EnsureReference(so, "salonSettings", AssetDatabase.LoadAssetAtPath<SalonSettings>(SalonSettingsPath), ref changed);
             UIBuilderKit.EnsureReference(so, "icon", icon, ref changed);
             UIBuilderKit.EnsureReference(so, "nameText", nameText.GetComponent<LocalizedText>(), ref changed);
             UIBuilderKit.EnsureReference(so, "descriptionText", description.GetComponent<LocalizedText>(), ref changed);

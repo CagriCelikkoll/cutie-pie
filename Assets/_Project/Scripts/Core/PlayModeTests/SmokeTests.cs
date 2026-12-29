@@ -106,6 +106,42 @@ namespace CutiePie.PlayModeTests
         [UnityTest]
         public IEnumerator SalonTutorialSkipsUnstockedOrder() => Run(nameof(SalonTutorialSkipsUnstockedOrder));
 
+        [UnityTest]
+        public IEnumerator SalonDoorQueueLimit() => Run(nameof(SalonDoorQueueLimit));
+
+        [UnityTest]
+        public IEnumerator SalonDoorSeatsFirstWaiting() => Run(nameof(SalonDoorSeatsFirstWaiting));
+
+        [UnityTest]
+        public IEnumerator SalonDoorMissesEndRoundOnce() => Run(nameof(SalonDoorMissesEndRoundOnce));
+
+        [UnityTest]
+        public IEnumerator SalonDoorTimeoutAndReplay() => Run(nameof(SalonDoorTimeoutAndReplay));
+
+        [UnityTest]
+        public IEnumerator SalonDoorTutorialFreezesPatience() => Run(nameof(SalonDoorTutorialFreezesPatience));
+
+        [UnityTest]
+        public IEnumerator SalonDoorRefillsPatienceOnSeat() => Run(nameof(SalonDoorRefillsPatienceOnSeat));
+
+        [UnityTest]
+        public IEnumerator SalonPatienceTierFixedDuringRound() => Run(nameof(SalonPatienceTierFixedDuringRound));
+
+        [UnityTest]
+        public IEnumerator SalonCompletedRoundsOnlyOnTimeout() => Run(nameof(SalonCompletedRoundsOnlyOnTimeout));
+
+        [UnityTest]
+        public IEnumerator OldSaveStartsAtZeroCompletedRounds() => Run(nameof(OldSaveStartsAtZeroCompletedRounds));
+
+        [UnityTest]
+        public IEnumerator SalonWaitingLimitStopsArrivals() => Run(nameof(SalonWaitingLimitStopsArrivals));
+
+        [UnityTest]
+        public IEnumerator SalonExtraTableRaisesSale() => Run(nameof(SalonExtraTableRaisesSale));
+
+        [UnityTest]
+        public IEnumerator UpgradeCardShowsSalePercent() => Run(nameof(UpgradeCardShowsSalePercent));
+
         private static IEnumerator Run(string scenario) => (IEnumerator)Invoke("Run", scenario);
 
         // Yansımanın tek noktası. İstisna sarmalanmadan dışarı verilir (Assert hataları okunur kalsın).

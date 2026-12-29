@@ -89,6 +89,65 @@ namespace CutiePie.Salon
         [Tooltip("Üretilecek müşteri tipleri; her müşteri için rastgele biri seçilir.")]
         public List<CustomerTypeData> customerTypes = new List<CustomerTypeData>();
 
+        [Header("Bekleyen müşteri sınırı")]
+        [Tooltip("Siparişini bekleyen müşteri (masaya yürüyen + oturup bekleyen + kapıdaki) bu sayıya ulaşınca yeni müşteri gelmez. " +
+                 "Servis edilip yemek yiyen sayılmaz. 0 ise sınır yoktur.")]
+        [Min(0)] public int waitingCustomerLimit = 2;
+
+        [Tooltip("Round'un son bölümünde (busyFinalFraction) geçerli sınır. 0 ise sınır yoktur.")]
+        [Min(0)] public int busyWaitingCustomerLimit = 3;
+
+        [Tooltip("Round'un sonundaki yoğun bölümün uzunluğu, round süresine oranla (0.2 = son %20). 0 ise yoğun bölüm yoktur.")]
+        [Range(0f, 1f)] public float busyFinalFraction = 0.2f;
+
+        /// <summary>Round ilerlemesine (0-1) göre geçerli bekleyen müşteri sınırı; 0 = sınır yok.</summary>
+        public int GetWaitingCustomerLimit(float roundProgress) =>
+            busyFinalFraction > 0f && roundProgress >= 1f - busyFinalFraction ? busyWaitingCustomerLimit : waitingCustomerLimit;
+
+        [Header("Ek masa kazancı")]
+        [Tooltip("Başlangıçtakilerin üstüne açılan her masanın satış ödemesine eklediği yüzde (10 = her ek masa +%10, toplanarak artar). " +
+                 "Bahşiş ve özel sipariş artmaz. Ek Masa kartının açıklaması da bu değeri gösterir.")]
+        [Min(0)] public int extraTablePaymentPercent = 10;
+
+        /// <summary>
+        /// Menü fiyatına ek masa artışını uygular. Kesirli sonuç her zaman yukarı yuvarlanır;
+        /// kayan nokta hatası tam sayıyı bir artırmasın diye hesap tam sayılarla yapılır.
+        /// </summary>
+        public int GetSalePayment(int menuPrice, int extraTables)
+        {
+            const int hundred = 100;
+            int percent = hundred + extraTablePaymentPercent * Mathf.Max(0, extraTables);
+            return (menuPrice * percent + hundred - 1) / hundred;
+        }
+
+        [Header("Kapıda bekleme")]
+        [Tooltip("Boş ve temiz masa yokken kapının önünde aynı anda bekleyebilecek en fazla müşteri. " +
+                 "Kuyruk doluysa yeni müşteri gelmez; 0 ise kimse beklemez (masa yoksa müşteri gelmez).")]
+        [Min(0)] public int doorQueueCapacity = 2;
+
+        [Tooltip("Kapıda beklerken sabrın azalma hızı, masadakine oranla (0.5 = yarı hızda). " +
+                 "Masaya oturunca refillPatienceOnSeat kapalıysa sabır kaldığı yerden masa hızıyla devam eder.")]
+        [Range(0f, 1f)] public float doorPatienceDrainMultiplier = 0.5f;
+
+        [Tooltip("Açıksa kapıdan masaya geçen müşterinin sabrı tam dolar; kapalıysa kapıda kaldığı yerden devam eder.")]
+        public bool refillPatienceOnSeat = true;
+
+        [Tooltip("Kuyruğun ilk bekleme yeri, giriş noktasına (Entrance) göre (birim). Kapı çiziminin sağ altı.")]
+        public Vector2 doorQueueFirstOffset = new Vector2(0.9f, -0.8f);
+
+        [Tooltip("Her sonraki bekleme yerinin bir öncekine göre kayması (birim); kuyruk aşağı doğru dizilir. " +
+                 "Aşağı kayma, arkadaki müşterinin y-sıralamasında önde çizilmesini sağlar; y değeri 0 olmamalı. " +
+                 "Ayakta figür ≈ 1.0 x 2.42 birim (merkeze göre y -1.49 … 0.93); |y| 2.7'den küçükse arkadakinin sabır barı öndekinin üstüne biner. " +
+                 "Tasarım alanının sağ kenarı x = 9.6: girişten x kayması toplamı sabır barının sağ yarısıyla (0.5) bunu aşmamalı.")]
+        public Vector2 doorQueueStep = new Vector2(0f, -2.75f);
+
+        [Tooltip("Kapıda ayakta bekleyen müşteride sabır barının yüksekliği (ayakta başın tepesi ≈ 0.93). " +
+                 "Masaya oturunca customerPatienceBarOffsetY kullanılır. Bar SalonSortOrder.Overlay ile tüm müşterilerin üstünde çizilir.")]
+        public float doorPatienceBarOffsetY = 1.1f;
+
+        /// <summary>Kuyruktaki sırası verilen bekleme yerinin girişe göre konumu (0 = en ön).</summary>
+        public Vector2 GetDoorQueueOffset(int slot) => doorQueueFirstOffset + doorQueueStep * Mathf.Max(0, slot);
+
         [Header("Hareket")]
         [Tooltip("Müşterinin yürüme hızı (birim/saniye).")]
         [Min(0.1f)] public float walkSpeed = 3f;
@@ -247,7 +306,7 @@ namespace CutiePie.Salon
         [Range(0f, 1f)] public float slotEmptyAlpha = 0.35f;
 
         [Header("Teslim")]
-        [Tooltip("Bahşiş = ödeme × bu oran × müşteri tipinin bahşiş çarpanı (yalnızca sabır yeşilken).")]
+        [Tooltip("Bahşiş = menü fiyatı × bu oran × müşteri tipinin bahşiş çarpanı (yalnızca sabır yeşilken).")]
         [Min(0f)] public float tipPaymentRatio = 0.2f;
 
         [Tooltip("Doğru teslimden sonra müşterinin yemek yeme süresi (saniye).")]

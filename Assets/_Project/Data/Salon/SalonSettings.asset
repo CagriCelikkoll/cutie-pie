@@ -15,6 +15,16 @@ MonoBehaviour:
   minSpawnIntervalSeconds: 1
   customerTypes:
   - {fileID: 11400000, guid: fc3b70fe9e806784a8b8ea5216462554, type: 2}
+  waitingCustomerLimit: 2
+  busyWaitingCustomerLimit: 3
+  busyFinalFraction: 0.2
+  extraTablePaymentPercent: 10
+  doorQueueCapacity: 2
+  doorPatienceDrainMultiplier: 0.5
+  refillPatienceOnSeat: 1
+  doorQueueFirstOffset: {x: 0.9, y: -0.8}
+  doorQueueStep: {x: 0, y: -2.75}
+  doorPatienceBarOffsetY: 1.1
   walkSpeed: 3
   seatReachDistance: 0.05
   patienceYellowThreshold: 0.5

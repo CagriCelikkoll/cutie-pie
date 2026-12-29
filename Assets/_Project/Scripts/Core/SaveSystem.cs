@@ -186,6 +186,7 @@ namespace CutiePie.Core
 
             SanitizeKitchen(data);
             SanitizeLevelRecords(data);
+            data.completedRounds = Mathf.Max(0, data.completedRounds);
             return true;
         }
 
@@ -568,6 +569,18 @@ namespace CutiePie.Core
             entry.bestStars = Mathf.Max(0, bestStars);
             entry.bestScore = Mathf.Max(0, bestScore);
             return true;
+        }
+
+        /// <summary>Süresi dolarak biten round sayısı; kayıt yüklenmediyse 0. Erişim için ProgressService kullanılmalı.</summary>
+        public int CompletedRounds => _data != null ? _data.completedRounds : 0;
+
+        /// <summary>Süresi dolarak biten round sayısını bir artırır (diske yazmak için Save çağrılmalı).</summary>
+        public void AddCompletedRound()
+        {
+            if (IsLoaded)
+            {
+                _data.completedRounds++;
+            }
         }
 
         private LevelRecordEntry FindLevelRecord(string levelId)

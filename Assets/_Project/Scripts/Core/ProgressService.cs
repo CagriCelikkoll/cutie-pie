@@ -22,6 +22,9 @@ namespace CutiePie.Core
         /// <summary>Round sonucunun skoru (rekorda karşılaştırılan değer).</summary>
         public static int ScoreOf(RoundResult result) => result != null ? Mathf.Max(0, result.goldEarned) : 0;
 
+        /// <summary>Süresi dolarak biten toplam round sayısı (kaçırmayla erken biten ve yarıda bırakılan sayılmaz).</summary>
+        public int CompletedRounds => SaveSystem.Instance != null ? SaveSystem.Instance.CompletedRounds : 0;
+
         /// <summary>Seviye en az bir kez bitirildi mi (yarıda bırakılan round sayılmaz).</summary>
         public bool HasRecord(string levelId) =>
             SaveSystem.Instance != null && SaveSystem.Instance.TryGetLevelRecord(levelId, out _, out _);
@@ -71,7 +74,7 @@ namespace CutiePie.Core
         /// <summary>
         /// Round sonucunu seviyenin rekoruyla karşılaştırır, sonucun rekor alanlarını (hadPreviousRecord, previousBest*,
         /// isNewBest*) doldurur ve yalnızca daha iyi olan değerleri yazar (eşitlik rekor değildir; yıldız ve skor ayrı ayrı).
-        /// İlk bitirmede kayıt her durumda oluşur. Diske SaveSystem RoundEnded'da yazar.
+        /// Round süre dolarak bittiyse CompletedRounds bir artar. İlk bitirmede kayıt her durumda oluşur. Diske SaveSystem RoundEnded'da yazar.
         /// levelId boşsa veya kayıt yüklenmediyse hiçbir şey yazılmaz, alanlar varsayılan kalır ve false döner.
         /// </summary>
         public bool RecordRound(RoundResult result)
@@ -80,6 +83,11 @@ namespace CutiePie.Core
             if (result == null || string.IsNullOrEmpty(result.levelId) || save == null || !save.IsLoaded)
             {
                 return false;
+            }
+
+            if (result.completed)
+            {
+                save.AddCompletedRound();
             }
 
             int stars = Mathf.Max(0, result.stars);

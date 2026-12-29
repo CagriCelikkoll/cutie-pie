@@ -20,6 +20,7 @@ namespace CutiePie.Salon
     /// <summary>
     /// Tezgâhtaki tepsiyi bir müşteriye teslim eder. Sürüklemeden bağımsızdır: masaya bırakma (Table) bunu çağırır,
     /// ileride garson geliştirmesi de aynı Deliver metodunu doğrudan çağıracak.
+    /// Ödeme = menü fiyatı + ek masa artışı (SalonSettings.GetSalePayment). Bahşiş menü fiyatından hesaplanır, artıştan etkilenmez.
     /// Altın burada eklenmez; EconomyManager CustomerServed'ı dinleyip ödeme + bahşişi ekler.
     /// </summary>
     public class OrderDelivery : MonoBehaviour
@@ -31,6 +32,12 @@ namespace CutiePie.Salon
 
         [Tooltip("Üretilen altın yazılarının konacağı boş nesne.")]
         [SerializeField] private Transform popupContainer;
+
+        // Başlangıçtakilerin üstüne açılmış masa sayısı (ödeme artışı için); round başında TableManager verir.
+        private int extraTableCount;
+
+        /// <summary>TableManager round kurulumunda çağırır.</summary>
+        public void SetExtraTableCount(int count) => extraTableCount = count;
 
         /// <summary>Bu tepsi şu an bu müşteriye götürülebilir mi? Durumu değiştirmez.</summary>
         public bool CanDeliver(Tray tray, Customer customer) =>
@@ -61,8 +68,8 @@ namespace CutiePie.Salon
             }
 
             // Ödeme ve bahşiş müşteri durumu değişmeden (sabır hâlâ akarken) hesaplanır.
-            int payment = order.TotalPrice;
-            int tip = customer.IsPatienceGreen ? CalculateTip(payment, customer) : 0;
+            int payment = settings.GetSalePayment(order.TotalPrice, extraTableCount);
+            int tip = customer.IsPatienceGreen ? CalculateTip(order.TotalPrice, customer) : 0;
 
             // Tepsi müşteriye gider: tezgâh boşalır (fiş tikleri de güncellenir), tepsi masaya oturur.
             tray.Counter.Release(tray);
@@ -76,12 +83,12 @@ namespace CutiePie.Salon
             return DeliveryResult.Correct;
         }
 
-        private int CalculateTip(int payment, Customer customer)
+        private int CalculateTip(int menuPrice, Customer customer)
         {
             float multiplier = customer.Type != null ? customer.Type.tipMultiplier : 0f;
 
             // Yarım değerler yukarı yuvarlanır (RoundManager'daki kombo hesabıyla aynı kural).
-            return (int)Math.Round(payment * settings.tipPaymentRatio * multiplier, MidpointRounding.AwayFromZero);
+            return (int)Math.Round(menuPrice * settings.tipPaymentRatio * multiplier, MidpointRounding.AwayFromZero);
         }
 
         private void ShowPopups(Vector3 customerPosition, int payment, int tip)

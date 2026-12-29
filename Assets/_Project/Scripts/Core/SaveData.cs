@@ -50,6 +50,9 @@ namespace CutiePie.Core
 
         /// <summary>Seviye başına en iyi yıldız ve skor. ProgressService yönetir.</summary>
         public List<LevelRecordEntry> levelRecords = new List<LevelRecordEntry>();
+
+        /// <summary>Süresi dolarak biten round sayısı (erken biten ve yarıda bırakılan sayılmaz). Eski kayıtlarda 0'dan başlar.</summary>
+        public int completedRounds;
     }
 
     /// <summary>Bir seviyenin kayıtlı rekoru. Kayıt varsa seviye en az bir kez bitirilmiştir.</summary>

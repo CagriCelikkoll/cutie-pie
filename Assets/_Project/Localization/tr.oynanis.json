@@ -18,7 +18,7 @@
     { "key": "upgrades.level", "value": "Seviye {0}/{1}" },
     { "key": "upgrades.buy", "value": "Satın al" },
     { "key": "upgrades.maxed", "value": "Tam" },
-    { "key": "upgrade.extra_table.desc", "value": "Daha çok müşteri için yeni bir masa açar." },
+    { "key": "upgrade.extra_table.desc", "value": "Yeni bir masa açar; satışlar %{0} daha çok kazandırır." },
     { "key": "upgrade.ready_tray.desc", "value": "Tabaklı tepsiler kendiliğinden hazırlanır." },
     { "key": "upgrade.auto_drink.desc", "value": "İçecekler kendiliğinden tepsiye gelir." },
     { "key": "upgrade.waiter.desc", "value": "Garson tepsiyi masaya senin yerine götürür." },
