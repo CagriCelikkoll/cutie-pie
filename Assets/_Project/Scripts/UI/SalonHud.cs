@@ -178,12 +178,23 @@ namespace CutiePie.UI
         }
 
         // Uygulama arka plana geçerken Mola açılır (round sürmüyorsa ya da girdi kilitliyse Pause hiçbir şey yapmaz).
+        // Salon rehberi açıkken açılmaz: zamanı rehber zaten durdurur, Mola onun karartmasının altında kalırdı. Yarım kalan
+        // sürükleme iptal edilir; oyuncu dönünce rehber aynı adımdan sürer.
         private void OnApplicationPause(bool pauseStatus)
         {
-            if (pauseStatus && enabled)
+            if (!pauseStatus || !enabled)
             {
-                Pause();
+                return;
             }
+
+            var salonTutorial = FindObjectOfType<SalonTutorial>();
+            if (salonTutorial != null && salonTutorial.IsOpen)
+            {
+                DragItem.CancelActiveDrag();
+                return;
+            }
+
+            Pause();
         }
 
         // Zaman ölçeği 0 iken de çalışır; Ayarlar ya da çıkış onayı kapanınca kartı geri getirir.

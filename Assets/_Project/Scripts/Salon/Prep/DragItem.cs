@@ -10,6 +10,7 @@ namespace CutiePie.Salon
     /// değilse parça dragReturnSpeed ile başlangıç konumuna döner ve kaynağa haber verilir.
     /// Aynı anda yalnızca bir sürükleme olur; çoklu dokunmada ikinci parmak yok sayılır.
     /// SalonInput kilitliyken (round bitti) yeni sürükleme başlamaz.
+    /// Geri dönüş gerçek zamanlıdır (Time.timeScale'den etkilenmez; Salon rehberi zamanı durdururken de çalışır).
     /// </summary>
     public class DragItem : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler
     {
@@ -29,6 +30,9 @@ namespace CutiePie.Salon
 
         /// <summary>Herhangi bir parça şu an parmak/fare altında mı?</summary>
         public static bool IsAnyDragActive => activeDrag != null;
+
+        /// <summary>Şu an parmak/fare altındaki parça; yoksa null.</summary>
+        public static ServingItem ActiveItem => activeDrag != null ? activeDrag.dragged : null;
 
         /// <summary>Bu kaynaktan çıkan parça sürükleniyor veya geri dönüyor.</summary>
         public bool IsBusy => dragged != null || returning != null;
@@ -135,8 +139,9 @@ namespace CutiePie.Salon
                 return;
             }
 
+            // Gerçek zamanlı: Salon rehberi (G40) Time.timeScale 0 iken sürüklemeye izin verir; ıskalanan parça yine yerine dönmeli.
             Transform tf = returning.transform;
-            tf.position = Vector3.MoveTowards(tf.position, startPosition, settings.dragReturnSpeed * Time.deltaTime);
+            tf.position = Vector3.MoveTowards(tf.position, startPosition, settings.dragReturnSpeed * Time.unscaledDeltaTime);
             if ((tf.position - startPosition).sqrMagnitude > Mathf.Epsilon)
             {
                 return;

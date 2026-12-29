@@ -6,11 +6,13 @@ using System.Reflection;
 using CutiePie.Core.Data;
 using CutiePie.Core.Shop;
 using CutiePie.Kitchen;
+using CutiePie.Salon;
 using CutiePie.UI;
 using CutiePie.Upgrades;
 using NUnit.Framework;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using Object = UnityEngine.Object;
 
@@ -789,6 +791,298 @@ namespace CutiePie.Core.Editor.PlayModeScenarios
             Assert.IsTrue(TutorialProgress.IsShown(TutorialIds.Salon), "Rehber gösterildi olarak işaretlenmedi.");
             Assert.AreEqual(1f, Time.timeScale, "Rehber kapanınca timeScale 1'e dönmedi.");
             CollectionAssert.AreEquivalent(prefsBefore, ReadTutorialPrefs(), "Rehber gerçek PlayerPrefs'e yazıldı.");
+        }
+
+        // ---- G40: eylem bekleyen salon rehberi. Sürüklemeler gerçek raycast'ten geçer (karartma, delik ve collider denetlenir).
+
+        private const string TrayKey = "tutorial.salon.tray";
+        private const string PlateKey = "tutorial.salon.plate";
+        private const string CakeKey = "tutorial.salon.cake";
+        private const string DrinkKey = "tutorial.salon.drink";
+        private const string DeliverKey = "tutorial.salon.deliver";
+        private const string DoneKey = "tutorial.salon.done";
+
+        // Tepsi, tabak, dilim, içecek; çöpe atınca tabak adımına dönüş, yeniden hazırlama, teslim, son balon.
+        private static IEnumerator SalonTutorialFullFlow()
+        {
+            yield return OpenSalonTutorial(5);
+            Customer customer = SeatedCustomers().Single();
+            Assert.IsNotNull(customer.Order.Cake);
+
+            // Karartılan yerden sürükleme başlamaz.
+            Assert.IsNull(BeginDrag(SmokeTestContext.Find<PlateStack>().transform.position), "Karartılan tabak yığını tutulabildi.");
+
+            yield return PrepareOrder(customer);
+            yield return DragTo(Counter.CurrentTray.transform.position, SmokeTestContext.Find<TrashBin>().transform.position);
+            yield return UntilStep(PlateKey);
+            Assert.IsNull(Counter.CurrentTray.Slice);
+            Assert.IsNull(Counter.CurrentTray.Drink);
+
+            yield return PrepareOrder(customer);
+            yield return DragTo(Counter.CurrentTray.transform.position, customer.Table.SnapPoint);
+            yield return UntilStep(DoneKey);
+            Assert.AreEqual(CustomerState.Eating, customer.State);
+            Assert.IsFalse(TutorialProgress.IsShown(TutorialIds.Salon));
+
+            yield return SmokeTestContext.Until(() =>
+            {
+                Tutorial.Overlay.Next();
+                return !Tutorial.IsOpen;
+            }, "Son balon dokununca kapanmadı.");
+            Assert.IsTrue(TutorialProgress.IsShown(TutorialIds.Salon), "Rehber gösterildi olarak işaretlenmedi.");
+            AssertTutorialGone();
+        }
+
+        // Son dilim eldeyken rehber sürer; çöpe gidince gösterildi sayılmadan kapanır, sonraki uygun müşteride açılır.
+        private static IEnumerator SalonTutorialLastSlice()
+        {
+            yield return OpenSalonTutorial(1);
+            Customer first = SeatedCustomers().Single();
+            ProductData cake = first.Order.Cake;
+            Assert.IsNotNull(cake);
+            yield return PrepareTrayAndPlate();
+
+            // Dilim eldeyken stok 0 görünse de rehber kapanmaz.
+            PointerEventData drag = BeginDrag(ShelfSlotOf(cake).transform.position);
+            Assert.IsNotNull(drag, "Son dilim tutulamadı.");
+            SetStock(cake.id, 0);
+            yield return Frames(5);
+            Assert.IsTrue(Tutorial.IsOpen, "Son dilim eldeyken rehber kapandı.");
+            SetStock(cake.id, 1);
+            yield return EndDrag(drag, Counter.CurrentTray.SnapPoint);
+            yield return UntilStep(DrinkKey);
+            Assert.AreEqual(0, Game.Stock.Get(cake.id));
+            yield return DragTo(ShelfSlotOf(first.Order.Drink).transform.position, Counter.CurrentTray.SnapPoint);
+            yield return UntilStep(DeliverKey);
+
+            // Tepsi çöpün üstünde ama bırakılmadı: sürer. Bırakılınca kapanır.
+            drag = BeginDrag(Counter.CurrentTray.transform.position);
+            Assert.IsNotNull(drag, "Tepsi tutulamadı.");
+            MoveDrag(drag, SmokeTestContext.Find<TrashBin>().transform.position);
+            yield return Frames(5);
+            Assert.IsTrue(Tutorial.IsOpen, "Dilim çöpe gitmeden rehber kapandı.");
+            yield return EndDrag(drag, SmokeTestContext.Find<TrashBin>().transform.position);
+            yield return SmokeTestContext.Until(() => !Tutorial.IsOpen, "Dilim kalmayınca rehber kapanmadı.");
+            Assert.IsFalse(TutorialProgress.IsShown(TutorialIds.Salon), "Yarım kalan rehber gösterildi sayıldı.");
+            AssertTutorialGone();
+
+            float remaining = SmokeTestContext.Find<RoundManager>().RemainingSeconds;
+            yield return SmokeTestContext.Until(() => SmokeTestContext.Find<RoundManager>().RemainingSeconds < remaining,
+                "Rehber kapanınca round süresi akmadı.");
+
+            // Tepsi çöpten tezgâha dönünce yeniden tutulabilmeli.
+            yield return SmokeTestContext.Until(() => CanGrabTray(Counter.CurrentTray), "Rehber kapanınca tepsi tutulamadı.", 2f);
+
+            yield return UntilTutorialOpens();
+            Customer next = SeatedCustomers().Last();
+            Assert.AreNotSame(first, next);
+            Assert.AreNotEqual(cake, next.Order.Cake, "Rehber karşılanamayan siparişte açıldı.");
+        }
+
+        // Uygulama arka plana geçip dönünce Mola açılmaz, rehber aynı adımda sürer. Rehber kapalıyken Mola eskisi gibi açılır.
+        private static IEnumerator SalonTutorialAppPause()
+        {
+            yield return OpenSalonTutorial(5);
+            var hud = SmokeTestContext.Find<SalonHud>();
+            var pauseContent = SmokeTestContext.Ref<GameObject>(hud, "pauseContent");
+
+            // Tepsi eldeyken geçilir: sürükleme iptal olur, tepsi yığına döner.
+            Assert.IsNotNull(BeginDrag(SmokeTestContext.Find<TrayStack>().transform.position), "Tepsi tutulamadı.");
+            hud.SendMessage("OnApplicationPause", true);
+            yield return null;
+            hud.SendMessage("OnApplicationPause", false);
+            yield return Frames(3);
+            Assert.IsFalse(pauseContent.activeInHierarchy, "Rehber açıkken Mola açıldı.");
+            Assert.AreEqual(TrayKey, CurrentStepKey);
+            Assert.AreEqual(0f, Time.timeScale);
+            Assert.IsFalse(SalonInput.IsLocked, "Dönünce girdi kilitli kaldı.");
+            Assert.IsFalse(DragItem.IsAnyDragActive);
+            Assert.IsNull(Counter.CurrentTray);
+            yield return PrepareTrayAndPlate();
+
+            Tutorial.Overlay.Skip();
+            AssertTutorialGone();
+            hud.SendMessage("OnApplicationPause", true);
+            Assert.IsTrue(pauseContent.activeInHierarchy, "Rehber kapalıyken Mola açılmadı.");
+            Assert.AreEqual(0f, Time.timeScale);
+        }
+
+        // Siparişindeki pasta stokta olmayan müşteride rehber açılmaz; karşılanabilen sonraki müşteride açılır.
+        private static IEnumerator SalonTutorialSkipsUnstockedOrder()
+        {
+            yield return OpenSalonWithStock(5);
+            yield return SmokeTestContext.Until(() => Object.FindObjectOfType<Customer>() != null, "Müşteri gelmedi.");
+            var first = Object.FindObjectOfType<Customer>();
+            ProductData cake = first.Order.Cake;
+            Assert.IsNotNull(cake);
+            Assert.AreEqual(CustomerState.WalkingIn, first.State);
+            SetStock(cake.id, 0);
+
+            yield return SmokeTestContext.Until(() => first.State == CustomerState.Seated, "Müşteri oturmadı.");
+            yield return Frames(5);
+            Assert.IsFalse(Tutorial.IsOpen, "Rehber stokta olmayan siparişte açıldı.");
+            Assert.AreEqual(1f, Time.timeScale);
+            Assert.IsFalse(TutorialProgress.IsShown(TutorialIds.Salon));
+
+            yield return UntilTutorialOpens();
+            Customer next = SeatedCustomers().Last();
+            Assert.AreNotSame(first, next);
+            Assert.AreNotEqual(cake, next.Order.Cake);
+        }
+
+        private static ScreenTutorial Tutorial => SmokeTestContext.Find<SalonTutorial>().GetComponent<ScreenTutorial>();
+
+        private static PrepCounter Counter => SmokeTestContext.Find<PrepCounter>();
+
+        private static string CurrentStepKey => Tutorial.IsOpen ? Tutorial.Overlay.CurrentStep.key : null;
+
+        private static IEnumerable<Customer> SeatedCustomers() =>
+            Object.FindObjectsOfType<Customer>().Where(c => c.State == CustomerState.Seated).OrderBy(c => c.Id);
+
+        private static IEnumerator OpenSalonWithStock(int slices)
+        {
+            Assert.IsTrue(TutorialProgress.TestStore.Remove(TutorialIds.Salon));
+            yield return SmokeTestContext.Boot();
+            foreach (RecipeData recipe in Game.Config.kitchen.recipes)
+            {
+                SetStock(recipe.product.id, slices);
+            }
+
+            SmokeTestContext.Click(SmokeTestContext.Find<ShopScreen>(), "cashierButton");
+            yield return SmokeTestContext.WaitForScene("Salon");
+        }
+
+        private static IEnumerator OpenSalonTutorial(int slices)
+        {
+            yield return OpenSalonWithStock(slices);
+            yield return UntilTutorialOpens();
+            Assert.AreEqual(TrayKey, CurrentStepKey);
+        }
+
+        private static IEnumerator UntilTutorialOpens()
+        {
+            if (!Tutorial.IsOpen)
+            {
+                Time.timeScale = 4f;
+            }
+
+            yield return SmokeTestContext.Until(() => Tutorial.IsOpen, "Salon rehberi açılmadı.", 40f);
+            Assert.AreEqual(0f, Time.timeScale, "Rehber açılınca zaman durmadı.");
+            yield return Frames(2);
+        }
+
+        private static IEnumerator UntilStep(string key)
+        {
+            yield return SmokeTestContext.Until(() => CurrentStepKey == key, "Rehber adımı gelmedi: " + key);
+
+            // Çöpten dönen tepsi yerine otursun.
+            yield return SmokeTestContext.Until(() =>
+            {
+                Tray tray = Counter.CurrentTray;
+                return tray == null || (tray.transform.position - tray.HomeSlot.position).sqrMagnitude <= Mathf.Epsilon;
+            }, "Tepsi tezgâhtaki yerine dönmedi.");
+            yield return null;
+        }
+
+        private static IEnumerator PrepareTrayAndPlate()
+        {
+            if (Counter.CurrentTray == null)
+            {
+                yield return DragTo(SmokeTestContext.Find<TrayStack>().transform.position, Counter.SnapPoint);
+                yield return UntilStep(PlateKey);
+            }
+
+            yield return DragTo(SmokeTestContext.Find<PlateStack>().transform.position, Counter.CurrentTray.SnapPoint);
+            yield return UntilStep(CakeKey);
+        }
+
+        private static IEnumerator PrepareOrder(Customer customer)
+        {
+            yield return PrepareTrayAndPlate();
+            yield return DragTo(ShelfSlotOf(customer.Order.Cake).transform.position, Counter.CurrentTray.SnapPoint);
+            yield return UntilStep(DrinkKey);
+            yield return DragTo(ShelfSlotOf(customer.Order.Drink).transform.position, Counter.CurrentTray.SnapPoint);
+            yield return UntilStep(DeliverKey);
+        }
+
+        private static ShelfSlot ShelfSlotOf(ProductData product)
+        {
+            ProductShelf shelf = Object.FindObjectsOfType<ProductShelf>().First(s => s.Category == product.category);
+            Assert.IsTrue(shelf.TryShowProduct(product, out ShelfSlot slot), product.id + " rafta yok.");
+            return slot;
+        }
+
+        // Rehberden sonra hiçbir iz kalmaz: zaman, girdi kilidi, karartma.
+        private static void AssertTutorialGone()
+        {
+            Assert.IsFalse(Tutorial.IsOpen);
+            Assert.AreEqual(1f, Time.timeScale, "Rehber kapanınca timeScale 1'e dönmedi.");
+            Assert.IsFalse(SalonInput.IsLocked, "Rehber kapanınca girdi kilitli kaldı.");
+            Assert.IsFalse(SmokeTestContext.Ref<GameObject>(Tutorial.Overlay, "content").activeInHierarchy, "Karartma ekranda kaldı.");
+        }
+
+        private static IEnumerator Frames(int count)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                yield return null;
+            }
+        }
+
+        // Noktadaki en üst nesneyi sürüklemeye başlar; sürükleme başlamazsa null.
+        private static PointerEventData BeginDrag(Vector3 world)
+        {
+            var pointer = new PointerEventData(EventSystem.current)
+            {
+                button = PointerEventData.InputButton.Left,
+                pointerId = -1,
+                position = Camera.main.WorldToScreenPoint(world)
+            };
+            var hits = new List<RaycastResult>();
+            EventSystem.current.RaycastAll(pointer, hits);
+            if (hits.Count == 0)
+            {
+                return null;
+            }
+
+            pointer.pointerCurrentRaycast = hits[0];
+            pointer.pointerPressRaycast = hits[0];
+            pointer.pointerDrag = ExecuteEvents.GetEventHandler<IDragHandler>(hits[0].gameObject);
+            if (pointer.pointerDrag == null)
+            {
+                return null;
+            }
+
+            ExecuteEvents.Execute(pointer.pointerDrag, pointer, ExecuteEvents.beginDragHandler);
+            return DragItem.IsAnyDragActive ? pointer : null;
+        }
+
+        private static void MoveDrag(PointerEventData pointer, Vector3 world)
+        {
+            pointer.position = Camera.main.WorldToScreenPoint(world);
+            ExecuteEvents.Execute(pointer.pointerDrag, pointer, ExecuteEvents.dragHandler);
+        }
+
+        private static IEnumerator EndDrag(PointerEventData pointer, Vector3 world)
+        {
+            MoveDrag(pointer, world);
+            yield return null;
+            ExecuteEvents.Execute(pointer.pointerDrag, pointer, ExecuteEvents.endDragHandler);
+            yield return null;
+        }
+
+        private static IEnumerator DragTo(Vector3 from, Vector3 to)
+        {
+            PointerEventData pointer = BeginDrag(from);
+            Assert.IsNotNull(pointer, $"Sürükleme başlamadı ({CurrentStepKey}).");
+            yield return EndDrag(pointer, to);
+        }
+
+        private static bool CanGrabTray(Tray tray)
+        {
+            bool grabbed = BeginDrag(tray.HomeSlot.position) != null;
+            DragItem.CancelActiveDrag();
+            return grabbed;
         }
 
         private static Dictionary<string, int> ReadTutorialPrefs()

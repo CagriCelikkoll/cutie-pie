@@ -2757,37 +2757,33 @@ PrefabInstance:
       value: SalonTutorial
       objectReference: {fileID: 0}
     - target: {fileID: 6887566601430300754, guid: f49d2dc657ab11f49ab817a9a5458f1c, type: 3}
-      propertyPath: hud
+      propertyPath: trashBin
       value: 
-      objectReference: {fileID: 1519682726}
+      objectReference: {fileID: 734389868}
+    - target: {fileID: 6887566601430300754, guid: f49d2dc657ab11f49ab817a9a5458f1c, type: 3}
+      propertyPath: cakeShelf
+      value: 
+      objectReference: {fileID: 1596029482}
+    - target: {fileID: 6887566601430300754, guid: f49d2dc657ab11f49ab817a9a5458f1c, type: 3}
+      propertyPath: trayStack
+      value: 
+      objectReference: {fileID: 1918310449}
+    - target: {fileID: 6887566601430300754, guid: f49d2dc657ab11f49ab817a9a5458f1c, type: 3}
+      propertyPath: drinkShelf
+      value: 
+      objectReference: {fileID: 520524766}
+    - target: {fileID: 6887566601430300754, guid: f49d2dc657ab11f49ab817a9a5458f1c, type: 3}
+      propertyPath: plateStack
+      value: 
+      objectReference: {fileID: 412800140}
+    - target: {fileID: 6887566601430300754, guid: f49d2dc657ab11f49ab817a9a5458f1c, type: 3}
+      propertyPath: prepCounter
+      value: 
+      objectReference: {fileID: 1569522883}
     - target: {fileID: 6887566601430300754, guid: f49d2dc657ab11f49ab817a9a5458f1c, type: 3}
       propertyPath: tableManager
       value: 
       objectReference: {fileID: 133322891}
-    - target: {fileID: 6887566601430300754, guid: f49d2dc657ab11f49ab817a9a5458f1c, type: 3}
-      propertyPath: prepAreaTargets.Array.size
-      value: 5
-      objectReference: {fileID: 0}
-    - target: {fileID: 6887566601430300754, guid: f49d2dc657ab11f49ab817a9a5458f1c, type: 3}
-      propertyPath: prepAreaTargets.Array.data[0]
-      value: 
-      objectReference: {fileID: 520524765}
-    - target: {fileID: 6887566601430300754, guid: f49d2dc657ab11f49ab817a9a5458f1c, type: 3}
-      propertyPath: prepAreaTargets.Array.data[1]
-      value: 
-      objectReference: {fileID: 1596029481}
-    - target: {fileID: 6887566601430300754, guid: f49d2dc657ab11f49ab817a9a5458f1c, type: 3}
-      propertyPath: prepAreaTargets.Array.data[2]
-      value: 
-      objectReference: {fileID: 1918310447}
-    - target: {fileID: 6887566601430300754, guid: f49d2dc657ab11f49ab817a9a5458f1c, type: 3}
-      propertyPath: prepAreaTargets.Array.data[3]
-      value: 
-      objectReference: {fileID: 412800138}
-    - target: {fileID: 6887566601430300754, guid: f49d2dc657ab11f49ab817a9a5458f1c, type: 3}
-      propertyPath: prepAreaTargets.Array.data[4]
-      value: 
-      objectReference: {fileID: 1569522882}
     - target: {fileID: 7705879873407072517, guid: f49d2dc657ab11f49ab817a9a5458f1c, type: 3}
       propertyPath: m_Pivot.x
       value: 0.5
