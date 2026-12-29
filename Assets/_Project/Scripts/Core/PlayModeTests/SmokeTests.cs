@@ -94,6 +94,18 @@ namespace CutiePie.PlayModeTests
         [UnityTest]
         public IEnumerator SalonTutorialBackMarksShown() => Run(nameof(SalonTutorialBackMarksShown));
 
+        [UnityTest]
+        public IEnumerator SalonTutorialFullFlow() => Run(nameof(SalonTutorialFullFlow));
+
+        [UnityTest]
+        public IEnumerator SalonTutorialLastSlice() => Run(nameof(SalonTutorialLastSlice));
+
+        [UnityTest]
+        public IEnumerator SalonTutorialAppPause() => Run(nameof(SalonTutorialAppPause));
+
+        [UnityTest]
+        public IEnumerator SalonTutorialSkipsUnstockedOrder() => Run(nameof(SalonTutorialSkipsUnstockedOrder));
+
         private static IEnumerator Run(string scenario) => (IEnumerator)Invoke("Run", scenario);
 
         // Yansımanın tek noktası. İstisna sarmalanmadan dışarı verilir (Assert hataları okunur kalsın).
