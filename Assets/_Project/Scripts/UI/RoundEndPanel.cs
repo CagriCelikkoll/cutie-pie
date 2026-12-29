@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using CutiePie.Ads;
@@ -6,14 +7,18 @@ using CutiePie.Core.Data;
 using CutiePie.Core.Localization;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace CutiePie.UI
 {
     /// <summary>
     /// Round sonu ekranı. GameEvents.RoundEnded gelince salonun üstünde açılır, RoundStarted gelince kapanır.
-    /// Kazanılan altın ve bahşiş sayarak çıkar, en yüksek kombo yazılır, yıldızlar tek tek dolar;
-    /// round 3 kaçırmayla erken bittiyse uyarı satırı görünür.
+    /// G42 açılış animasyonu (gerçek zamanlı): Toplam kazanç → Bahşiş → En yüksek kombo sırayla 0'dan sayar
+    /// (toplam RoundEndSettings.countUpTotalDuration, sona doğru yavaşlar; kombo yoksa "0"), sonra yıldızlar StarRow ile
+    /// tek tek dolar, en son rekor rozeti ya da "En iyi" satırı çıkar. Perdeye/karta dokununca animasyon atlanır ve her şey
+    /// son hâline gelir; butonlar animasyon sırasında da basılabilir, basılınca önce animasyon biter.
+    /// Round 3 kaçırmayla erken bittiyse uyarı satırı görünür (animasyondan bağımsız, hemen).
     /// Butonlar: Reklam izle 2x (bir kez; kazanç 0 ise veya reklamlar kapalıysa gizli), Tekrar oyna, Pastaneye dön, Geliştirmeler.
     /// Reklam oynarken tüm butonlar kapalıdır.
     /// G31 stok uyarısı: round menüsündeki herhangi bir pastanın dolaptaki dilimi RoundEndSettings.lowStockSliceThreshold'un
@@ -23,11 +28,14 @@ namespace CutiePie.UI
     /// G35 rekor: seviyenin önceki rekoru varken skor veya yıldız rekoru kırıldıysa yıldızların sağında eğik "Yeni rekor!" rozeti
     /// yıldızlar dolduktan sonra zıplayarak çıkar, sonra hafifçe nabız atıp parlar (gerçek zamanlı). Alt satırı: skor rekoru
     /// kırıldıysa önceki skor, yalnızca yıldız rekoru kırıldıysa "Yıldız rekoru!". Rekor kırılmadıysa aynı yerde sade
-    /// "En iyi: {0}" satırı görünür. İlk oyunda ikisi de görünmez. Kartı uzatmaz.
+    /// "En iyi: {0}" satırı yıldızlardan sonra görünür. İlk oyunda ikisi de görünmez. Kartı uzatmaz.
     /// </summary>
-    public class RoundEndPanel : MonoBehaviour
+    public class RoundEndPanel : MonoBehaviour, IPointerDownHandler
     {
-        // Yerelleştirme anahtarları; metinler Localization/tr.json ve en.json'dadır.
+        // Sırayla sayan istatistik satırları (Toplam kazanç, Bahşiş, En yüksek kombo); toplam sayma süresi bunlara eşit bölünür.
+        private const int CountUpRowCount = 3;
+
+        // Yerelleştirme anahtarları; metinler Localization/<dil>.oynanis.json'dadır.
         private const string KeyTitleCompleted = "round_end.title_completed";
         private const string KeyTitleEarly = "round_end.title_early";
         private const string KeyEarlyReason = "round_end.early_reason";
@@ -120,6 +128,17 @@ namespace CutiePie.UI
         private Coroutine revealRoutine;
         private Coroutine goldRoutine;
 
+        // Açılış animasyonu (sayma → yıldızlar → rozet) sürüyor mu; dokunuş veya buton FinishReveal ile bitirir.
+        private bool revealing;
+
+        // Kombo satırında yazan değer; yazı yalnızca değer değişince yenilenir (-1: henüz yazılmadı).
+        private int shownCombo = -1;
+
+        // Sayma coroutine'ine verilen yazma metotları (her açılışta yeni delegate üretilmesin diye Awake'te bir kez).
+        private Action<int> setGoldAction;
+        private Action<int> setTipsAction;
+        private Action<int> setComboAction;
+
         // Prefab'daki yeri; reklam butonu gizliyken Tekrar oyna aynı satırda ortaya alınır.
         private RectTransform playAgainRect;
         private Vector2 playAgainHomePosition;
@@ -145,6 +164,9 @@ namespace CutiePie.UI
         // Rekor rozeti açık mı; zıplamanın başladığı gerçek zaman (yıldızlar dolmadan önce < 0, rozet görünmez).
         private bool recordShown;
         private float recordRevealTime = -1f;
+
+        // "En iyi" satırı bu round'da gösterilecek mi; yıldızlar dolana (veya atlanana) kadar kapalı bekler.
+        private bool bestScorePending;
 
         // Editör önizlemesi: sahte sonuçla açıldıysa 2x reklam butonu gizlenir (gerçek altın verilmesin).
         private bool previewing;
@@ -190,6 +212,10 @@ namespace CutiePie.UI
             }
 
             CacheCardLayout();
+
+            setGoldAction = SetGold;
+            setTipsAction = SetTips;
+            setComboAction = SetCombo;
 
             AddListener(adButton, HandleAdClicked);
             AddListener(playAgainButton, HandlePlayAgainClicked);
@@ -275,16 +301,11 @@ namespace CutiePie.UI
                 SetKey(earlyEndText, KeyEarlyReason, result.misses);
             }
 
-            if (result.highestCombo > 0)
-            {
-                SetKey(comboValue, KeyComboValue, result.highestCombo);
-            }
-            else
-            {
-                SetKey(comboValue, KeyComboNone);
-            }
+            // Üç satır da 0'dan başlar; Reveal sırayla sayar.
+            shownCombo = -1;
             SetGold(0);
             SetTips(0);
+            SetCombo(0);
             starRow.ResetStars(settings);
 
             // Kazanç yoksa ikiye katlanacak bir şey de yok: buton gizlenir.
@@ -301,6 +322,7 @@ namespace CutiePie.UI
             SetMainButtonsInteractable(true);
             RefreshAdButton();
 
+            revealing = true;
             revealRoutine = StartCoroutine(Reveal());
         }
 
@@ -315,6 +337,7 @@ namespace CutiePie.UI
             ResetKitchenPulse();
             recordShown = false;
             recordRevealTime = -1f;
+            bestScorePending = false;
 
             if (upgradesPanel != null)
             {
@@ -327,48 +350,94 @@ namespace CutiePie.UI
             }
         }
 
-        // Önce altın ve bahşiş sayarak çıkar, sonra yıldızlar dolar.
+        // Toplam kazanç → Bahşiş → En yüksek kombo sırayla sayar, sonra yıldızlar tek tek dolar, en son rekor rozeti /
+        // "En iyi" satırı çıkar. Hepsi gerçek zamanlıdır. Yarıda kesilirse FinishReveal son hâli kurar.
         private IEnumerator Reveal()
         {
-            goldRoutine = StartCoroutine(CountGold(0, result.goldEarned, settings.countUpDuration));
+            float rowDuration = settings.countUpTotalDuration / CountUpRowCount;
+            yield return CountUp(0, result.goldEarned, rowDuration, setGoldAction);
+            yield return CountUp(0, result.tipsEarned, rowDuration, setTipsAction);
+            yield return CountUp(0, result.highestCombo, rowDuration, setComboAction);
 
-            float elapsed = 0f;
-            while (elapsed < settings.countUpDuration)
-            {
-                elapsed += Time.unscaledDeltaTime;
-                float t = Mathf.Clamp01(elapsed / settings.countUpDuration);
-                SetTips(Mathf.RoundToInt(Mathf.Lerp(0, result.tipsEarned, t)));
-                yield return null;
-            }
-
-            SetTips(result.tipsEarned);
+            // StarRow.Fill bu coroutine'in içinde çalışır; FinishReveal coroutine'i durdurunca o da durur.
             yield return starRow.Fill(result.stars, settings);
 
-            // Rekor rozeti yıldızlardan sonra zıplayarak çıkar (AnimateRecordBadge sürer).
-            if (recordShown)
-            {
-                recordRevealTime = Time.unscaledTime;
-            }
-
             revealRoutine = null;
+            revealing = false;
+            ShowRecordAfterStars(false);
         }
 
-        private IEnumerator CountGold(int from, int to, float duration)
+        // from'dan to'ya sona doğru yavaşlayarak (ease-out) sayar. Hedef başlangıca eşitse veya süre 0 ise beklemeden yazar.
+        private static IEnumerator CountUp(int from, int to, float duration, Action<int> write)
         {
+            if (to == from || duration <= 0f)
+            {
+                write(to);
+                yield break;
+            }
+
             float elapsed = 0f;
             while (elapsed < duration)
             {
                 elapsed += Time.unscaledDeltaTime;
-                SetGold(Mathf.RoundToInt(Mathf.Lerp(from, to, Mathf.Clamp01(elapsed / duration))));
+                float t = EaseOut(Mathf.Clamp01(elapsed / duration));
+                write(Mathf.RoundToInt(Mathf.Lerp(from, to, t)));
                 yield return null;
             }
 
-            SetGold(to);
+            write(to);
+        }
+
+        // Kübik ease-out: hızlı başlar, sona doğru yavaşlar.
+        private static float EaseOut(float t)
+        {
+            float inverse = 1f - t;
+            return 1f - inverse * inverse * inverse;
+        }
+
+        private IEnumerator CountGold(int from, int to, float duration)
+        {
+            yield return CountUp(from, to, duration, setGoldAction);
             goldRoutine = null;
         }
 
+        /// <summary>
+        /// Açılış animasyonu sürüyorsa keser ve her şeyi son hâline getirir: üç sayı, yıldızlar, rekor rozeti (zıplaması
+        /// bitmiş, nabız sürer) ya da "En iyi" satırı. Animasyon bittiyse hiçbir şey yapmaz.
+        /// </summary>
+        public void FinishReveal()
+        {
+            if (!revealing || result == null || settings == null)
+            {
+                return;
+            }
+
+            revealing = false;
+            if (revealRoutine != null)
+            {
+                StopCoroutine(revealRoutine);
+                revealRoutine = null;
+            }
+
+            // 2x sayımı (goldRoutine) yalnızca animasyon bittikten sonra başlar; yine de sürüyorsa altına dokunulmaz.
+            if (goldRoutine == null)
+            {
+                SetGold(bonusClaimed ? result.goldEarned * 2 : result.goldEarned);
+            }
+
+            SetTips(result.tipsEarned);
+            SetCombo(result.highestCombo);
+            starRow.Complete(result.stars, settings);
+            ShowRecordAfterStars(true);
+        }
+
+        // Perdeye veya karta dokunuş (Button olmayan her yer) buraya kadar çıkar: animasyon atlanır.
+        // Butonlar dokunuşu kendileri alır; onların işleyicileri FinishReveal'i ayrıca çağırır.
+        public void OnPointerDown(PointerEventData eventData) => FinishReveal();
+
         private void StopRoutines()
         {
+            revealing = false;
             if (revealRoutine != null)
             {
                 StopCoroutine(revealRoutine);
@@ -384,8 +453,10 @@ namespace CutiePie.UI
 
         // ------------------------------------------------------------------ Butonlar
 
+        // Her buton önce açılış animasyonunu bitirir (sayılar, yıldızlar ve rozet son hâline gelir), sonra kendi işini yapar.
         private void HandleAdClicked()
         {
+            FinishReveal();
             IAdsService ads = GameManager.Instance != null ? GameManager.Instance.Ads : null;
             if (adPlaying || bonusClaimed || result == null || ads == null || !ads.IsRewardedReady)
             {
@@ -459,6 +530,7 @@ namespace CutiePie.UI
 
         private void HandlePlayAgainClicked()
         {
+            FinishReveal();
             if (adPlaying)
             {
                 return;
@@ -476,6 +548,7 @@ namespace CutiePie.UI
 
         private void HandleShopClicked()
         {
+            FinishReveal();
             if (adPlaying)
             {
                 return;
@@ -492,6 +565,7 @@ namespace CutiePie.UI
 
         private void HandleUpgradesClicked()
         {
+            FinishReveal();
             if (!adPlaying && upgradesPanel != null)
             {
                 upgradesPanel.Open();
@@ -500,6 +574,7 @@ namespace CutiePie.UI
 
         private void HandleKitchenClicked()
         {
+            FinishReveal();
             if (adPlaying)
             {
                 return;
@@ -759,15 +834,33 @@ namespace CutiePie.UI
                 }
             }
 
-            bool showBest = hadRecord && !newRecord && bestScoreRow != null;
+            // "En iyi" satırı da yıldızlardan sonra çıkar (ShowRecordAfterStars); o zamana kadar kapalı bekler.
+            bestScorePending = hadRecord && !newRecord && bestScoreRow != null;
             if (bestScoreRow != null)
             {
-                bestScoreRow.SetActive(showBest);
+                bestScoreRow.SetActive(false);
             }
 
-            if (showBest)
+            if (bestScorePending)
             {
                 SetKey(bestScoreText, KeyBestScore, result.previousBestScore);
+            }
+        }
+
+        // Yıldızlar dolunca (instant: dokununca atlamada) rozet ya da "En iyi" satırı görünür. Atlamada rozet zıplamayı
+        // geçer: ölçeği hemen 1'dir, nabız ve parlama oradan sürer.
+        private void ShowRecordAfterStars(bool instant)
+        {
+            if (recordShown && recordRevealTime < 0f)
+            {
+                recordRevealTime = Time.unscaledTime - (instant && settings != null ? settings.recordPopDuration : 0f);
+                AnimateRecordBadge();
+            }
+
+            if (bestScorePending && bestScoreRow != null)
+            {
+                bestScorePending = false;
+                bestScoreRow.SetActive(true);
             }
         }
 
@@ -853,6 +946,25 @@ namespace CutiePie.UI
             if (tipsValue != null)
             {
                 tipsValue.SetText("{0}", value);
+            }
+        }
+
+        // Kombo 0 ise "0" (round_end.combo_none), değilse "{0} art arda". Değer değişmediyse yazı yenilenmez.
+        private void SetCombo(int value)
+        {
+            if (value == shownCombo)
+            {
+                return;
+            }
+
+            shownCombo = value;
+            if (value > 0)
+            {
+                SetKey(comboValue, KeyComboValue, value);
+            }
+            else
+            {
+                SetKey(comboValue, KeyComboNone);
             }
         }
 

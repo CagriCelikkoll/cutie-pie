@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 00c6860c11500b74db60aba298d52b30, type: 3}
   m_Name: RoundEndSettings
   m_EditorClassIdentifier: 
-  countUpDuration: 0.8
+  countUpTotalDuration: 1.2
   bonusCountUpDuration: 0.6
   firstStarDelay: 0.2
   starInterval: 0.45

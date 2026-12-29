@@ -23,7 +23,7 @@
     { "key": "upgrade.auto_drink.desc", "value": "İçecekler kendiliğinden tepsiye gelir." },
     { "key": "upgrade.waiter.desc", "value": "Garson tepsiyi masaya senin yerine götürür." },
     { "key": "common.close", "value": "Kapat" },
-    { "key": "round_end.combo_none", "value": "-" },
+    { "key": "round_end.combo_none", "value": "0" },
     { "key": "salon.sold_out", "value": "Tükendi" },
     { "key": "salon.no_stock_title", "value": "Vitrinde hiç pasta yok!" },
     { "key": "salon.no_stock_message", "value": "Mutfakta pasta pişir." },
