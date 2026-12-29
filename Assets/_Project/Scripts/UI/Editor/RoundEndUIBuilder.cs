@@ -187,6 +187,7 @@ namespace CutiePie.UI.Editor
                 // Baştan kurulumda da stok uyarısı parçaları eklenir (yerinde güncelleme menüsüyle aynı kod).
                 EnsureLowStockParts(root, settings, rounded);
                 EnsureRecordParts(root, settings, rounded, star);
+                FeedbackUIBuilder.EnsureRoundEndConfetti(root);
 
                 // Prefab içerik kapalı kaydedilir; panel Awake'te de kendini gizler.
                 content.gameObject.SetActive(false);

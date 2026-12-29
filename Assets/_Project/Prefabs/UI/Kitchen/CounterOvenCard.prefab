@@ -148,6 +148,7 @@ GameObject:
   - component: {fileID: 5791852203816042893}
   - component: {fileID: 6724597376442088836}
   - component: {fileID: 3367407746634079090}
+  - component: {fileID: 6793871955718821955}
   m_Layer: 0
   m_Name: CounterOvenCard
   m_TagString: Untagged
@@ -302,6 +303,20 @@ MonoBehaviour:
   countdownText: {fileID: 322533395556235914}
   progressFill: {fileID: 3490421469703088719}
   hoverFrame: {fileID: 7160928970380424128}
+--- !u!114 &6793871955718821955
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 825768975231131512}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dc277b83a20d06a44a67e3bfaa45ab3e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  settings: {fileID: 11400000, guid: 415f3d6d4f6326d499f7d2e097cf629b, type: 2}
+  target: {fileID: 0}
 --- !u!1 &1553575248073812979
 GameObject:
   m_ObjectHideFlags: 0

@@ -426,6 +426,7 @@ GameObject:
   - component: {fileID: 4333502747472347371}
   - component: {fileID: 7018211028122233484}
   - component: {fileID: 6374882114888131070}
+  - component: {fileID: 113475091413611742}
   m_Layer: 0
   m_Name: GoToKitchenButton
   m_TagString: Untagged
@@ -535,6 +536,20 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls: []
+--- !u!114 &113475091413611742
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2409281985924582771}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dc277b83a20d06a44a67e3bfaa45ab3e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  settings: {fileID: 11400000, guid: 415f3d6d4f6326d499f7d2e097cf629b, type: 2}
+  target: {fileID: 0}
 --- !u!1 &2727516005462922481
 GameObject:
   m_ObjectHideFlags: 0
@@ -702,6 +717,7 @@ GameObject:
   - component: {fileID: 528772203788720637}
   - component: {fileID: 9086110677776159844}
   - component: {fileID: 6467767217450100848}
+  - component: {fileID: 5246921598270205105}
   m_Layer: 0
   m_Name: ContinueButton
   m_TagString: Untagged
@@ -811,6 +827,20 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls: []
+--- !u!114 &5246921598270205105
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3390235569885461352}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dc277b83a20d06a44a67e3bfaa45ab3e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  settings: {fileID: 11400000, guid: 415f3d6d4f6326d499f7d2e097cf629b, type: 2}
+  target: {fileID: 0}
 --- !u!1 &4927044160798398956
 GameObject:
   m_ObjectHideFlags: 0

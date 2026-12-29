@@ -1,0 +1,40 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2e7e8fd7d776d3b4e9b039377da15adf, type: 3}
+  m_Name: UIFeedbackSettings
+  m_EditorClassIdentifier: 
+  buttonPressedScale: 0.92
+  buttonPressDuration: 0.06
+  buttonReleaseDuration: 0.2
+  buttonReleaseOvershoot: 1.05
+  confettiCount: 60
+  confettiBigCount: 90
+  confettiMaxPieces: 150
+  confettiColors:
+  - {r: 1, g: 0.62, b: 0.74, a: 1}
+  - {r: 1, g: 0.94, b: 0.8, a: 1}
+  - {r: 0.6, g: 0.9, b: 0.78, a: 1}
+  - {r: 1, g: 0.84, b: 0.32, a: 1}
+  confettiSprites:
+  - {fileID: 21300000, guid: 47e740c1c7b148f4d941ec899eb271ed, type: 3}
+  - {fileID: 21300000, guid: d237e611af74cfd4b9b822ecf843bb1d, type: 3}
+  - {fileID: 21300000, guid: 3e71753a76e14824b9bdc3a1a77d26ed, type: 3}
+  confettiSizeRange: {x: 16, y: 28}
+  confettiAspectRange: {x: 0.45, y: 1}
+  confettiSpeedRange: {x: 900, y: 1600}
+  confettiSpreadAngle: 70
+  confettiGravity: 2200
+  confettiDrag: 1.6
+  confettiMaxSpin: 540
+  confettiSway: {x: 120, y: 2.5}
+  confettiLifetimeRange: {x: 1.6, y: 2.4}
+  confettiFadeDuration: 0.4

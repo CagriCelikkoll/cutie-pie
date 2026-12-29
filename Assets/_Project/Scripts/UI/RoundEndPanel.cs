@@ -29,6 +29,8 @@ namespace CutiePie.UI
     /// yıldızlar dolduktan sonra zıplayarak çıkar, sonra hafifçe nabız atıp parlar (gerçek zamanlı). Alt satırı: skor rekoru
     /// kırıldıysa önceki skor, yalnızca yıldız rekoru kırıldıysa "Yıldız rekoru!". Rekor kırılmadıysa aynı yerde sade
     /// "En iyi: {0}" satırı yıldızlardan sonra görünür. İlk oyunda ikisi de görünmez. Kartı uzatmaz.
+    /// G43 konfeti: tüm yıldızlar dolduysa veya yeni rekor varsa (rozetle aynı kural) yıldızlar dolunca yıldız satırından
+    /// konfeti patlar (ikisi birden: tek, daha büyük patlama); dokununca atlamada da patlar, panel kapanınca temizlenir.
     /// </summary>
     public class RoundEndPanel : MonoBehaviour, IPointerDownHandler
     {
@@ -117,6 +119,11 @@ namespace CutiePie.UI
 
         [SerializeField] private LocalizedText bestScoreText;
 
+        [Header("Konfeti")]
+        [Tooltip("İçeriğin üstündeki tam ekran konfeti katmanı; boşsa konfeti patlamaz. " +
+                 "'Cutie Pie/UI/Geri Bildirim/Round Sonu Konfetisini Kur' bağlar.")]
+        [SerializeField] private ConfettiBurst confetti;
+
         private RoundResult result;
         private int shownGold;
         private bool adPlaying;
@@ -167,6 +174,9 @@ namespace CutiePie.UI
 
         // "En iyi" satırı bu round'da gösterilecek mi; yıldızlar dolana (veya atlanana) kadar kapalı bekler.
         private bool bestScorePending;
+
+        // Yıldızlar dolunca (veya atlanınca) patlayacak konfeti adedi; 0: patlama yok ya da patladı.
+        private int pendingConfetti;
 
         // Editör önizlemesi: sahte sonuçla açıldıysa 2x reklam butonu gizlenir (gerçek altın verilmesin).
         private bool previewing;
@@ -318,6 +328,7 @@ namespace CutiePie.UI
             ShowLowStock(FindLowStockProducts());
             LayoutPrimaryRow(hasAd, lowStockShown);
             ShowRecord();
+            PrepareConfetti();
             SetKey(adButtonLabel, KeyWatchAd);
             SetMainButtonsInteractable(true);
             RefreshAdButton();
@@ -338,6 +349,11 @@ namespace CutiePie.UI
             recordShown = false;
             recordRevealTime = -1f;
             bestScorePending = false;
+            pendingConfetti = 0;
+            if (confetti != null)
+            {
+                confetti.Clear();
+            }
 
             if (upgradesPanel != null)
             {
@@ -862,6 +878,44 @@ namespace CutiePie.UI
                 bestScorePending = false;
                 bestScoreRow.SetActive(true);
             }
+
+            PlayPendingConfetti();
+        }
+
+        // ------------------------------------------------------------------ Konfeti
+
+        // Açılışta bu round'un konfeti adedi hesaplanır (tüm yıldızlar / yeni rekor); önceki açılıştan kalan parçalar toplanır.
+        private void PrepareConfetti()
+        {
+            pendingConfetti = 0;
+            if (confetti == null)
+            {
+                return;
+            }
+
+            confetti.Clear();
+            UIFeedbackSettings feedback = confetti.Settings;
+            if (feedback == null)
+            {
+                return;
+            }
+
+            bool newRecord = FeedbackMath.IsNewRecord(result.hadPreviousRecord, result.isNewBestScore, result.isNewBestStars);
+            pendingConfetti = FeedbackMath.RoundEndConfettiCount(result.stars, starRow.Count, newRecord,
+                feedback.confettiCount, feedback.confettiBigCount);
+        }
+
+        // Yıldızlar dolunca (veya atlanınca) bir kez, yıldız satırının ortasından patlar.
+        private void PlayPendingConfetti()
+        {
+            if (pendingConfetti <= 0 || confetti == null)
+            {
+                return;
+            }
+
+            int count = pendingConfetti;
+            pendingConfetti = 0;
+            confetti.Play((RectTransform)starRow.transform, count);
         }
 
         // Zıplama (recordPopCurve), sonra hafif nabız + parlama + köşe yıldızlarının pırıltısı. Gerçek zamanlıdır.

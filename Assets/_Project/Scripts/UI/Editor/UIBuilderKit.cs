@@ -19,6 +19,7 @@ namespace CutiePie.UI.Editor
         public const string PrefabFolder = "Assets/_Project/Prefabs/UI";
         public const string KitchenPrefabFolder = PrefabFolder + "/Kitchen";
         public const string SettingsPath = "Assets/_Project/Data/Salon/RoundEndSettings.asset";
+        public const string FeedbackSettingsPath = "Assets/_Project/Data/Salon/UIFeedbackSettings.asset";
 
         private const string PlaceholderFolder = "Assets/_Project/Art/Salon/Placeholders";
         private const string RoundedSpritePath = PlaceholderFolder + "/RoundedRect.png";
@@ -173,7 +174,10 @@ namespace CutiePie.UI.Editor
             return button;
         }
 
-        /// <summary>Var olan bir nesneye ortak tonlu, seçili kalmayan Button ekler (ör. tamamı dokunulabilir kart).</summary>
+        /// <summary>
+        /// Var olan bir nesneye ortak tonlu, seçili kalmayan Button ekler (ör. tamamı dokunulabilir kart).
+        /// G43: basınca küçülüp geri büyüme efekti (ButtonPressFeedback) de eklenir.
+        /// </summary>
         public static Button AddButton(GameObject go, Image target)
         {
             Button button = go.AddComponent<Button>();
@@ -190,7 +194,29 @@ namespace CutiePie.UI.Editor
             Navigation navigation = button.navigation;
             navigation.mode = Navigation.Mode.None;
             button.navigation = navigation;
+            EnsurePressFeedback(go);
             return button;
+        }
+
+        /// <summary>
+        /// Nesnede ButtonPressFeedback yoksa ekler, ayarı boşsa UIFeedbackSettings'i bağlar. Bir şey değiştiyse true.
+        /// Var olan bileşenin ayarı ve hedefi elle değiştirildiyse dokunulmaz.
+        /// </summary>
+        public static bool EnsurePressFeedback(GameObject go)
+        {
+            bool changed = false;
+            ButtonPressFeedback feedback = EnsureComponent<ButtonPressFeedback>(go, ref changed);
+
+            var so = new SerializedObject(feedback);
+            SerializedProperty settings = so.FindProperty("settings");
+            if (settings.objectReferenceValue == null)
+            {
+                settings.objectReferenceValue = GetOrCreateFeedbackSettings();
+                so.ApplyModifiedPropertiesWithoutUndo();
+                changed = true;
+            }
+
+            return changed;
         }
 
         /// <summary>
@@ -528,6 +554,32 @@ namespace CutiePie.UI.Editor
             settings = ScriptableObject.CreateInstance<RoundEndSettings>();
             AssetDatabase.CreateAsset(settings, SettingsPath);
             AssetDatabase.SaveAssets();
+            return settings;
+        }
+
+        /// <summary>
+        /// G43 geri bildirim ayarları; yoksa varsayılan değerlerle oluşturulur ve konfeti şekilleri olarak yer tutucu
+        /// yuvarlak köşeli kutu, daire ve yıldız sprite'ları atanır (sonradan Inspector'dan çizimle değiştirilebilir).
+        /// </summary>
+        public static UIFeedbackSettings GetOrCreateFeedbackSettings()
+        {
+            var settings = AssetDatabase.LoadAssetAtPath<UIFeedbackSettings>(FeedbackSettingsPath);
+            if (settings != null)
+            {
+                return settings;
+            }
+
+            EnsureFolder(Path.GetDirectoryName(FeedbackSettingsPath)?.Replace('\\', '/'));
+            settings = ScriptableObject.CreateInstance<UIFeedbackSettings>();
+            settings.confettiSprites = new List<Sprite>
+            {
+                GetOrCreateRoundedSprite(),
+                GetOrCreateCircleSprite(),
+                GetOrCreateStarSprite(),
+            };
+            AssetDatabase.CreateAsset(settings, FeedbackSettingsPath);
+            AssetDatabase.SaveAssets();
+            Debug.Log($"[UIBuilderKit] '{FeedbackSettingsPath}' oluşturuldu.");
             return settings;
         }
 

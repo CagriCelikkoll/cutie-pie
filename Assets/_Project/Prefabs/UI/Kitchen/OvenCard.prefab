@@ -160,6 +160,7 @@ GameObject:
   - component: {fileID: 1651069107464246529}
   - component: {fileID: 4199264397545773769}
   - component: {fileID: 6137501367993458752}
+  - component: {fileID: 2746313075594200244}
   m_Layer: 0
   m_Name: UnlockButton
   m_TagString: Untagged
@@ -269,6 +270,20 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls: []
+--- !u!114 &2746313075594200244
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1573925490943675244}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dc277b83a20d06a44a67e3bfaa45ab3e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  settings: {fileID: 11400000, guid: 415f3d6d4f6326d499f7d2e097cf629b, type: 2}
+  target: {fileID: 0}
 --- !u!1 &1763488789582039713
 GameObject:
   m_ObjectHideFlags: 0
@@ -1099,6 +1114,7 @@ GameObject:
   - component: {fileID: 4366269856074132282}
   - component: {fileID: 700023553311484417}
   - component: {fileID: 87710822163981600}
+  - component: {fileID: 9011747073727372253}
   m_Layer: 0
   m_Name: BakeButton
   m_TagString: Untagged
@@ -1208,6 +1224,20 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls: []
+--- !u!114 &9011747073727372253
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4277768821382292489}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dc277b83a20d06a44a67e3bfaa45ab3e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  settings: {fileID: 11400000, guid: 415f3d6d4f6326d499f7d2e097cf629b, type: 2}
+  target: {fileID: 0}
 --- !u!1 &4619078192341354959
 GameObject:
   m_ObjectHideFlags: 0
@@ -1354,6 +1384,7 @@ GameObject:
   - component: {fileID: 1156614888525899439}
   - component: {fileID: 1793832246749655759}
   - component: {fileID: 7397843982353768268}
+  - component: {fileID: 5159243842875054844}
   m_Layer: 0
   m_Name: AdButton
   m_TagString: Untagged
@@ -1463,6 +1494,20 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls: []
+--- !u!114 &5159243842875054844
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4907826770488707427}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dc277b83a20d06a44a67e3bfaa45ab3e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  settings: {fileID: 11400000, guid: 415f3d6d4f6326d499f7d2e097cf629b, type: 2}
+  target: {fileID: 0}
 --- !u!1 &5948861577324390860
 GameObject:
   m_ObjectHideFlags: 0
@@ -1475,6 +1520,7 @@ GameObject:
   - component: {fileID: 8890489331347486680}
   - component: {fileID: 3570516146838524552}
   - component: {fileID: 6119288045419813500}
+  - component: {fileID: 5196465526105118320}
   m_Layer: 0
   m_Name: CollectButton
   m_TagString: Untagged
@@ -1584,6 +1630,20 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls: []
+--- !u!114 &5196465526105118320
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5948861577324390860}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dc277b83a20d06a44a67e3bfaa45ab3e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  settings: {fileID: 11400000, guid: 415f3d6d4f6326d499f7d2e097cf629b, type: 2}
+  target: {fileID: 0}
 --- !u!1 &6642073122120157877
 GameObject:
   m_ObjectHideFlags: 0

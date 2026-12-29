@@ -140,6 +140,7 @@ GameObject:
   - component: {fileID: 691075035484841170}
   - component: {fileID: 3491617361272974293}
   - component: {fileID: 3381286953618563050}
+  - component: {fileID: 521651011898562699}
   m_Layer: 0
   m_Name: CloseButton
   m_TagString: Untagged
@@ -249,6 +250,20 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls: []
+--- !u!114 &521651011898562699
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 982187786230955994}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dc277b83a20d06a44a67e3bfaa45ab3e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  settings: {fileID: 11400000, guid: 415f3d6d4f6326d499f7d2e097cf629b, type: 2}
+  target: {fileID: 0}
 --- !u!1 &1357020246136988094
 GameObject:
   m_ObjectHideFlags: 0

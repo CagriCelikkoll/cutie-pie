@@ -1146,6 +1146,7 @@ GameObject:
   - component: {fileID: 6916951477276587508}
   - component: {fileID: 5892273263936234896}
   - component: {fileID: 1165072295564258416}
+  - component: {fileID: 6665023262242252133}
   m_Layer: 0
   m_Name: SkipButton
   m_TagString: Untagged
@@ -1255,6 +1256,20 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls: []
+--- !u!114 &6665023262242252133
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4824721387703585393}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dc277b83a20d06a44a67e3bfaa45ab3e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  settings: {fileID: 11400000, guid: 415f3d6d4f6326d499f7d2e097cf629b, type: 2}
+  target: {fileID: 0}
 --- !u!1 &5461364800502471244
 GameObject:
   m_ObjectHideFlags: 0
@@ -1718,6 +1733,7 @@ GameObject:
   - component: {fileID: 9215997050429496826}
   - component: {fileID: 5738579145836483492}
   - component: {fileID: 9141168271818947632}
+  - component: {fileID: 2428641299912625894}
   m_Layer: 0
   m_Name: TapArea
   m_TagString: Untagged
@@ -1826,6 +1842,20 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls: []
+--- !u!114 &2428641299912625894
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8292865542131798067}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dc277b83a20d06a44a67e3bfaa45ab3e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  settings: {fileID: 11400000, guid: 415f3d6d4f6326d499f7d2e097cf629b, type: 2}
+  target: {fileID: 0}
 --- !u!1 &8345981656272318194
 GameObject:
   m_ObjectHideFlags: 0

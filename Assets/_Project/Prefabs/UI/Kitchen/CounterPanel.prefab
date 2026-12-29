@@ -7137,6 +7137,7 @@ GameObject:
   - component: {fileID: 3175299388075200475}
   - component: {fileID: 609715621327427}
   - component: {fileID: 5823629266002403360}
+  - component: {fileID: 652419025478069090}
   m_Layer: 0
   m_Name: BackButton
   m_TagString: Untagged
@@ -7246,6 +7247,20 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls: []
+--- !u!114 &652419025478069090
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6375477575072042583}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dc277b83a20d06a44a67e3bfaa45ab3e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  settings: {fileID: 11400000, guid: 415f3d6d4f6326d499f7d2e097cf629b, type: 2}
+  target: {fileID: 0}
 --- !u!1 &6396544249957675094
 GameObject:
   m_ObjectHideFlags: 0
@@ -9477,6 +9492,7 @@ GameObject:
   - component: {fileID: 4782543439993669003}
   - component: {fileID: 1814734850806359443}
   - component: {fileID: 7331763280087279674}
+  - component: {fileID: 766950803412054844}
   m_Layer: 0
   m_Name: NoButton
   m_TagString: Untagged
@@ -9586,6 +9602,20 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls: []
+--- !u!114 &766950803412054844
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8649965489858503927}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dc277b83a20d06a44a67e3bfaa45ab3e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  settings: {fileID: 11400000, guid: 415f3d6d4f6326d499f7d2e097cf629b, type: 2}
+  target: {fileID: 0}
 --- !u!1 &8698230622883263512
 GameObject:
   m_ObjectHideFlags: 0
@@ -9826,6 +9856,7 @@ GameObject:
   - component: {fileID: 738389542313614829}
   - component: {fileID: 8936191381375776662}
   - component: {fileID: 6038006340122503527}
+  - component: {fileID: 8248739086866841429}
   m_Layer: 0
   m_Name: YesButton
   m_TagString: Untagged
@@ -9935,6 +9966,20 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls: []
+--- !u!114 &8248739086866841429
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 9001005898380275818}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dc277b83a20d06a44a67e3bfaa45ab3e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  settings: {fileID: 11400000, guid: 415f3d6d4f6326d499f7d2e097cf629b, type: 2}
+  target: {fileID: 0}
 --- !u!1 &9003565417142364418
 GameObject:
   m_ObjectHideFlags: 0

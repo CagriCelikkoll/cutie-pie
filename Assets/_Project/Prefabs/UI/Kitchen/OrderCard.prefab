@@ -656,6 +656,7 @@ GameObject:
   - component: {fileID: 8653513771461165611}
   - component: {fileID: 5966764608832011371}
   - component: {fileID: 2647655214503110469}
+  - component: {fileID: 2914284881482203562}
   m_Layer: 0
   m_Name: OrderCard
   m_TagString: Untagged
@@ -786,6 +787,20 @@ MonoBehaviour:
   emptyGroup: {fileID: 2988362666486707763}
   emptyLabel: {fileID: 5100858233803559675}
   countdownText: {fileID: 1951725718049053658}
+--- !u!114 &2914284881482203562
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8055074626009613434}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dc277b83a20d06a44a67e3bfaa45ab3e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  settings: {fileID: 11400000, guid: 415f3d6d4f6326d499f7d2e097cf629b, type: 2}
+  target: {fileID: 0}
 --- !u!1001 &6272160754598474622
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -794,6 +809,18 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 4466304200913376382}
     m_Modifications:
+    - target: {fileID: 2210265204412118825, guid: 356645c29769e904e9454e0977085526, type: 3}
+      propertyPath: m_AnchorMax.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2210265204412118825, guid: 356645c29769e904e9454e0977085526, type: 3}
+      propertyPath: m_AnchorMax.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2210265204412118825, guid: 356645c29769e904e9454e0977085526, type: 3}
+      propertyPath: m_SizeDelta.y
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 2579951580879546124, guid: 356645c29769e904e9454e0977085526, type: 3}
       propertyPath: m_Name
       value: CakeView
