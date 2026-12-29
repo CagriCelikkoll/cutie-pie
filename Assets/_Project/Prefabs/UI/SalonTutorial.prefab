@@ -54,24 +54,55 @@ MonoBehaviour:
   overlay: {fileID: 7626088579324566678}
   showOnStart: 0
   steps:
-  - key: tutorial.salon.1
+  - key: tutorial.salon.tray
     emptyKey: 
     targets: []
     groupTargets: 0
     arrowSide: 0
     optional: 0
-  - key: tutorial.salon.2
-    emptyKey: 
-    targets: []
-    groupTargets: 1
-    arrowSide: 0
-    optional: 0
-  - key: tutorial.salon.3
+    waitForAction: 1
+  - key: tutorial.salon.plate
     emptyKey: 
     targets: []
     groupTargets: 0
     arrowSide: 0
     optional: 0
+    waitForAction: 1
+  - key: tutorial.salon.cake
+    emptyKey: 
+    targets: []
+    groupTargets: 0
+    arrowSide: 0
+    optional: 0
+    waitForAction: 1
+  - key: tutorial.salon.drink
+    emptyKey: 
+    targets: []
+    groupTargets: 0
+    arrowSide: 0
+    optional: 0
+    waitForAction: 1
+  - key: tutorial.salon.deliver
+    emptyKey: 
+    targets: []
+    groupTargets: 0
+    arrowSide: 0
+    optional: 0
+    waitForAction: 1
+  - key: tutorial.salon.wrong
+    emptyKey: 
+    targets: []
+    groupTargets: 0
+    arrowSide: 0
+    optional: 0
+    waitForAction: 1
+  - key: tutorial.salon.done
+    emptyKey: 
+    targets: []
+    groupTargets: 0
+    arrowSide: 0
+    optional: 0
+    waitForAction: 0
 --- !u!114 &6887566601430300754
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -86,8 +117,12 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   tutorial: {fileID: 2885396009248988762}
   tableManager: {fileID: 0}
-  prepAreaTargets: []
-  hud: {fileID: 0}
+  trayStack: {fileID: 0}
+  plateStack: {fileID: 0}
+  prepCounter: {fileID: 0}
+  cakeShelf: {fileID: 0}
+  drinkShelf: {fileID: 0}
+  trashBin: {fileID: 0}
 --- !u!1001 &3670077180987321414
 PrefabInstance:
   m_ObjectHideFlags: 0

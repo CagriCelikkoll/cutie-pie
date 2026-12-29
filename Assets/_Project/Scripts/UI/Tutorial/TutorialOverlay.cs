@@ -26,6 +26,13 @@ namespace CutiePie.UI
     /// - "Atla" sağ altta, güvenli alanın içindedir (her ekranda aynı yer).
     /// - Ekrana dokununca sonraki balon; son balondan sonra ya da "Atla" ile rehber kapanır ve gösterildi olarak işaretlenir.
     /// - Açıkken alttaki ekrana dokunulmaz (tam ekran dokunma alanı). Zamanı durdurmaz; Salon'da bunu SalonTutorial yapar.
+    /// - Eylem bekleyen balon (TutorialStep.waitForAction, G40): dokunmak geçirmez, "dokun" ipucu gizlenir; tam ekran dokunma
+    ///   alanı kapanır, karartma kutuları dokunuşu keser, delikten dokunuş alttaki ekrana (Salon'da sürüklemeye) geçer.
+    ///   Delikler adım başında bir kez ölçülür (sürüklenen parça hedefin altındayken delik uzamasın); ekran boyutu değişirse
+    ///   yeniden ölçülür. Sonraki balonu çağıran ShowStep ile seçer (ileri ya da geri).
+    /// - Balonun kapatılmayacak ek alanları (TutorialStep.keepClear, çalışma anında): aşçı grubu onlara deliklerden sonra en
+    ///   pahalı maliyetle değer (eşitlikte önceki aday kalır); ok da onlara değmeyen yanı tercih eder (hedefin içinde durduğu
+    ///   alan hariç). keepClear boşken (Pastane, Dolap, Pano) yerleşim eskisiyle aynıdır.
     /// - Android geri tuşu (GameManager.Instance.Back): açıkken "Atla" gibi davranır. Açılınca kaydolduğu için en üsttedir.
     /// - Bileşen kapanırsa (ör. sahne değişti) rehber işaretlenmeden kapanır; ekran bir sonraki açılışta yeniden gösterir.
     /// Animasyonlar gerçek zamanlıdır (Time.timeScale 0 iken de oynar).
@@ -65,6 +72,9 @@ namespace CutiePie.UI
         [SerializeField] private RectTransform guideTail;
 
         [SerializeField] private LocalizedText bubbleText;
+
+        [Tooltip("Balondaki \"Devam etmek için dokun\" ipucu; eylem bekleyen balonda gizlenir.")]
+        [SerializeField] private GameObject tapHint;
 
         [Header("Düğmeler")]
         [Tooltip("Tam ekran, görünmez dokunma alanı: sonraki balon.")]
@@ -114,7 +124,16 @@ namespace CutiePie.UI
         /// <summary>Rehber kapandı (bitti, atlandı ya da bileşen kapandı).</summary>
         public event Action Closed;
 
+        /// <summary>Açıkken başka bir balona geçildi (dokunmayla ya da ShowStep ile).</summary>
+        public event Action StepChanged;
+
         public bool IsOpen { get; private set; }
+
+        /// <summary>Şu an gösterilen balon; kapalıyken null.</summary>
+        public TutorialStep CurrentStep => IsOpen && stepIndex >= 0 && stepIndex < steps.Count ? steps[stepIndex] : null;
+
+        /// <summary>Gösterilen balon eylem bekliyor mu (dokunmak geçirmez, alttaki ekrana deliklerden dokunulur)?</summary>
+        public bool IsWaitingForAction => CurrentStep != null && CurrentStep.waitForAction;
 
         /// <summary>Tek delik; Primary: okun baktığı (en önemli hedefin) deliği.</summary>
         private struct Hole
@@ -136,6 +155,7 @@ namespace CutiePie.UI
         private readonly List<Transform> avoidTargets = new List<Transform>();
         private readonly List<Hole> holes = new List<Hole>();
         private readonly List<Rect> avoidRects = new List<Rect>();
+        private readonly List<Rect> keepClearRects = new List<Rect>();
         private readonly List<Rect> blockers = new List<Rect>();
         private readonly List<Renderer> rendererBuffer = new List<Renderer>();
         private readonly Vector3[] cornerBuffer = new Vector3[4];
@@ -155,14 +175,16 @@ namespace CutiePie.UI
         private bool registeredBack;
         private bool showingEmptyVariant;
 
+        // Eylem bekleyen balonda delikler adım başında bir kez ölçülür (alan boyutu değişince yeniden).
+        private bool holesMeasured;
+        private Vector2 measuredAreaSize;
+
         // Aynalama için prefab'daki (sol yarı) konumlar.
         private Vector2 chefBasePosition;
         private Vector3 chefBaseScale;
         private Vector2 bubbleBasePosition;
         private Vector2 tailBasePosition;
         private bool mirrored;
-
-        private TutorialStep CurrentStep => stepIndex >= 0 && stepIndex < steps.Count ? steps[stepIndex] : null;
 
         // ------------------------------------------------------------------ Yaşam döngüsü
 
@@ -291,10 +313,10 @@ namespace CutiePie.UI
             return true;
         }
 
-        /// <summary>Sonraki balon; son balondaysa rehber biter.</summary>
+        /// <summary>Sonraki balon; son balondaysa rehber biter. Eylem bekleyen balonda dokunma yok sayılır.</summary>
         public void Next()
         {
-            if (!IsOpen || Time.unscaledTime - stepShownAt < minStepSeconds)
+            if (!IsOpen || IsWaitingForAction || Time.unscaledTime - stepShownAt < minStepSeconds)
             {
                 return;
             }
@@ -302,11 +324,40 @@ namespace CutiePie.UI
             if (MoveToNextVisibleStep())
             {
                 ApplyStep();
+                StepChanged?.Invoke();
             }
             else
             {
                 Close(true);
             }
+        }
+
+        /// <summary>
+        /// Açık rehberde verilen balona geçer (ileri ya da geri; atlanacak balon kuralı uygulanmaz). Balon zaten
+        /// gösteriliyorsa hiçbir şey değişmez (delikler yeniden ölçülmez). Rehber kapalıysa ya da balon bu rehberde yoksa false.
+        /// </summary>
+        public bool ShowStep(TutorialStep step)
+        {
+            if (!IsOpen || step == null)
+            {
+                return false;
+            }
+
+            int index = steps.IndexOf(step);
+            if (index < 0)
+            {
+                return false;
+            }
+
+            if (index == stepIndex)
+            {
+                return true;
+            }
+
+            stepIndex = index;
+            ApplyStep();
+            StepChanged?.Invoke();
+            return true;
         }
 
         /// <summary>Rehberi bitirir ve gösterildi olarak işaretler.</summary>
@@ -348,8 +399,36 @@ namespace CutiePie.UI
         private void ApplyStep()
         {
             stepShownAt = Time.unscaledTime;
+            holesMeasured = false;
             ResolveStepText();
+            ApplyInputMode(CurrentStep.waitForAction);
             Layout();
+        }
+
+        // Eylem bekleyen balonda tam ekran dokunma alanı kapanır, karartma kutuları dokunuşu keser; delikler boş kaldığı için
+        // oradaki dokunuş alttaki ekrana geçer. Köşe yuvarlatma kutuları deliğin tamamını kapladığı için dokunuş yakalamaz.
+        // Kopya kutular kalıbın (ilk kutu) o anki ayarıyla üretilir; burada bütün havuz eşitlenir.
+        private void ApplyInputMode(bool waitForAction)
+        {
+            Graphic tapGraphic = tapArea != null ? tapArea.GetComponent<Graphic>() : null;
+            if (tapGraphic != null)
+            {
+                tapGraphic.raycastTarget = !waitForAction;
+            }
+
+            foreach (RectTransform dim in dimPool)
+            {
+                var image = dim != null ? dim.GetComponent<Graphic>() : null;
+                if (image != null)
+                {
+                    image.raycastTarget = waitForAction;
+                }
+            }
+
+            if (tapHint != null && tapHint.activeSelf == waitForAction)
+            {
+                tapHint.SetActive(!waitForAction);
+            }
         }
 
         private void Close(bool markShown)
@@ -368,6 +447,9 @@ namespace CutiePie.UI
             steps.Clear();
             avoidTargets.Clear();
             stepIndex = -1;
+            holesMeasured = false;
+
+            // Dokunma düzeni burada sıfırlanmaz: her Show ilk balonda ApplyStep ile yeniden kurar.
             if (content != null)
             {
                 content.SetActive(false);
@@ -408,8 +490,17 @@ namespace CutiePie.UI
 
             Rect bounds = area.rect;
             Rect safe = GetSafeBounds(bounds);
-            CollectAvoidRects();
-            BuildHoles(step, bounds);
+
+            // Dokunmalı balonda delikler her karede hedefi izler; eylem bekleyen balonda adım başında sabitlenir.
+            if (!step.waitForAction || !holesMeasured || bounds.size != measuredAreaSize)
+            {
+                CollectAvoidRects();
+                CollectKeepClearRects(step);
+                BuildHoles(step, bounds);
+                holesMeasured = true;
+                measuredAreaSize = bounds.size;
+            }
+
             LayoutDim(bounds);
 
             float time = Time.unscaledTime;
@@ -431,6 +522,24 @@ namespace CutiePie.UI
                 if (TryGetTargetRect(target, out Rect rect))
                 {
                     avoidRects.Add(rect);
+                }
+            }
+        }
+
+        // Balonun ek kaçınma alanları (TutorialStep.keepClear); görünmeyen öğe atlanır. Diğer rehberlerde liste boştur.
+        private void CollectKeepClearRects(TutorialStep step)
+        {
+            keepClearRects.Clear();
+            if (step.keepClear == null)
+            {
+                return;
+            }
+
+            foreach (Transform target in step.keepClear)
+            {
+                if (TryGetTargetRect(target, out Rect rect))
+                {
+                    keepClearRects.Add(rect);
                 }
             }
         }
@@ -846,6 +955,17 @@ namespace CutiePie.UI
         {
             blockers.Clear();
             blockers.AddRange(avoidRects);
+
+            // Kapatılmayacak ek alanlar da dolu sayılır; ama vurgulanan deliğe değen alan (ör. hedefin içinde durduğu raf)
+            // sayılmaz, yoksa okun hiçbir yanı boş kalmazdı. Ok her durumda hedefe bakar.
+            foreach (Rect keep in keepClearRects)
+            {
+                if (OverlapArea(keep, hole) <= 0f)
+                {
+                    blockers.Add(keep);
+                }
+            }
+
             for (int i = 0; i < holes.Count; i++)
             {
                 if (i != primary)
@@ -921,6 +1041,12 @@ namespace CutiePie.UI
                     foreach (Hole hole in holes)
                     {
                         cost += 4f * OverlapArea(rect, hole.Rect);
+                    }
+
+                    // Eylemin gideceği yer (keepClear): deliklerden ucuz, oktan pahalı.
+                    foreach (Rect keep in keepClearRects)
+                    {
+                        cost += 3f * OverlapArea(rect, keep);
                     }
 
                     // Küçültülmüş grup yalnızca hiç çakışmıyorsa tercih edilir.

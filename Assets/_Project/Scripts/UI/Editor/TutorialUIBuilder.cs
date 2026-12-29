@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using CutiePie.Core;
+using CutiePie.Core.Data;
 using CutiePie.Core.Localization;
 using CutiePie.Salon;
 using TMPro;
@@ -24,7 +25,8 @@ namespace CutiePie.UI.Editor
     /// - CakeCabinetPanel.prefab ve OrderBoard.prefab: içlerine "Tutorial" (ScreenTutorial + iç içe katman) eklenir ve panele
     ///   bağlanır. OrderUIBuilder panoyu baştan kurduğunda rehberi yeniden ekler (PatchOrderBoard).
     /// - SettingsPanel.prefab: "Rehberi yeniden göster" butonu (SettingsUIBuilder da baştan kurarken ekler).
-    /// "Cutie Pie/Salon/Rehberi Salon Sahnesine Ekle": Salon.unity'ye SalonTutorial örneğini koyar, sahne bağlantılarını yapar.
+    /// "Cutie Pie/Salon/Rehberi Salon Sahnesine Ekle": Salon.unity'ye SalonTutorial örneğini koyar, sahne bağlantılarını yapar
+    /// (G40: masa yöneticisi, tepsi/tabak yığını, tezgâh, vitrin, içecek rafı, çöp kutusu).
     /// "Cutie Pie/Rehber/Rehberi Sıfırla": tüm rehberleri yeniden gösterilecek hâle getirir (PlayerPrefs).
     /// Renkler RoundEndSettings'ten okunur; buradaki sayılar yalnızca yerleşimdir (1920x1080 referans).
     /// </summary>
@@ -108,9 +110,10 @@ namespace CutiePie.UI.Editor
             public readonly string EmptyKey;
             public readonly bool Group;
             public readonly TutorialArrowSide Arrow;
+            public readonly bool WaitForAction;
 
             public StepDef(string key, Object[] targets = null, bool optional = false, string emptyKey = null, bool group = false,
-                TutorialArrowSide arrow = TutorialArrowSide.Auto)
+                TutorialArrowSide arrow = TutorialArrowSide.Auto, bool waitForAction = false)
             {
                 Key = key;
                 Targets = targets ?? Array.Empty<Object>();
@@ -118,6 +121,7 @@ namespace CutiePie.UI.Editor
                 EmptyKey = emptyKey ?? string.Empty;
                 Group = group;
                 Arrow = arrow;
+                WaitForAction = waitForAction;
             }
         }
 
@@ -177,13 +181,18 @@ namespace CutiePie.UI.Editor
             new StepDef("tutorial.shop.3", Targets(kitchen)),
         };
 
-        // Hedefler çalışma anında SalonTutorial'dan gelir: 1) oturan müşteri, 2) hazırlama alanı (tek delik),
-        // 3) masa (ok buna bakar) ve kalpler, ayrı deliklerde.
+        // G40: hedefler çalışma anında SalonTutorial'dan gelir; sıra SalonTutorial.Step* sabitleriyle aynıdır.
+        // İlk altı balon eylem bekler (oyuncu doğru yeri sürükleyince geçilir), sonuncusu dokunmayla kapanır.
+        // Eski tutorial.salon.1-3 anahtarları yerelleştirme dosyalarında durur, burada kullanılmaz.
         private static StepDef[] SalonSteps() => new[]
         {
-            new StepDef("tutorial.salon.1"),
-            new StepDef("tutorial.salon.2", group: true),
-            new StepDef("tutorial.salon.3"),
+            new StepDef("tutorial.salon.tray", waitForAction: true),
+            new StepDef("tutorial.salon.plate", waitForAction: true),
+            new StepDef("tutorial.salon.cake", waitForAction: true),
+            new StepDef("tutorial.salon.drink", waitForAction: true),
+            new StepDef("tutorial.salon.deliver", waitForAction: true),
+            new StepDef("tutorial.salon.wrong", waitForAction: true),
+            new StepDef("tutorial.salon.done"),
         };
 
         // Fırın şeridinin hedefi şeridin görünen kutusudur (fırın boşken kapalı): o zaman son balon vurgusuz, boş-şerit
@@ -290,7 +299,8 @@ namespace CutiePie.UI.Editor
             Image arrow = UIBuilderShapes.EnsureImage(content, "Arrow", Vector2.zero, ArrowSize, arrowSprite, ui.starFilledColor,
                 false, true, ref changed);
 
-            RectTransform guide = EnsureGuide(content, ui, rounded, circle, out TMP_Text bubbleText, ref changed);
+            RectTransform guide = EnsureGuide(content, ui, rounded, circle, out TMP_Text bubbleText, out TMP_Text tapHint,
+                ref changed);
             Button skip = EnsureSkipButton(content, ui, rounded, ref changed);
 
             UIBuilderShapes.EnsureSiblingOrder(content, ref changed, "DimTop", "DimBottom", "DimLeft", "DimRight", "HoleCorners",
@@ -314,6 +324,7 @@ namespace CutiePie.UI.Editor
             UIBuilderKit.EnsureReference(so, "guideBubble", UIBuilderKit.FindChild(guide, "Bubble"), ref changed);
             UIBuilderKit.EnsureReference(so, "guideTail", UIBuilderKit.FindChild(guide, "BubbleTail"), ref changed);
             UIBuilderKit.EnsureReference(so, "bubbleText", bubbleText.GetComponent<LocalizedText>(), ref changed);
+            UIBuilderKit.EnsureReference(so, "tapHint", tapHint != null ? tapHint.gameObject : null, ref changed);
             UIBuilderKit.EnsureReference(so, "tapArea", tapArea, ref changed);
             UIBuilderKit.EnsureReference(so, "skipButton", skip, ref changed);
             so.ApplyModifiedPropertiesWithoutUndo();
@@ -377,7 +388,7 @@ namespace CutiePie.UI.Editor
 
         // Aşçı (solda) + konuşma balonu (sağda, sivri ucu aşçıya bakar).
         private static RectTransform EnsureGuide(RectTransform content, RoundEndSettings ui, Sprite rounded, Sprite circle,
-            out TMP_Text bubbleText, ref bool changed)
+            out TMP_Text bubbleText, out TMP_Text tapHint, ref bool changed)
         {
             RectTransform guide = UIBuilderKit.EnsureRectChild(content, "Guide", Vector2.zero, GuideSize, ref changed);
 
@@ -403,7 +414,8 @@ namespace CutiePie.UI.Editor
             // Anahtarı her balonda TutorialOverlay verir (SetKey).
             bubbleText = UIBuilderKit.EnsureText(bubble, "Text", string.Empty, TextPosition, TextSize, TextFontSize, ui.textColor,
                 TextAlignmentOptions.MidlineLeft, ref changed);
-            UIBuilderKit.EnsureText(bubble, "TapHint", KeyTapHint, HintPosition, HintSize, HintFontSize, ui.versionTextColor,
+            // Eylem bekleyen balonda TutorialOverlay gizler.
+            tapHint = UIBuilderKit.EnsureText(bubble, "TapHint", KeyTapHint, HintPosition, HintSize, HintFontSize, ui.versionTextColor,
                 TextAlignmentOptions.BottomRight, ref changed, false);
 
             UIBuilderShapes.EnsureSiblingOrder(guide, ref changed, "Chef", "BubbleTail", "Bubble");
@@ -494,6 +506,7 @@ namespace CutiePie.UI.Editor
                 EnsureString(element.FindPropertyRelative("emptyKey"), steps[i].EmptyKey, ref changed);
                 EnsureBool(element.FindPropertyRelative("optional"), steps[i].Optional, ref changed);
                 EnsureBool(element.FindPropertyRelative("groupTargets"), steps[i].Group, ref changed);
+                EnsureBool(element.FindPropertyRelative("waitForAction"), steps[i].WaitForAction, ref changed);
                 SerializedProperty arrowSide = element.FindPropertyRelative("arrowSide");
                 if (arrowSide.intValue != (int)steps[i].Arrow)
                 {
@@ -707,48 +720,50 @@ namespace CutiePie.UI.Editor
                 salon = instance.GetComponent<SalonTutorial>();
             }
 
-            var tableManager = Object.FindObjectOfType<TableManager>(true);
-            var hud = Object.FindObjectOfType<SalonHud>(true);
-            if (tableManager == null || hud == null)
-            {
-                Debug.LogWarning("[TutorialUIBuilder] Salon.unity'de TableManager ya da SalonHud bulunamadı; o vurgular çalışmaz.");
-            }
-
-            // Hazırlama alanı: pasta ve içecek rafları, tepsi ve tabak yığınları, hazırlık tezgâhı (çöp kutusu hariç).
-            var prep = new List<Object>();
+            // G40: her balonun yeri (tepsi ve tabak yığını, tezgâh, vitrin, içecek makineleri, çöp kutusu).
+            ProductShelf cakeShelf = null;
+            ProductShelf drinkShelf = null;
             foreach (ProductShelf shelf in Object.FindObjectsOfType<ProductShelf>(true))
             {
-                prep.Add(shelf.transform);
+                if (shelf.Category == ProductCategory.Cake && cakeShelf == null)
+                {
+                    cakeShelf = shelf;
+                }
+                else if (shelf.Category == ProductCategory.Drink && drinkShelf == null)
+                {
+                    drinkShelf = shelf;
+                }
             }
 
-            AddIfFound<TrayStack>(prep);
-            AddIfFound<PlateStack>(prep);
-            AddIfFound<PrepCounter>(prep);
-            if (prep.Count == 0)
+            var refs = new (string Property, Object Value)[]
             {
-                Debug.LogWarning("[TutorialUIBuilder] Salon.unity'de hazırlama alanı bulunamadı; 2. balonda vurgu olmaz.");
-            }
+                ("tableManager", Object.FindObjectOfType<TableManager>(true)),
+                ("trayStack", Object.FindObjectOfType<TrayStack>(true)),
+                ("plateStack", Object.FindObjectOfType<PlateStack>(true)),
+                ("prepCounter", Object.FindObjectOfType<PrepCounter>(true)),
+                ("cakeShelf", cakeShelf),
+                ("drinkShelf", drinkShelf),
+                ("trashBin", Object.FindObjectOfType<TrashBin>(true)),
+            };
 
             bool changed = false;
             var so = new SerializedObject(salon);
-            UIBuilderKit.EnsureReference(so, "tableManager", tableManager, ref changed);
-            UIBuilderKit.EnsureReference(so, "hud", hud, ref changed);
-            UIBuilderShapes.EnsureReferenceArray(so, "prepAreaTargets", prep.ToArray(), ref changed);
+            foreach ((string property, Object value) in refs)
+            {
+                if (value == null)
+                {
+                    Debug.LogWarning($"[TutorialUIBuilder] Salon.unity'de '{property}' için nesne bulunamadı; o balonda vurgu olmaz.");
+                }
+
+                UIBuilderKit.EnsureReference(so, property, value, ref changed);
+            }
+
             so.ApplyModifiedPropertiesWithoutUndo();
 
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
             Selection.activeObject = salon.gameObject;
             Debug.Log("[TutorialUIBuilder] Salon.unity'ye rehber eklendi ve bağlandı.", salon);
-        }
-
-        private static void AddIfFound<T>(List<Object> list) where T : Component
-        {
-            var found = Object.FindObjectOfType<T>(true);
-            if (found != null)
-            {
-                list.Add(found.transform);
-            }
         }
 
         // ------------------------------------------------------------------ Pastane (altyapı builder'ı çağırır)

@@ -20,6 +20,7 @@ namespace CutiePie.UI
     /// Hedef bir UI öğesi (RectTransform) ya da dünya nesnesi (altındaki Renderer'ların sınırları) olabilir.
     /// Birden çok hedef: her biri ayrı delik ve ayrı çerçeve alır (groupTargets işaretliyse hepsi tek delikte birleşir);
     /// ok ilk görünür hedefe bakar (en önemli hedef ilk sıraya yazılır). Hedef yoksa ekranın tamamı kararır.
+    /// waitForAction işaretliyse balon dokunmayla değil, oyuncunun deliğin içindeki eylemiyle ilerler (G40).
     /// </summary>
     [Serializable]
     public class TutorialStep
@@ -41,6 +42,16 @@ namespace CutiePie.UI
 
         [Tooltip("İşaretliyse hedeflerden hiçbiri görünmezken (ve emptyKey boşken) bu balon atlanır.")]
         public bool optional;
+
+        [Tooltip("Eylem bekleyen balon: dokunmak geçirmez, ekrana yalnızca deliklerden dokunulur. Rehberi açan bileşen " +
+                 "(ör. SalonTutorial) oyuncu doğru eylemi yapınca ScreenTutorial.ShowStep ile sonraki balona geçer.")]
+        public bool waitForAction;
+
+        /// <summary>
+        /// Aşçı + balonun (ve mümkünse okun) kapatmaması gereken ek öğeler; vurgulanmaz, karartılır (ör. eylemin gideceği
+        /// tezgâhtaki tepsi). Yalnızca çalışma anında ScreenTutorial.SetKeepClear ile verilir; kaydedilmez, prefab'ı değiştirmez.
+        /// </summary>
+        [NonSerialized] public Transform[] keepClear = Array.Empty<Transform>();
 
         public TutorialStep()
         {

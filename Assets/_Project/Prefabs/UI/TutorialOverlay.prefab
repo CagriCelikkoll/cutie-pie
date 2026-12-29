@@ -650,9 +650,11 @@ MonoBehaviour:
   guideBubble: {fileID: 6744353866874593309}
   guideTail: {fileID: 5039787152750026523}
   bubbleText: {fileID: 2034404707672243738}
+  tapHint: {fileID: 616216684495387699}
   tapArea: {fileID: 9141168271818947632}
   skipButton: {fileID: 1165072295564258416}
   holePadding: 18
+  avoidMargin: 6
   arrowGap: 12
   arrowBounceHeight: 16
   arrowBounceSpeed: 5
