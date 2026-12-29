@@ -319,6 +319,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   settings: {fileID: 11400000, guid: 19718141c4a9f824c950b6334329d7bc, type: 2}
+  salonSettings: {fileID: 11400000, guid: 6eb57a49ac768654cab5c348a5f2e68a, type: 2}
   icon: {fileID: 7168191046583082166}
   nameText: {fileID: 4301779102364305937}
   descriptionText: {fileID: 7260536606185153612}

@@ -133,6 +133,15 @@ namespace CutiePie.PlayModeTests
         [UnityTest]
         public IEnumerator OldSaveStartsAtZeroCompletedRounds() => Run(nameof(OldSaveStartsAtZeroCompletedRounds));
 
+        [UnityTest]
+        public IEnumerator SalonWaitingLimitStopsArrivals() => Run(nameof(SalonWaitingLimitStopsArrivals));
+
+        [UnityTest]
+        public IEnumerator SalonExtraTableRaisesSale() => Run(nameof(SalonExtraTableRaisesSale));
+
+        [UnityTest]
+        public IEnumerator UpgradeCardShowsSalePercent() => Run(nameof(UpgradeCardShowsSalePercent));
+
         private static IEnumerator Run(string scenario) => (IEnumerator)Invoke("Run", scenario);
 
         // Yansımanın tek noktası. İstisna sarmalanmadan dışarı verilir (Assert hataları okunur kalsın).

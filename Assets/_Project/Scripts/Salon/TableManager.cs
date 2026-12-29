@@ -30,8 +30,9 @@ namespace CutiePie.Salon
         /// <summary>
         /// İlk openCount masayı açar, gerisini kilitler. Aynı sahnede ikinci ve sonraki kurulumlarda ("Tekrar oyna")
         /// önceki round'da kilitli olup şimdi açılan masalar açılma animasyonu oynatır.
+        /// baseCount: seviyenin başlangıç masa sayısı; üstündeki açık masalar satış ödemesini artırır (OrderDelivery).
         /// </summary>
-        public void Setup(int openCount)
+        public void Setup(int openCount, int baseCount)
         {
             if (settings == null)
             {
@@ -60,6 +61,11 @@ namespace CutiePie.Salon
                 bool open = i < openCount;
                 bool newlyUnlocked = hasSetupBefore && open && table.State == TableState.Locked;
                 table.Initialize(settings, open, registry, delivery, newlyUnlocked);
+            }
+
+            if (delivery != null)
+            {
+                delivery.SetExtraTableCount(Mathf.Max(0, Mathf.Min(openCount, tables.Count) - baseCount));
             }
 
             hasSetupBefore = true;

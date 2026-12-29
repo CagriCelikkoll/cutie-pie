@@ -62,7 +62,7 @@ namespace CutiePie.Salon
             }
 
             waitingLevel = null;
-            tableManager.Setup(GetOpenTableCount(level));
+            tableManager.Setup(GetOpenTableCount(level), level.openTableCount);
             ResetCounterAndTicket();
             SetupPrepArea(level);
             StartReadyTrayStation();

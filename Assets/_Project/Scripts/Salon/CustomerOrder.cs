@@ -25,7 +25,7 @@ namespace CutiePie.Salon
             Drink = drink;
         }
 
-        /// <summary>Ürün fiyatları toplamı (teslimdeki ödeme).</summary>
+        /// <summary>Ürünlerin menü fiyatları toplamı (ek masa artışı hariç).</summary>
         public int TotalPrice => (Cake != null ? Cake.price : 0) + (Drink != null ? Drink.price : 0);
 
         /// <summary>Tepsideki dilim ve içecek bu siparişle birebir aynı mı? Eksik veya fazla parça yanlış sayılır.</summary>

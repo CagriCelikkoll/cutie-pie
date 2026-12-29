@@ -1,6 +1,7 @@
 using CutiePie.Core;
 using CutiePie.Core.Data;
 using CutiePie.Core.Localization;
+using CutiePie.Salon;
 using CutiePie.Upgrades;
 using TMPro;
 using UnityEngine;
@@ -25,6 +26,9 @@ namespace CutiePie.UI
         private const string DescriptionKeyFormat = "upgrade.{0}.desc";
 
         [SerializeField] private RoundEndSettings settings;
+
+        [Tooltip("Ek Masa açıklamasındaki kazanç yüzdesi buradan okunur (extraTablePaymentPercent).")]
+        [SerializeField] private SalonSettings salonSettings;
 
         [Tooltip("Geliştirmenin simgesi; UpgradeData.icon boşsa prefab'daki yer tutucu kutu kalır.")]
         [SerializeField] private Image icon;
@@ -144,8 +148,27 @@ namespace CutiePie.UI
 
             SetIcon(data.icon);
             SetKey(nameText, data.nameKey);
-            SetKey(descriptionText, string.Format(DescriptionKeyFormat, data.id));
+            SetDescription();
             Refresh();
+        }
+
+        // Ek Masa'nın açıklamasındaki {0}, masa başına satış artışıdır; diğer açıklamalarda değer yoktur.
+        private void SetDescription()
+        {
+            string key = string.Format(DescriptionKeyFormat, data.id);
+            if (data.id != UpgradeIds.ExtraTable)
+            {
+                SetKey(descriptionText, key);
+                return;
+            }
+
+            if (salonSettings == null)
+            {
+                Debug.LogWarning("[UpgradeCard] SalonSettings atanmamış; kazanç yüzdesi gösterilemiyor. " +
+                                 "'Cutie Pie/UI/Geliştirme Panelini Güncelle' menüsünü çalıştırın.", this);
+            }
+
+            SetKey(descriptionText, key, salonSettings != null ? salonSettings.extraTablePaymentPercent : 0);
         }
 
         /// <summary>Seviye, fiyat ve buton durumunu güncel değerlerle yeniler.</summary>

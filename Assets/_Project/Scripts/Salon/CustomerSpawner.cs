@@ -10,6 +10,7 @@ namespace CutiePie.Salon
     /// <summary>
     /// Round boyunca müşteri üretir. İki deneme arası süre LevelData.spawnIntervalCurve'den okunur
     /// (X: round ilerlemesi 0-1, Y: saniye).
+    /// Bekleyen sınırı: siparişini bekleyen müşteri sayısı SalonSettings.GetWaitingCustomerLimit'e ulaştıysa o deneme atlanır.
     /// Kapıda bekleme (G41): boş ve temiz masa yoksa müşteri kapının önünde bekler (en fazla SalonSettings.doorQueueCapacity);
     /// kuyruk doluysa o deneme atlanır. Bekleme yerleri girişe göre SalonSettings.GetDoorQueueOffset'ten gelir.
     /// Her karede önce kuyruk işlenir: boşalan masa sıradaki ilk müşteriye verilir (yeni gelenden önce), sipariş o anda seçilir.
@@ -109,11 +110,13 @@ namespace CutiePie.Salon
             timeUntilNext += CurrentInterval();
         }
 
+        // Round ilerlemesi (0-1).
+        private float RoundProgress => level.roundDurationSeconds > 0f ? Mathf.Clamp01(elapsed / level.roundDurationSeconds) : 1f;
+
         /// <summary>Round ilerlemesine göre eğriden okunan aralık; ayarlardaki en kısa süreden aşağı inmez.</summary>
         private float CurrentInterval()
         {
-            float progress = level.roundDurationSeconds > 0f ? Mathf.Clamp01(elapsed / level.roundDurationSeconds) : 1f;
-            float interval = level.spawnIntervalCurve != null ? level.spawnIntervalCurve.Evaluate(progress) : 0f;
+            float interval = level.spawnIntervalCurve != null ? level.spawnIntervalCurve.Evaluate(RoundProgress) : 0f;
             return Mathf.Max(settings.minSpawnIntervalSeconds, interval);
         }
 
@@ -127,12 +130,21 @@ namespace CutiePie.Salon
 
             for (int i = customerContainer.childCount - 1; i >= 0; i--)
             {
-                Destroy(customerContainer.GetChild(i).gameObject);
+                // Destroy kare sonunda siler; hemen ayrılmazsa yeni round'un ilk denemesi bunları bekleyen müşteri sayar.
+                Transform old = customerContainer.GetChild(i);
+                old.SetParent(null);
+                Destroy(old.gameObject);
             }
         }
 
         private void TrySpawn()
         {
+            int limit = settings.GetWaitingCustomerLimit(RoundProgress);
+            if (limit > 0 && CountWaitingCustomers() >= limit)
+            {
+                return;
+            }
+
             // Boş masa yoksa müşteri kapıda bekler; kuyruk da doluysa bu deneme sessizce atlanır.
             bool hasTable = tableManager.TryGetRandomFreeTable(out Table table);
             if (!hasTable && doorQueue.Count >= settings.doorQueueCapacity)
@@ -241,6 +253,28 @@ namespace CutiePie.Salon
             int onTrays = prepCounter != null ? prepCounter.CountSlices(cake) : 0;
             int reserved = Mathf.Max(0, CountPendingOrders(cake) - onTrays);
             return slices - reserved > 0;
+        }
+
+        // Siparişini bekleyen müşteriler: masaya yürüyen, oturup bekleyen ve kapıdakiler. Yiyen ve giden sayılmaz.
+        private int CountWaitingCustomers()
+        {
+            if (customerContainer == null)
+            {
+                return 0;
+            }
+
+            int count = 0;
+            for (int i = 0; i < customerContainer.childCount; i++)
+            {
+                Customer customer = customerContainer.GetChild(i).GetComponent<Customer>();
+                if (customer != null && (customer.State == CustomerState.WalkingIn || customer.State == CustomerState.Seated ||
+                                         customer.State == CustomerState.WaitingAtDoor))
+                {
+                    count++;
+                }
+            }
+
+            return count;
         }
 
         // Bu pastayı isteyip henüz teslim almamış (yürüyen veya oturan) müşteri sayısı.
