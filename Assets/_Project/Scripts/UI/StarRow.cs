@@ -28,6 +28,23 @@ namespace CutiePie.UI
             }
         }
 
+        /// <summary>
+        /// Animasyonsuz son hâl: ilk count yıldız dolu, gerisi boş; hepsi ölçek 1. Round sonunda dokununca atlamada
+        /// yarıda kesilen Fill'in (büyümüş kalan yıldız dahil) yerine çağrılır.
+        /// </summary>
+        public void Complete(int count, RoundEndSettings settings)
+        {
+            int target = Mathf.Clamp(count, 0, stars.Length);
+            for (int i = 0; i < stars.Length; i++)
+            {
+                if (stars[i] != null)
+                {
+                    stars[i].color = i < target ? settings.starFilledColor : settings.starEmptyColor;
+                    stars[i].rectTransform.localScale = Vector3.one;
+                }
+            }
+        }
+
         /// <summary>İlk count yıldızı tek tek doldurur. count 0 ise hiçbir yıldız dolmaz.</summary>
         public IEnumerator Fill(int count, RoundEndSettings settings)
         {

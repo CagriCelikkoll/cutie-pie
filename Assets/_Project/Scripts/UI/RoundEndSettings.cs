@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Serialization;
 
 namespace CutiePie.UI
 {
@@ -10,8 +11,10 @@ namespace CutiePie.UI
     public class RoundEndSettings : ScriptableObject
     {
         [Header("Değer sayma animasyonu")]
-        [Tooltip("Altın ve bahşişin 0'dan sonuca sayarak çıkma süresi.")]
-        [Min(0f)] public float countUpDuration = 0.8f;
+        [Tooltip("Toplam kazanç, bahşiş ve en yüksek kombonun sırayla (biri bitince diğeri) 0'dan sonuca sayarak çıkma " +
+                 "süresinin toplamı. Her satıra üçte biri düşer; değeri 0 olan satır beklemeden geçilir. Sayma sona doğru yavaşlar.")]
+        [FormerlySerializedAs("countUpDuration")]
+        [Min(0f)] public float countUpTotalDuration = 1.2f;
 
         [Tooltip("2x ödülden sonra altının yeni toplama sayarak çıkma süresi.")]
         [Min(0f)] public float bonusCountUpDuration = 0.6f;
