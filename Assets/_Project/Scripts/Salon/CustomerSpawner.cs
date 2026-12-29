@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using CutiePie.Core.Data;
 using UnityEngine;
 using Random = UnityEngine.Random;
@@ -7,11 +8,16 @@ namespace CutiePie.Salon
 {
     /// <summary>
     /// Round boyunca müşteri üretir. İki deneme arası süre LevelData.spawnIntervalCurve'den okunur
-    /// (X: round ilerlemesi 0-1, Y: saniye). Boş masa yoksa o deneme atlanır (kaçırma sayılmaz, olay yayınlanmaz).
+    /// (X: round ilerlemesi 0-1, Y: saniye).
+    /// Kapıda bekleme (G41): boş ve temiz masa yoksa müşteri kapının önünde bekler (en fazla SalonSettings.doorQueueCapacity);
+    /// kuyruk doluysa o deneme atlanır. Bekleme yerleri girişe göre SalonSettings.GetDoorQueueOffset'ten gelir.
+    /// Her karede önce kuyruk işlenir: boşalan masa sıradaki ilk müşteriye verilir (yeni gelenden önce), sipariş o anda seçilir.
+    /// Kuyruktan çıkan (masaya giden veya sabrı bitip giden) müşterinin arkasındakiler öne yürür.
     /// SalonRound, RoundStarted'da StartSpawning, RoundEnded'da StopSpawning çağırır.
     /// Stok ayırma (G16): yeni müşteri bir pastayı ancak o pastanın serbest dilimi varsa ister.
     /// Serbest = stok − ayrılan; ayrılan = max(0, bekleyen sipariş − tezgâhtaki tepsilerdeki dilim).
     /// Bekleyen sipariş: yürüyen veya oturan (henüz teslim almamış) müşterilerin bu pastayı isteyenleri.
+    /// Kapıda bekleyenin siparişi henüz olmadığı için dilim ayırmaz.
     /// Tepsideki dilim stoktan zaten düştüğü için bekleyen siparişlerden biri onunla karşılanmış sayılır.
     /// Hiçbir pastanın serbest dilimi yoksa müşteri yalnızca içecek ister.
     /// </summary>
@@ -35,7 +41,13 @@ namespace CutiePie.Salon
         private float timeUntilNext;
         private int nextCustomerId = 1;
 
+        // Kapıda bekleyenler, geliş sırasıyla (0 = en ön, ilk boşalan masa onundur).
+        private readonly List<Customer> doorQueue = new List<Customer>();
+
         public bool IsSpawning { get; private set; }
+
+        /// <summary>Şu an kapıda bekleyen müşteri sayısı.</summary>
+        public int DoorQueueCount => doorQueue.Count;
 
         /// <summary>
         /// Önceki round'dan kalan müşterileri siler ve üretimi başlatır; ilk müşteri hemen denenir.
@@ -80,6 +92,8 @@ namespace CutiePie.Salon
                 return;
             }
 
+            ServeDoorQueue();
+
             elapsed += Time.deltaTime;
             timeUntilNext -= Time.deltaTime;
             if (timeUntilNext > 0f)
@@ -101,6 +115,7 @@ namespace CutiePie.Salon
 
         private void ClearCustomers()
         {
+            doorQueue.Clear();
             if (customerContainer == null)
             {
                 return;
@@ -114,8 +129,9 @@ namespace CutiePie.Salon
 
         private void TrySpawn()
         {
-            // Boş masa yoksa bu deneme sessizce atlanır.
-            if (!tableManager.TryGetRandomFreeTable(out Table table))
+            // Boş masa yoksa müşteri kapıda bekler; kuyruk da doluysa bu deneme sessizce atlanır.
+            bool hasTable = tableManager.TryGetRandomFreeTable(out Table table);
+            if (!hasTable && doorQueue.Count >= settings.doorQueueCapacity)
             {
                 return;
             }
@@ -126,6 +142,18 @@ namespace CutiePie.Salon
                 return;
             }
 
+            if (hasTable)
+            {
+                SpawnToTable(type, table);
+            }
+            else
+            {
+                SpawnAtDoor(type);
+            }
+        }
+
+        private void SpawnToTable(CustomerTypeData type, Table table)
+        {
             Vector3 entrancePosition = entrance.position;
             Customer customer = Instantiate(customerPrefab, entrancePosition, Quaternion.identity, customerContainer);
 
@@ -136,8 +164,65 @@ namespace CutiePie.Salon
                 return;
             }
 
-            customer.Init(nextCustomerId++, type, table, CustomerOrder.Create(level, stock != null ? canOrderCake : null),
-                entrancePosition, settings);
+            customer.Init(nextCustomerId++, type, table, CreateOrder(), entrancePosition, settings);
+        }
+
+        private void SpawnAtDoor(CustomerTypeData type)
+        {
+            Vector3 entrancePosition = entrance.position;
+            Customer customer = Instantiate(customerPrefab, entrancePosition, Quaternion.identity, customerContainer);
+            Vector3 spot = GetQueuePosition(doorQueue.Count);
+            doorQueue.Add(customer);
+            customer.InitWaiting(nextCustomerId++, type, spot, entrancePosition, settings);
+        }
+
+        private CustomerOrder CreateOrder() => CustomerOrder.Create(level, stock != null ? canOrderCake : null);
+
+        private Vector3 GetQueuePosition(int slot) => entrance.position + (Vector3)settings.GetDoorQueueOffset(slot);
+
+        /// <summary>
+        /// Kapıdan ayrılanları (sabrı bitip giden, yok olan) kuyruktan çıkarır; boş masa oldukça sıradaki ilk müşteriyi
+        /// masaya gönderir. Kuyruk değiştiyse kalanlar yeni bekleme yerlerine yürür.
+        /// </summary>
+        private void ServeDoorQueue()
+        {
+            if (doorQueue.Count == 0)
+            {
+                return;
+            }
+
+            int before = doorQueue.Count;
+            doorQueue.RemoveAll(c => c == null || !c.IsWaitingAtDoor);
+            bool changed = doorQueue.Count != before;
+
+            while (doorQueue.Count > 0 && tableManager.TryGetRandomFreeTable(out Table table))
+            {
+                Customer customer = doorQueue[0];
+                if (!table.Reserve(customer))
+                {
+                    break;
+                }
+
+                // Sipariş masa atandığı anda, o anki serbest stoğa göre seçilir.
+                if (!customer.AssignTable(table, CreateOrder()))
+                {
+                    table.Release();
+                    break;
+                }
+
+                doorQueue.RemoveAt(0);
+                changed = true;
+            }
+
+            if (!changed)
+            {
+                return;
+            }
+
+            for (int i = 0; i < doorQueue.Count; i++)
+            {
+                doorQueue[i].MoveToQueueSpot(GetQueuePosition(i));
+            }
         }
 
         // Pastanın ayrılmamış (serbest) dilimi var mı?

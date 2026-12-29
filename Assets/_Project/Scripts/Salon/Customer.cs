@@ -16,7 +16,10 @@ namespace CutiePie.Salon
         LeavingHappy = 3,
 
         /// <summary>Doğru sipariş teslim edildi, masada yiyor (sabır akmaz).</summary>
-        Eating = 4
+        Eating = 4,
+
+        /// <summary>Boş masa yokken kapının önünde bekliyor (G41); sabır masadakinden yavaş akar, sipariş henüz yok.</summary>
+        WaitingAtDoor = 5
     }
 
     /// <summary>
@@ -31,6 +34,10 @@ namespace CutiePie.Salon
     /// arkasından geçerken arkada), otururken ve yerken kendi masasının sandalyesiyle masası arasında çizilir.
     /// Yürürken iki kareli tam boy çizim oynar (walkFramesPerSecond), oturunca büst görseline dönülür.
     /// Sabrı bitip giderken üzgün yürüme kareleri (CustomerLook.sadWalk1/2) oynar; yoksa normal yürüme kareleri.
+    /// Kapıda bekleme (G41): CustomerSpawner boş masa yokken müşteriyi InitWaiting ile kapıda başlatır. Müşteri bekleme
+    /// yerine yürür, ayakta durur (walk1; sabır kırmızıysa sadWalk1) ve sabrı doorPatienceDrainMultiplier hızında azalır.
+    /// Masa boşalınca AssignTable ile masaya yürür; sabır masada kaldığı yerden devam eder. Sabrı kapıda biterse
+    /// masadakiyle aynı LeaveAngry yolundan gider (CustomerLeftAngry, masa sırası -1).
     /// </summary>
     public class Customer : MonoBehaviour, IPointerClickHandler
     {
@@ -47,6 +54,10 @@ namespace CutiePie.Salon
         private float walkTime;
         private CustomerLook look;
         private bool initialized;
+
+        // Kapıda beklerken yürünen bekleme yeri ve oraya varılıp varılmadığı.
+        private Vector3 queueTarget;
+        private bool atQueueSpot;
 
         /// <summary>Round bitti; müşteri olduğu yerde durur.</summary>
         public bool IsFrozen { get; private set; }
@@ -69,8 +80,79 @@ namespace CutiePie.Salon
         /// <summary>Olaylarda taşınan hafif bilgi.</summary>
         public CustomerInfo Info => new CustomerInfo(Id, Type, Table != null ? Table.Index : -1);
 
-        /// <summary>CustomerSpawner oluşturduktan hemen sonra çağırır.</summary>
-        public void Init(int id, CustomerTypeData type, Table table, CustomerOrder order, Vector3 exit, SalonSettings salonSettings)
+        /// <summary>Kapıda bekliyor mu? (CustomerSpawner kuyruğu bununla günceller.)</summary>
+        public bool IsWaitingAtDoor => State == CustomerState.WaitingAtDoor;
+
+        /// <summary>CustomerSpawner oluşturduktan hemen sonra çağırır: müşteri ayrılmış masasına yürür.</summary>
+        public void Init(int id, CustomerTypeData type, Table table, CustomerOrder order, Vector3 exit, SalonSettings salonSettings) =>
+            Begin(id, type, table, order, exit, salonSettings, CustomerState.WalkingIn);
+
+        /// <summary>
+        /// Boş masa yokken CustomerSpawner çağırır: müşteri masasız ve siparişsiz başlar, bekleme yerine yürür.
+        /// Sabır barı hemen görünür. Sipariş, masa atandığında (AssignTable) seçilir.
+        /// </summary>
+        public void InitWaiting(int id, CustomerTypeData type, Vector3 queuePosition, Vector3 exit, SalonSettings salonSettings)
+        {
+            queueTarget = queuePosition;
+            atQueueSpot = false;
+            Begin(id, type, null, null, exit, salonSettings, CustomerState.WaitingAtDoor);
+
+            if (patienceBar != null)
+            {
+                SetPatienceBarOffset(settings.doorPatienceBarOffsetY);
+                patienceBar.Show();
+                patienceBar.SetRatio(PatienceRatio);
+            }
+        }
+
+        /// <summary>Kuyrukta öne geçince CustomerSpawner yeni bekleme yerini verir; müşteri oraya yürür.</summary>
+        public void MoveToQueueSpot(Vector3 position)
+        {
+            if (State != CustomerState.WaitingAtDoor || queueTarget == position)
+            {
+                return;
+            }
+
+            queueTarget = position;
+            atQueueSpot = false;
+        }
+
+        /// <summary>
+        /// Kapıda bekleyen müşteriye masa verir (masa önceden Reserve edilmiş olmalı); müşteri masaya yürür.
+        /// Sabır kaldığı yerden devam eder (yürürken akmaz, oturunca masa hızıyla akar). Kapıda değilse false döner.
+        /// </summary>
+        public bool AssignTable(Table table, CustomerOrder order)
+        {
+            if (!initialized || State != CustomerState.WaitingAtDoor || table == null)
+            {
+                return false;
+            }
+
+            Table = table;
+            Order = order;
+            State = CustomerState.WalkingIn;
+            walkTime = 0f;
+
+            if (patienceBar != null)
+            {
+                patienceBar.Hide();
+                SetPatienceBarOffset(settings.customerPatienceBarOffsetY);
+            }
+
+            // Yürüme kareleri yoksa kapıdaki üzgün kare yürürken kalmasın.
+            if (HasMoodArt && !look.HasWalk)
+            {
+                mood = Mood.None;
+                SetMood(Mood.Normal);
+            }
+
+            UpdateWalk();
+            ApplySortOrder();
+            return true;
+        }
+
+        private void Begin(int id, CustomerTypeData type, Table table, CustomerOrder order, Vector3 exit, SalonSettings salonSettings,
+            CustomerState startState)
         {
             Id = id;
             Type = type;
@@ -79,7 +161,7 @@ namespace CutiePie.Salon
             exitPosition = exit;
             settings = salonSettings;
             patienceLeft = type != null ? type.patienceSeconds : 0f;
-            State = CustomerState.WalkingIn;
+            State = startState;
             name = $"Customer_{id}";
 
             ApplyAppearance();
@@ -146,8 +228,12 @@ namespace CutiePie.Salon
 
                     break;
 
+                case CustomerState.WaitingAtDoor:
+                    UpdateWaitingAtDoor();
+                    break;
+
                 case CustomerState.Seated:
-                    // Sabır yalnızca otururken akar.
+                    // Masada sabır tam hızda akar (yürürken akmaz; kapıda yavaş akar).
                     patienceLeft -= Time.deltaTime;
                     if (patienceBar != null)
                     {
@@ -211,11 +297,63 @@ namespace CutiePie.Salon
 
             if (patienceBar != null)
             {
+                // Kapıda bekleyen müşterinin sabrı kaldığı yerden gösterilir (doğrudan gelen müşteride 1).
                 patienceBar.Show();
-                patienceBar.SetRatio(1f);
+                patienceBar.SetRatio(PatienceRatio);
             }
 
             GameEvents.RaiseCustomerSeated(Info);
+        }
+
+        // Kapıda: sabır yavaş akar; bekleme yerine yürür, varınca ayakta durur. Sabır biterse masadakiyle aynı yoldan gider.
+        private void UpdateWaitingAtDoor()
+        {
+            patienceLeft -= Time.deltaTime * settings.doorPatienceDrainMultiplier;
+            if (patienceBar != null)
+            {
+                patienceBar.SetRatio(PatienceRatio);
+            }
+
+            if (patienceLeft <= 0f)
+            {
+                LeaveAngry();
+                return;
+            }
+
+            if (atQueueSpot)
+            {
+                ShowDoorIdleFrame();
+                return;
+            }
+
+            UpdateWalk();
+            if (MoveTowards(queueTarget))
+            {
+                atQueueSpot = true;
+                ShowDoorIdleFrame();
+            }
+
+            ApplySortOrder();
+        }
+
+        // Kapıda sabır kırmızı mı? (Kırmızıda üzgün kare gösterilir.)
+        private bool IsDoorPatienceRed => State == CustomerState.WaitingAtDoor && PatienceRatio <= settings.patienceRedThreshold;
+
+        // Ayakta bekleme karesi: sabır kırmızıysa (ve üzgün kareler varsa) sadWalk1, değilse walk1.
+        // Yürüme kareleri yoksa büst görseli kalır (oturma büstü yerine ayakta çizim olmadığı için).
+        private void ShowDoorIdleFrame()
+        {
+            if (body == null || !HasMoodArt)
+            {
+                return;
+            }
+
+            walkTime = 0f;
+            Sprite frame = IsDoorPatienceRed && look.HasSadWalk ? look.sadWalk1 : look.HasWalk ? look.walk1 : null;
+            if (frame != null && body.sprite != frame)
+            {
+                DrawBody(frame);
+            }
         }
 
         /// <summary>
@@ -385,7 +523,7 @@ namespace CutiePie.Salon
                 return;
             }
 
-            bool sad = State == CustomerState.LeavingAngry && look.HasSadWalk;
+            bool sad = (State == CustomerState.LeavingAngry || IsDoorPatienceRed) && look.HasSadWalk;
             if (!sad && !look.HasWalk)
             {
                 return;
@@ -460,14 +598,20 @@ namespace CutiePie.Salon
             Vector2 size = settings.customerVisualSize;
             SpriteFitter.GetOrAdd(body).Configure(size, new Vector2(0f, settings.customerVisualBottomY + size.y * 0.5f), FitAlignment.Bottom);
 
-            if (patienceBar != null)
-            {
-                patienceBar.transform.localPosition = new Vector3(0f, settings.customerPatienceBarOffsetY, 0f);
-            }
+            SetPatienceBarOffset(settings.customerPatienceBarOffsetY);
 
             if (orderBubble != null)
             {
                 orderBubble.transform.localPosition = new Vector3(0f, settings.customerBubbleOffsetY, 0f);
+            }
+        }
+
+        // Görselli müşteride sabır barının yüksekliği (kapıda ayakta / masada oturan baş). Yer tutucu müşteride prefab'taki yer kalır.
+        private void SetPatienceBarOffset(float offsetY)
+        {
+            if (patienceBar != null && HasMoodArt)
+            {
+                patienceBar.transform.localPosition = new Vector3(0f, offsetY, 0f);
             }
         }
 

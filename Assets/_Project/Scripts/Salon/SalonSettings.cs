@@ -89,6 +89,31 @@ namespace CutiePie.Salon
         [Tooltip("Üretilecek müşteri tipleri; her müşteri için rastgele biri seçilir.")]
         public List<CustomerTypeData> customerTypes = new List<CustomerTypeData>();
 
+        [Header("Kapıda bekleme")]
+        [Tooltip("Boş ve temiz masa yokken kapının önünde aynı anda bekleyebilecek en fazla müşteri. " +
+                 "Kuyruk doluysa yeni müşteri gelmez; 0 ise kimse beklemez (masa yoksa müşteri gelmez).")]
+        [Min(0)] public int doorQueueCapacity = 2;
+
+        [Tooltip("Kapıda beklerken sabrın azalma hızı, masadakine oranla (0.5 = yarı hızda). " +
+                 "Masaya oturunca sabır kaldığı yerden masa hızıyla devam eder.")]
+        [Range(0f, 1f)] public float doorPatienceDrainMultiplier = 0.5f;
+
+        [Tooltip("Kuyruğun ilk bekleme yeri, giriş noktasına (Entrance) göre (birim). Kapı çiziminin sağ altı.")]
+        public Vector2 doorQueueFirstOffset = new Vector2(0.9f, -0.8f);
+
+        [Tooltip("Her sonraki bekleme yerinin bir öncekine göre kayması (birim); kuyruk aşağı doğru dizilir. " +
+                 "Aşağı kayma, arkadaki müşterinin y-sıralamasında önde çizilmesini sağlar; y değeri 0 olmamalı. " +
+                 "Ayakta figür ≈ 1.0 x 2.42 birim (merkeze göre y -1.49 … 0.93); |y| bundan küçükse figürler kısmen örtüşür. " +
+                 "Tasarım alanının sağ kenarı x = 9.6: girişten x kayması toplamı figürün sağ yarısıyla (≈ 0.48) bunu aşmamalı.")]
+        public Vector2 doorQueueStep = new Vector2(0.1f, -1.5f);
+
+        [Tooltip("Kapıda ayakta bekleyen müşteride sabır barının yüksekliği (ayakta başın tepesi ≈ 0.93). " +
+                 "Masaya oturunca customerPatienceBarOffsetY kullanılır. Bar SalonSortOrder.Overlay ile tüm müşterilerin üstünde çizilir.")]
+        public float doorPatienceBarOffsetY = 1.1f;
+
+        /// <summary>Kuyruktaki sırası verilen bekleme yerinin girişe göre konumu (0 = en ön).</summary>
+        public Vector2 GetDoorQueueOffset(int slot) => doorQueueFirstOffset + doorQueueStep * Mathf.Max(0, slot);
+
         [Header("Hareket")]
         [Tooltip("Müşterinin yürüme hızı (birim/saniye).")]
         [Min(0.1f)] public float walkSpeed = 3f;
