@@ -31,6 +31,9 @@ namespace CutiePie.Salon
         /// <summary>Herhangi bir parça şu an parmak/fare altında mı?</summary>
         public static bool IsAnyDragActive => activeDrag != null;
 
+        /// <summary>Şu an parmak/fare altındaki parça; yoksa null.</summary>
+        public static ServingItem ActiveItem => activeDrag != null ? activeDrag.dragged : null;
+
         /// <summary>Bu kaynaktan çıkan parça sürükleniyor veya geri dönüyor.</summary>
         public bool IsBusy => dragged != null || returning != null;
 

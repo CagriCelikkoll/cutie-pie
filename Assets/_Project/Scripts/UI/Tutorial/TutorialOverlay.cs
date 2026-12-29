@@ -363,6 +363,9 @@ namespace CutiePie.UI
         /// <summary>Rehberi bitirir ve gösterildi olarak işaretler.</summary>
         public void Skip() => Close(true);
 
+        /// <summary>Rehberi gösterildi saymadan kapatır (ör. Salon'da gereken dilim kalmadı); sonra yeniden açılabilir.</summary>
+        public void Dismiss() => Close(false);
+
         /// <summary>Android geri tuşu: açıksa "Atla"; değilse tüketilmez.</summary>
         public bool HandleBack()
         {

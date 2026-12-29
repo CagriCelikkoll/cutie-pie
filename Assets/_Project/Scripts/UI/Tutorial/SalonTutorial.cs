@@ -9,8 +9,12 @@ namespace CutiePie.UI
     /// <summary>
     /// Salon'un ilk açılış rehberi (G34, G40: adım adım ve eylem bekleyen). Salon.unity'de SalonTutorial.prefab örneğinin
     /// kökündedir; sahne bağlantılarını "Cutie Pie/Salon/Rehberi Salon Sahnesine Ekle" menüsü yapar.
-    /// - İlk müşteri masasına oturunca (GameEvents.CustomerSeated) açılır; rehber gösterildiyse hiç dinlemez.
+    /// - Siparişi karşılanabilen ilk müşteri masasına oturunca (GameEvents.CustomerSeated) açılır; rehber gösterildiyse hiç
+    ///   dinlemez. İstenen pasta ne stokta ne tepside ne de oyuncunun elindeyse sonraki müşteri beklenir. O sırada bir parça
+    ///   sürükleniyorsa ya da tepsi yerine dönüyorsa bitmesi beklenir (vurgu tepsinin tezgâhtaki yerinde ölçülsün).
     ///   Stok uyarısı açıkken müşteri gelmediği için ikisi çakışmaz.
+    /// - Gereken dilim rehber sırasında kalmazsa (ör. son dilim çöpe gitti) rehber gösterildi sayılmadan kapanır, zaman akar ve
+    ///   siparişi karşılanabilen sonraki müşteride yeniden açılır.
     /// - Balonlar (her birinde yalnızca o yer açıktır; oyuncu doğru eylemi yapmadan geçilmez):
     ///   1) tepsi yığını, 2) tabak yığını, 3) vitrinde müşterinin istediği pastanın yuvası, 4) siparişteki içeceğin makinesi,
     ///   5) müşteri + tezgâhtaki tepsi (tepsi tutulabilsin diye ikinci delik), yedek: çöp kutusu + tepsi (yanlış parça),
@@ -62,6 +66,8 @@ namespace CutiePie.UI
 
         [SerializeField] private TrashBin trashBin;
 
+        // Oturdu, rehberin açılması için eldeki parçanın bırakılması bekleniyor.
+        private Customer waiting;
         private Customer customer;
         private Tray watchedTray;
         private bool flowActive;
@@ -69,6 +75,9 @@ namespace CutiePie.UI
         private bool refreshPending;
         private bool pausedTime;
         private bool lockedInput;
+
+        /// <summary>Rehber şu an ekranda mı?</summary>
+        public bool IsOpen => tutorial != null && tutorial.IsOpen;
 
         private void Awake()
         {
@@ -94,11 +103,7 @@ namespace CutiePie.UI
                 tutorial.Overlay.StepChanged += HandleStepChanged;
             }
 
-            if (tutorial != null && !tutorial.IsDone)
-            {
-                GameEvents.CustomerSeated += HandleCustomerSeated;
-            }
-
+            ListenForCustomer();
             SceneManager.activeSceneChanged += HandleActiveSceneChanged;
         }
 
@@ -113,12 +118,18 @@ namespace CutiePie.UI
 
             GameEvents.CustomerSeated -= HandleCustomerSeated;
             SceneManager.activeSceneChanged -= HandleActiveSceneChanged;
+            waiting = null;
             StopFlow();
             Restore();
         }
 
         private void LateUpdate()
         {
+            if (!ReferenceEquals(waiting, null))
+            {
+                TryOpenForWaiting();
+            }
+
             if (refreshPending)
             {
                 refreshPending = false;
@@ -127,6 +138,15 @@ namespace CutiePie.UI
         }
 
         // ------------------------------------------------------------------ Açılış
+
+        private void ListenForCustomer()
+        {
+            GameEvents.CustomerSeated -= HandleCustomerSeated;
+            if (tutorial != null && !tutorial.IsDone)
+            {
+                GameEvents.CustomerSeated += HandleCustomerSeated;
+            }
+        }
 
         private void HandleCustomerSeated(CustomerInfo info)
         {
@@ -142,13 +162,67 @@ namespace CutiePie.UI
                 tableManager.TryGetTable(info.TableIndex, out table);
             }
 
-            // Siparişi okunamayan müşteriyle rehber açılmaz; sonraki müşteri beklenir.
+            // Siparişi okunamayan ya da karşılanamayan müşteriyle rehber açılmaz; sonraki müşteri beklenir.
             Customer seated = table != null ? table.Occupant : null;
-            if (seated == null || seated.Order == null)
+            if (waiting != null || seated == null || seated.Order == null || !IsCakeAvailable(seated.Order))
             {
                 return;
             }
 
+            waiting = seated;
+        }
+
+        // Eldeki parça bırakılıp tepsi yerine oturunca açar. Beklerken zaman akar; müşteri ve stok yeniden denetlenir.
+        private void TryOpenForWaiting()
+        {
+            if (waiting == null || waiting.State != CustomerState.Seated)
+            {
+                waiting = null;
+                return;
+            }
+
+            if (SalonInput.IsLocked || DragItem.IsAnyDragActive || !IsTrayAtHome())
+            {
+                return;
+            }
+
+            Customer seated = waiting;
+            waiting = null;
+            if (IsCakeAvailable(seated.Order))
+            {
+                Open(seated);
+            }
+        }
+
+        private bool IsTrayAtHome()
+        {
+            Tray tray = prepCounter != null ? prepCounter.CurrentTray : null;
+            return tray == null || tray.HomeSlot == null ||
+                   (tray.transform.position - tray.HomeSlot.position).sqrMagnitude <= Mathf.Epsilon;
+        }
+
+        // İstenen pastanın dilimi tepside, oyuncunun elinde ya da stokta mı? İçecekler stoklu değildir.
+        private bool IsCakeAvailable(CustomerOrder order)
+        {
+            if (order.Cake == null)
+            {
+                return true;
+            }
+
+            Tray tray = prepCounter != null ? prepCounter.CurrentTray : null;
+            if ((tray != null && IsSliceOf(tray.Slice, order.Cake)) || IsSliceOf(DragItem.ActiveItem, order.Cake))
+            {
+                return true;
+            }
+
+            return GameManager.Instance != null && GameManager.Instance.Stock.Get(order.Cake.id) > 0;
+        }
+
+        private static bool IsSliceOf(ServingItem item, ProductData cake) =>
+            item != null && item.Kind == ServingItemKind.CakeSlice && item.Product == cake;
+
+        private void Open(Customer seated)
+        {
             customer = seated;
             served = false;
             tutorial.SetTargets(StepTray, TransformOf(trayStack));
@@ -156,7 +230,7 @@ namespace CutiePie.UI
             tutorial.SetTargets(StepDone);
 
             // Hazırlık adımlarında balon hazırlama alanını (tezgâhtaki tepsi dahil) kapatmasın; Salon'da bu alan solda olduğu
-            // için balon sağa (masaların altına) geçer ve aşçı aynalanır.
+            // için balon sağa (masaların altına) geçer ve aşçı aynalanır. Müşteri de (sipariş balonuyla) açık kalır.
             Transform[] prepArea = PrepArea();
             tutorial.SetKeepClear(StepTray, prepArea);
             tutorial.SetKeepClear(StepPlate, prepArea);
@@ -191,6 +265,7 @@ namespace CutiePie.UI
             }
 
             GameEvents.CustomerServed += HandleCustomerServed;
+            GameEvents.StockChanged += HandleStockChanged;
         }
 
         private void StopFlow()
@@ -204,6 +279,7 @@ namespace CutiePie.UI
                 }
 
                 GameEvents.CustomerServed -= HandleCustomerServed;
+                GameEvents.StockChanged -= HandleStockChanged;
             }
 
             WatchTray(null);
@@ -215,6 +291,8 @@ namespace CutiePie.UI
         private void HandleTraysChanged() => refreshPending = true;
 
         private void HandleTrayContentsChanged(Tray tray) => refreshPending = true;
+
+        private void HandleStockChanged(string productId, int amount) => refreshPending = true;
 
         private void HandleCustomerServed(CustomerInfo info, int payment, int tip)
         {
@@ -253,6 +331,18 @@ namespace CutiePie.UI
             }
 
             int step = ComputeStep();
+            if (step != StepDone)
+            {
+                if (!IsCakeAvailable(customer.Order))
+                {
+                    tutorial.Overlay.Dismiss();
+                    return;
+                }
+
+                // Eldeki dilim ıskalanırsa olay yayınlanmaz; bırakılana kadar her karede yeniden denetlenir.
+                refreshPending = IsSliceOf(DragItem.ActiveItem, customer.Order.Cake);
+            }
+
             ApplyTargets(step);
             tutorial.ShowStep(step);
             UpdateInputLock();
@@ -318,12 +408,12 @@ namespace CutiePie.UI
                     break;
                 case StepWrong:
                     tutorial.SetTargets(StepWrong, TransformOf(trashBin), tray);
-                    tutorial.SetKeepClear(StepWrong, TransformOf(trashBin), TransformOf(prepCounter));
+                    tutorial.SetKeepClear(StepWrong, TransformOf(trashBin), TransformOf(prepCounter), customer.transform);
                     break;
             }
         }
 
-        // Hazırlama alanı: tezgâh (üstündeki tepsiyle), tepsi ve tabak yığını, vitrin, içecek makineleri, çöp kutusu.
+        // Hazırlama alanı: tezgâh (üstündeki tepsiyle), tepsi ve tabak yığını, vitrin, içecek makineleri, çöp kutusu; ayrıca müşteri.
         private Transform[] PrepArea() => new[]
         {
             TransformOf(prepCounter),
@@ -332,6 +422,7 @@ namespace CutiePie.UI
             TransformOf(cakeShelf),
             TransformOf(drinkShelf),
             TransformOf(trashBin),
+            TransformOf(customer),
         };
 
         // Ürünün yuvası (raf gerekirse o sayfaya geçer); bulunamazsa rafın tamamı vurgulanır.
@@ -397,10 +488,15 @@ namespace CutiePie.UI
             }
         }
 
+        // Gösterildi sayılmadan kapandıysa sonraki müşteri yeniden dinlenir.
         private void HandleClosed()
         {
             StopFlow();
             Restore();
+            if (isActiveAndEnabled)
+            {
+                ListenForCustomer();
+            }
         }
 
         private void HandleActiveSceneChanged(Scene previous, Scene next)

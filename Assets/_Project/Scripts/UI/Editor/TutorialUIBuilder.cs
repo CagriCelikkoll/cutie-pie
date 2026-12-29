@@ -183,7 +183,6 @@ namespace CutiePie.UI.Editor
 
         // G40: hedefler çalışma anında SalonTutorial'dan gelir; sıra SalonTutorial.Step* sabitleriyle aynıdır.
         // İlk altı balon eylem bekler (oyuncu doğru yeri sürükleyince geçilir), sonuncusu dokunmayla kapanır.
-        // Eski tutorial.salon.1-3 anahtarları yerelleştirme dosyalarında durur, burada kullanılmaz.
         private static StepDef[] SalonSteps() => new[]
         {
             new StepDef("tutorial.salon.tray", waitForAction: true),
