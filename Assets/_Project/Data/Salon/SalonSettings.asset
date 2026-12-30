@@ -18,6 +18,12 @@ MonoBehaviour:
   waitingCustomerLimit: 2
   busyWaitingCustomerLimit: 3
   busyFinalFraction: 0.2
+  stockedCakeWeight: 3
+  soldOutCakeWeight: 1
+  noCakeWaitSeconds: 8
+  noCakeResetsCombo: 1
+  noCakeCostsLife: 0
+  soldOutCloseDelaySeconds: 2
   extraTablePaymentPercent: 10
   doorQueueCapacity: 2
   doorPatienceDrainMultiplier: 0.5

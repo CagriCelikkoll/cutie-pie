@@ -4,13 +4,24 @@ using UnityEngine;
 namespace CutiePie.Salon
 {
     /// <summary>
-    /// Müşterinin üstündeki sipariş balonu: pasta ve içecek ikonu. Metin yoktur.
+    /// Müşterinin üstündeki sipariş balonu: pasta ve içecek ikonu. İstenen pasta kalmadıysa (ShowNoCake) onun yerine
+    /// üstü çarpılı pasta ve "Kalmamış!" yazısı görünür.
     /// Ürünün ikonu yoksa yer tutucu renkli kare gösterilir.
     /// </summary>
     public class OrderBubble : MonoBehaviour
     {
         [SerializeField] private SpriteRenderer cakeIcon;
         [SerializeField] private SpriteRenderer drinkIcon;
+
+        [Header("Pasta kalmadı")]
+        [Tooltip("Her zamanki balon kutusu; pasta kalmadı balonu açılınca gizlenir.")]
+        [SerializeField] private SpriteRenderer panel;
+
+        [Tooltip("Pasta kalmadı balonunun tamamı (kutu, pasta, çarpı, yazı); başta kapalı.")]
+        [SerializeField] private GameObject noCakeRoot;
+
+        [Tooltip("Çarpının altındaki pasta görseli.")]
+        [SerializeField] private SpriteRenderer noCakeIcon;
 
         // İkon yokken kullanılacak, prefab'taki yer tutucu sprite'lar.
         private Sprite cakePlaceholder;
@@ -27,8 +38,43 @@ namespace CutiePie.Salon
             gameObject.SetActive(true);
             ProductData cake = order?.Cake;
             ProductData drink = order?.Drink;
+            SetNoCake(false);
             ApplyIcon(cakeIcon, cake, cakePlaceholder, settings);
             ApplyIcon(drinkIcon, drink, drinkPlaceholder, settings);
+        }
+
+        /// <summary>İstenen pasta kalmadı: balonda üstü çarpılı pasta ve yazı görünür.</summary>
+        public void ShowNoCake(CustomerOrder order, SalonSettings settings)
+        {
+            gameObject.SetActive(true);
+            if (noCakeRoot == null || noCakeIcon == null)
+            {
+                Debug.LogWarning("[OrderBubble] Pasta kalmadı balonu yok; 'Çizim Görsellerini Uygula' menüsünü çalıştırın.", this);
+                return;
+            }
+
+            SetNoCake(true);
+            ApplyIcon(noCakeIcon, order?.Cake, cakePlaceholder, settings);
+        }
+
+        private void SetNoCake(bool active)
+        {
+            if (noCakeRoot == null)
+            {
+                return;
+            }
+
+            noCakeRoot.SetActive(active);
+            if (panel != null)
+            {
+                panel.enabled = !active;
+            }
+
+            if (active)
+            {
+                cakeIcon.enabled = false;
+                drinkIcon.enabled = false;
+            }
         }
 
         public void Hide() => gameObject.SetActive(false);

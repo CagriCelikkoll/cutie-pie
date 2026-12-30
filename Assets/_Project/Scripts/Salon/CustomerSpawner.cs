@@ -17,12 +17,18 @@ namespace CutiePie.Salon
     /// Kuyruktan çıkan (masaya giden veya sabrı bitip giden) müşterinin arkasındakiler öne yürür.
     /// Sabır CustomerTypeData.patienceTiers'tan, süresi dolarak biten round sayısına göre gelir; sayı round başında bir kez okunur.
     /// SalonRound, RoundStarted'da StartSpawning, RoundEnded'da StopSpawning çağırır.
-    /// Stok ayırma (G16): yeni müşteri bir pastayı ancak o pastanın serbest dilimi varsa ister.
+    /// Pasta isteği: müşteri menüdeki her pastayı isteyebilir; serbest dilimi olanın ağırlığı stockedCakeWeight, olmayanın
+    /// soldOutCakeWeight'tir (SalonSettings).
     /// Serbest = stok − ayrılan; ayrılan = max(0, bekleyen sipariş − tezgâhtaki tepsilerdeki dilim).
     /// Bekleyen sipariş: yürüyen veya oturan (henüz teslim almamış) müşterilerin bu pastayı isteyenleri.
     /// Kapıda bekleyenin siparişi henüz olmadığı için dilim ayırmaz.
     /// Tepsideki dilim stoktan zaten düştüğü için bekleyen siparişlerden biri onunla karşılanmış sayılır.
-    /// Hiçbir pastanın serbest dilimi yoksa müşteri yalnızca içecek ister.
+    /// Pastası kalmayan müşteri: oturan müşterinin pastası ne stokta, ne tezgâhtaki tepsilerde, ne de oyuncunun elindeyse
+    /// Customer.LoseCake çağrılır; müşteri üzgün bekleyip gider ve bekleyen sınırına sayılmaz.
+    /// Pastaların bitmesi: menüdeki bütün pastaların stoğu 0 olunca kapı kapanır (yeni müşteri gelmez, kapıdakiler cezasız gider).
+    /// İçeride tepsideki dilimle karşılanabilecek sipariş de kalmayınca soldOutCloseDelaySeconds sonra GameEvents.SalonSoldOut
+    /// yayınlanır ve RoundManager round'u bitirir. Kapı kapandıktan sonra pastasız kalan müşteriler ceza getirmez, yalnızca sayılır.
+    /// Zaman dururken (Mola, rehber) bu denetimlerin hiçbiri yapılmaz.
     /// </summary>
     public class CustomerSpawner : MonoBehaviour
     {
@@ -39,7 +45,8 @@ namespace CutiePie.Salon
         private LevelData level;
         private IShowcaseStock stock;
         private PrepCounter prepCounter;
-        private Func<ProductData, bool> canOrderCake;
+        private Func<ProductData, float> cakeWeight;
+        private float closeTimer;
         private int completedRounds;
         private float elapsed;
         private float timeUntilNext;
@@ -49,6 +56,9 @@ namespace CutiePie.Salon
         private readonly List<Customer> doorQueue = new List<Customer>();
 
         public bool IsSpawning { get; private set; }
+
+        /// <summary>Bütün pastalar bitti, kapı kapandı; içeridekilerin işi bitince round kapanacak.</summary>
+        public bool IsClosing { get; private set; }
 
         /// <summary>Şu an kapıda bekleyen müşteri sayısı.</summary>
         public int DoorQueueCount => doorQueue.Count;
@@ -66,7 +76,7 @@ namespace CutiePie.Salon
 
             stock = showcaseStock;
             prepCounter = counter;
-            canOrderCake ??= HasFreeSlice;
+            cakeWeight ??= cake => settings.GetCakeWeight(HasFreeSlice(cake));
 
             if (levelData == null || settings == null || tableManager == null || customerPrefab == null || entrance == null)
             {
@@ -85,6 +95,8 @@ namespace CutiePie.Salon
             completedRounds = GameManager.Instance != null ? GameManager.Instance.Progress.CompletedRounds : 0;
             elapsed = 0f;
             timeUntilNext = 0f;
+            closeTimer = 0f;
+            IsClosing = false;
             IsSpawning = true;
         }
 
@@ -95,6 +107,21 @@ namespace CutiePie.Salon
             if (!IsSpawning)
             {
                 return;
+            }
+
+            if (stock != null && Time.deltaTime > 0f)
+            {
+                DisappointUnservable();
+                if (!IsClosing && !HasAnyCakeInStock())
+                {
+                    CloseDoor();
+                }
+
+                if (IsClosing)
+                {
+                    UpdateClosing();
+                    return;
+                }
             }
 
             ServeDoorQueue();
@@ -192,7 +219,7 @@ namespace CutiePie.Salon
             customer.InitWaiting(nextCustomerId++, type, type.GetPatienceSeconds(completedRounds), spot, entrancePosition, settings);
         }
 
-        private CustomerOrder CreateOrder() => CustomerOrder.Create(level, stock != null ? canOrderCake : null);
+        private CustomerOrder CreateOrder() => CustomerOrder.Create(level, stock != null ? cakeWeight : null);
 
         private Vector3 GetQueuePosition(int slot) => entrance.position + (Vector3)settings.GetDoorQueueOffset(slot);
 
@@ -241,6 +268,106 @@ namespace CutiePie.Salon
             }
         }
 
+        // ------------------------------------------------------------------ Biten pastalar
+
+        // Oturan müşterilerden pastası hiçbir yerde kalmayanları üzgün bekleyişe geçirir.
+        private void DisappointUnservable()
+        {
+            for (int i = 0; i < customerContainer.childCount; i++)
+            {
+                Customer customer = customerContainer.GetChild(i).GetComponent<Customer>();
+                if (customer != null && customer.State == CustomerState.Seated && !CanBeServed(customer))
+                {
+                    customer.NoCakePenalty = !IsClosing;
+                    customer.LoseCake();
+                }
+            }
+        }
+
+        // Yürüyen veya oturan müşterinin pastası hâlâ verilebilir mi? (Pastasız sipariş her zaman verilebilir.)
+        private bool CanBeServed(Customer customer) =>
+            stock == null || customer.Order == null || customer.Order.Cake == null || HasAnySlice(customer.Order.Cake);
+
+        // Pastanın dilimi stokta, tezgâhtaki tepsilerde ya da oyuncunun elinde mi?
+        private bool HasAnySlice(ProductData cake)
+        {
+            if (stock.GetSlices(cake) > 0 || (prepCounter != null && prepCounter.CountSlices(cake) > 0))
+            {
+                return true;
+            }
+
+            ServingItem held = DragItem.ActiveItem;
+            return held != null && held.Kind == ServingItemKind.CakeSlice && held.Product == cake;
+        }
+
+        private bool HasAnyCakeInStock()
+        {
+            foreach (ProductData cake in stock.Available)
+            {
+                if (stock.GetSlices(cake) > 0)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // Kapı kapanır: kapıdakiler cezasız gider, içeride üzgün bekleyenler de artık ceza getirmez.
+        private void CloseDoor()
+        {
+            IsClosing = true;
+            closeTimer = 0f;
+            foreach (Customer customer in doorQueue)
+            {
+                if (customer != null)
+                {
+                    customer.LeaveDoor();
+                }
+            }
+
+            doorQueue.Clear();
+            foreach (Customer customer in customerContainer.GetComponentsInChildren<Customer>())
+            {
+                customer.NoCakePenalty = false;
+            }
+        }
+
+        // Karşılanabilecek sipariş kalmayınca kısa bir süre sonra round'u kapattırır.
+        private void UpdateClosing()
+        {
+            Customer[] customers = customerContainer.GetComponentsInChildren<Customer>();
+            foreach (Customer customer in customers)
+            {
+                if (IsInsideWaiting(customer) && CanBeServed(customer))
+                {
+                    closeTimer = 0f;
+                    return;
+                }
+            }
+
+            closeTimer += Time.deltaTime;
+            if (closeTimer < settings.soldOutCloseDelaySeconds)
+            {
+                return;
+            }
+
+            // İçeride kalanlar da pastasız gitmiş sayılır; ceza yoktur.
+            IsSpawning = false;
+            foreach (Customer customer in customers)
+            {
+                if (IsInsideWaiting(customer) || customer.State == CustomerState.WaitingWithoutCake)
+                {
+                    GameEvents.RaiseCustomerLeftWithoutCake(customer.Info, false, false);
+                }
+            }
+
+            GameEvents.RaiseSalonSoldOut();
+        }
+
+        private static bool IsInsideWaiting(Customer customer) =>
+            customer.State == CustomerState.WalkingIn || customer.State == CustomerState.Seated;
+
         // Pastanın ayrılmamış (serbest) dilimi var mı?
         private bool HasFreeSlice(ProductData cake)
         {
@@ -255,7 +382,7 @@ namespace CutiePie.Salon
             return slices - reserved > 0;
         }
 
-        // Siparişini bekleyen müşteriler: masaya yürüyen, oturup bekleyen ve kapıdakiler. Yiyen ve giden sayılmaz.
+        // Siparişini bekleyen müşteriler: masaya yürüyen, oturup bekleyen ve kapıdakiler. Yiyen, giden ve pastası kalmayan sayılmaz.
         private int CountWaitingCustomers()
         {
             if (customerContainer == null)
@@ -267,8 +394,7 @@ namespace CutiePie.Salon
             for (int i = 0; i < customerContainer.childCount; i++)
             {
                 Customer customer = customerContainer.GetChild(i).GetComponent<Customer>();
-                if (customer != null && (customer.State == CustomerState.WalkingIn || customer.State == CustomerState.Seated ||
-                                         customer.State == CustomerState.WaitingAtDoor))
+                if (customer != null && (customer.IsWaitingAtDoor || (IsInsideWaiting(customer) && CanBeServed(customer))))
                 {
                     count++;
                 }

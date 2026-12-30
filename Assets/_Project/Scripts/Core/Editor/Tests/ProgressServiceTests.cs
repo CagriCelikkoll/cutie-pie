@@ -267,13 +267,23 @@ namespace CutiePie.Core.Editor.Tests
         // ------------------------------------------------------------------ Bitirilen round sayısı ve sabır basamakları
 
         [Test]
-        public void CompletedRounds_IncreaseOnlyWhenTimeRunsOut()
+        public void CompletedRounds_IncreaseWhenTimeRunsOut_OrSoldOutWithStar()
         {
             LoadV2(null);
             _progress.RecordRound(Round(LevelA, 1, 100));
             _progress.RecordRound(new RoundResult { levelId = LevelA, goldEarned = 500, completed = false });
             _progress.RecordRound(Round(LevelB, 0, 0));
             Assert.AreEqual(2, _progress.CompletedRounds);
+
+            // Pastalar bitti: yalnızca en az 1 yıldızla sayılır.
+            RoundResult soldOut = Round(LevelA, 0, 40);
+            soldOut.endReason = RoundEndReason.SoldOut;
+            _progress.RecordRound(soldOut);
+            Assert.AreEqual(2, _progress.CompletedRounds);
+            soldOut = Round(LevelA, 1, 120);
+            soldOut.endReason = RoundEndReason.SoldOut;
+            _progress.RecordRound(soldOut);
+            Assert.AreEqual(3, _progress.CompletedRounds);
         }
 
         [TestCase("", 0)]

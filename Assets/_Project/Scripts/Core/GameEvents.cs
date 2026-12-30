@@ -25,6 +25,19 @@ namespace CutiePie.Core
         /// <summary>Müşteriye yanlış sipariş götürüldü.</summary>
         public static event Action<CustomerInfo> WrongOrderDelivered;
 
+        /// <summary>
+        /// Müşteri, istediği pasta kalmadığı için üzgün gitti; kazanç yoktur, CustomerLeftAngry ayrıca yayınlanmaz.
+        /// resetCombo: kombo sıfırlansın mı, costsLife: kaçırma sayılsın mı (can gitsin; açıksa kombo da sıfırlanır).
+        /// Pastalar bitip kapı kapandıktan sonra ikisi de false gelir (müşteri yalnızca sayılır).
+        /// </summary>
+        public static event Action<CustomerInfo, bool, bool> CustomerLeftWithoutCake;
+
+        /// <summary>
+        /// Vitrindeki bütün pastalar bitti ve içeride karşılanabilecek sipariş kalmadı (yayınlayan: Oynanış / CustomerSpawner).
+        /// RoundManager round'u RoundEndReason.SoldOut ile bitirir.
+        /// </summary>
+        public static event Action SalonSoldOut;
+
         // --- Round olayları (yayınlayan: Altyapı / RoundManager) ---
 
         /// <summary>Round başladı; oynanan seviyenin verisini taşır.</summary>
@@ -92,6 +105,11 @@ namespace CutiePie.Core
 
         public static void RaiseWrongOrderDelivered(CustomerInfo customer) => WrongOrderDelivered?.Invoke(customer);
 
+        public static void RaiseCustomerLeftWithoutCake(CustomerInfo customer, bool resetCombo, bool costsLife) =>
+            CustomerLeftWithoutCake?.Invoke(customer, resetCombo, costsLife);
+
+        public static void RaiseSalonSoldOut() => SalonSoldOut?.Invoke();
+
         public static void RaiseRoundStarted(LevelData level) => RoundStarted?.Invoke(level);
 
         public static void RaiseRoundEnded(RoundResult result) => RoundEnded?.Invoke(result);
@@ -126,6 +144,8 @@ namespace CutiePie.Core
             CustomerServed = null;
             CustomerLeftAngry = null;
             WrongOrderDelivered = null;
+            CustomerLeftWithoutCake = null;
+            SalonSoldOut = null;
             RoundStarted = null;
             RoundEnded = null;
             MissesChanged = null;

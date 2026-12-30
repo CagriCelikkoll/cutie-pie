@@ -19,7 +19,13 @@ namespace CutiePie.Salon
         Eating = 4,
 
         /// <summary>Boş masa yokken kapının önünde bekliyor (G41); sabır masadakinden yavaş akar, sipariş henüz yok.</summary>
-        WaitingAtDoor = 5
+        WaitingAtDoor = 5,
+
+        /// <summary>Masada, istediği pasta kalmadı: üzgün bekliyor (sabır akmaz, servis edilemez), sonra gidecek.</summary>
+        WaitingWithoutCake = 6,
+
+        /// <summary>Cezasız üzgün ayrılış: pastası kalmadı ya da pastalar bitip kapı kapandı.</summary>
+        LeavingWithoutCake = 7
     }
 
     /// <summary>
@@ -38,6 +44,8 @@ namespace CutiePie.Salon
     /// yerine yürür, ayakta durur (walk1; sabır kırmızıysa sadWalk1) ve sabrı doorPatienceDrainMultiplier hızında azalır.
     /// Masa boşalınca AssignTable ile masaya yürür; sabrı refillPatienceOnSeat açıksa tam dolar. Sabrı kapıda biterse
     /// masadakiyle aynı LeaveAngry yolundan gider (CustomerLeftAngry, masa sırası -1).
+    /// İstediği pasta kalmazsa CustomerSpawner LoseCake çağırır: sabır barı gizlenir, balon pastanın kalmadığını gösterir,
+    /// noCakeWaitSeconds sonra gider (GameEvents.CustomerLeftWithoutCake) ve masa temiz boşalır.
     /// </summary>
     public class Customer : MonoBehaviour, IPointerClickHandler
     {
@@ -51,6 +59,7 @@ namespace CutiePie.Salon
         private float patienceLeft;
         private float eatTimeLeft;
         private float shakeTimeLeft;
+        private float noCakeTimeLeft;
         private Vector3 bodyBasePosition;
         private float walkTime;
         private CustomerLook look;
@@ -80,6 +89,12 @@ namespace CutiePie.Salon
 
         /// <summary>Olaylarda taşınan hafif bilgi.</summary>
         public CustomerInfo Info => new CustomerInfo(Id, Type, Table != null ? Table.Index : -1);
+
+        /// <summary>
+        /// Pastası olmadığı için gidince ayarlardaki ceza (kombo, can) uygulansın mı? Pastalar bitip kapı kapanınca
+        /// CustomerSpawner kapatır; müşteri o zaman yalnızca sayılır.
+        /// </summary>
+        public bool NoCakePenalty { get; set; } = true;
 
         /// <summary>Kapıda bekliyor mu? (CustomerSpawner kuyruğu bununla günceller.)</summary>
         public bool IsWaitingAtDoor => State == CustomerState.WaitingAtDoor;
@@ -270,8 +285,18 @@ namespace CutiePie.Salon
 
                     break;
 
+                case CustomerState.WaitingWithoutCake:
+                    noCakeTimeLeft -= Time.deltaTime;
+                    if (noCakeTimeLeft <= 0f)
+                    {
+                        LeaveWithoutCake();
+                    }
+
+                    break;
+
                 case CustomerState.LeavingAngry:
                 case CustomerState.LeavingHappy:
+                case CustomerState.LeavingWithoutCake:
                     UpdateWalk();
                     if (MoveTowards(exitPosition))
                     {
@@ -391,6 +416,67 @@ namespace CutiePie.Salon
             {
                 shakeTimeLeft = settings.rejectShakeDuration;
             }
+        }
+
+        /// <summary>
+        /// Oturan müşterinin istediği pasta kalmadı: sabrı durur, balonda nedeni görünür ve noCakeWaitSeconds sonra gider.
+        /// Oturmuyorsa hiçbir şey yapmaz.
+        /// </summary>
+        public void LoseCake()
+        {
+            if (State != CustomerState.Seated)
+            {
+                return;
+            }
+
+            State = CustomerState.WaitingWithoutCake;
+            noCakeTimeLeft = settings.noCakeWaitSeconds;
+            StopShake();
+            if (patienceBar != null)
+            {
+                patienceBar.Hide();
+            }
+
+            if (orderBubble != null)
+            {
+                orderBubble.ShowNoCake(Order, settings);
+            }
+
+            // Oturan üzgün çizim yok; en yakını sabırsız yüz.
+            SetMood(Mood.Impatient);
+            SalonEvents.RaiseCustomerCakeMissing(this);
+        }
+
+        /// <summary>Kapıda bekleyen müşteri cezasız ve olaysız gider (pastalar bitti, kapı kapandı).</summary>
+        public void LeaveDoor()
+        {
+            if (State == CustomerState.WaitingAtDoor)
+            {
+                StartLeavingWithoutCake();
+            }
+        }
+
+        // Masa temiz boşalır: müşteriye tepsi verilmemiştir, tezgâhtaki tepsiye dokunulmaz.
+        private void LeaveWithoutCake()
+        {
+            CustomerInfo info = Info;
+            StartLeavingWithoutCake();
+            if (Table != null)
+            {
+                Table.Release();
+            }
+
+            GameEvents.RaiseCustomerLeftWithoutCake(info, NoCakePenalty && settings.noCakeResetsCombo,
+                NoCakePenalty && settings.noCakeCostsLife);
+        }
+
+        private void StartLeavingWithoutCake()
+        {
+            State = CustomerState.LeavingWithoutCake;
+            ApplySortOrder();
+            HideOverlays();
+            walkTime = 0f;
+            UpdateWalk();
         }
 
         private void LeaveHappy()
@@ -514,7 +600,7 @@ namespace CutiePie.Salon
                 return;
             }
 
-            bool atTable = State == CustomerState.Seated || State == CustomerState.Eating;
+            bool atTable = State == CustomerState.Seated || State == CustomerState.Eating || State == CustomerState.WaitingWithoutCake;
             if (atTable && Table != null)
             {
                 body.sortingOrder = Table.DepthOrder(SalonSortOrder.DepthCustomerSeated);
@@ -534,7 +620,8 @@ namespace CutiePie.Salon
                 return;
             }
 
-            bool sad = (State == CustomerState.LeavingAngry || IsDoorPatienceRed) && look.HasSadWalk;
+            bool sad = (State == CustomerState.LeavingAngry || State == CustomerState.LeavingWithoutCake || IsDoorPatienceRed) &&
+                       look.HasSadWalk;
             if (!sad && !look.HasWalk)
             {
                 return;

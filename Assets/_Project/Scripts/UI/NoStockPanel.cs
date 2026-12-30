@@ -9,8 +9,8 @@ namespace CutiePie.UI
     /// <summary>
     /// Round başında vitrinde hiç pasta yoksa açılan uyarı (G16): "Mutfakta pasta pişir".
     /// SalonEvents.NoCakeStockAtRoundStart ile açılır; açıkken Time.timeScale = 0 olur (round süresi ve sabır durur).
-    /// Butonlar: "Mutfağa git" (GameManager.GoToKitchen ile Mutfak sahnesine geçer) ve
-    /// "Yine de aç" (round yalnızca içecek siparişleriyle başlar).
+    /// Tek buton "Mutfağa git"tir (GameManager.GoToKitchen ile Mutfak sahnesine geçer); pastasız round oynanmaz.
+    /// Prefab'daki eski "Yine de aç" butonu gizlenir ve "Mutfağa git" ortaya alınır.
     /// Zaman ölçeği panel kapanınca, bileşen kapanınca/yok olunca ve aktif sahne değişince MUTLAKA 1'e döner.
     /// Panel zamana bağlı animasyon kullanmaz; buton geçişleri uGUI'de zaman ölçeğinden bağımsızdır.
     /// </summary>
@@ -23,6 +23,8 @@ namespace CutiePie.UI
         [SerializeField] private GameObject content;
 
         [SerializeField] private Button goToKitchenButton;
+
+        [Tooltip("Eski \"Yine de aç\" butonu; artık kullanılmaz, açılışta gizlenir. Boş olabilir.")]
         [SerializeField] private Button continueButton;
 
         // Zamanı bu panel mi durdurdu? Yalnızca kendi durdurduğunu geri açar.
@@ -32,7 +34,7 @@ namespace CutiePie.UI
 
         private void Awake()
         {
-            if (content == null || goToKitchenButton == null || continueButton == null)
+            if (content == null || goToKitchenButton == null)
             {
                 Debug.LogError("[NoStockPanel] Referanslar eksik; 'Cutie Pie/UI/Stok Uyarı Panelini Kur' menüsünü çalıştırın.", this);
             }
@@ -44,7 +46,8 @@ namespace CutiePie.UI
 
             if (continueButton != null)
             {
-                continueButton.onClick.AddListener(HandleContinue);
+                continueButton.gameObject.SetActive(false);
+                CenterKitchenButton();
             }
 
             SetContentActive(false);
@@ -68,11 +71,6 @@ namespace CutiePie.UI
             if (goToKitchenButton != null)
             {
                 goToKitchenButton.onClick.RemoveListener(HandleGoToKitchen);
-            }
-
-            if (continueButton != null)
-            {
-                continueButton.onClick.RemoveListener(HandleContinue);
             }
 
             ResumeTime();
@@ -112,15 +110,13 @@ namespace CutiePie.UI
 
         private void HandleActiveSceneChanged(Scene previous, Scene next) => Hide();
 
-        private void HandleContinue()
+        private void CenterKitchenButton()
         {
-            if (!IsOpen)
+            if (goToKitchenButton != null)
             {
-                return;
+                var rect = (RectTransform)goToKitchenButton.transform;
+                rect.anchoredPosition = new Vector2(0f, rect.anchoredPosition.y);
             }
-
-            Hide();
-            SalonEvents.RaiseNoStockContinueRequested();
         }
 
         private void HandleGoToKitchen()
