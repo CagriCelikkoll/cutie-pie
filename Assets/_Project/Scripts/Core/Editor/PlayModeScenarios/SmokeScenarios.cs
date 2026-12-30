@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using CutiePie.Ads;
 using CutiePie.Core.Data;
 using CutiePie.Core.Localization;
 using CutiePie.Core.Shop;
@@ -1372,6 +1373,378 @@ namespace CutiePie.Core.Editor.PlayModeScenarios
             }
 
             Game.Localization.SetLanguage(language);
+        }
+
+        // ------------------------------------------------------------------ Geliştirme kartları ve Pasta Dolabı görünümü
+
+        // Dört kartta simge var, ad ve açıklama iki dilde kutusuna sığar; simgesi olmayan geliştirmede kutu çizilmez.
+        private static IEnumerator UpgradeCardsShowIconsAndFit()
+        {
+            yield return OpenKitchen();
+            var panel = SmokeTestContext.Ref<UpgradesPanel>(Screen, "upgradesPanel");
+            panel.Open();
+            yield return null;
+            UpgradeCard[] cards = panel.GetComponentsInChildren<UpgradeCard>(true);
+            Assert.AreEqual(4, cards.Length);
+            foreach (UpgradeCard card in cards)
+            {
+                var icon = SmokeTestContext.Ref<Image>(card, "icon");
+                Assert.IsNotNull(card.Data.icon, card.Data.id + ": simge atanmamış.");
+                Assert.AreSame(card.Data.icon, icon.sprite, card.Data.id);
+                Assert.IsTrue(icon.isActiveAndEnabled, card.Data.id + ": simge görünmüyor.");
+            }
+
+            string language = Game.Localization.CurrentLanguage;
+            foreach (string code in new[] { "tr", "en" })
+            {
+                Game.Localization.SetLanguage(code);
+                yield return Frames(2);
+                foreach (UpgradeCard card in cards)
+                {
+                    foreach (string field in new[] { "nameText", "descriptionText" })
+                    {
+                        // Uzun ad küçülerek sığar; bu yüzden istenen değil, çizilen boyuta bakılır.
+                        TMP_Text text = SmokeTestContext.Ref<LocalizedText>(card, field).GetComponent<TMP_Text>();
+                        text.ForceMeshUpdate();
+                        Vector2 box = text.rectTransform.rect.size;
+                        Vector2 drawn = text.GetRenderedValues(false);
+                        Assert.LessOrEqual(drawn.x, box.x + 0.5f, $"{code}: taşıyor: {text.text}");
+                        Assert.LessOrEqual(drawn.y, box.y, $"{code}: taşıyor: {text.text}");
+                        Assert.IsFalse(text.isTextOverflowing, $"{code}: taşıyor: {text.text}");
+                    }
+
+                    TMP_Text description = SmokeTestContext.Ref<LocalizedText>(card, "descriptionText").GetComponent<TMP_Text>();
+                    Assert.LessOrEqual(description.preferredHeight, description.rectTransform.rect.height,
+                        $"{code}: açıklama taşıyor: {description.text}");
+                }
+
+                yield return SmokeScreenshots.Capture("gelistirmeler_" + code);
+            }
+
+            Game.Localization.SetLanguage(language);
+
+            // Asset değişmesin diye kopyayla denenir.
+            UpgradeCard first = cards[0];
+            UpgradeData original = first.Data;
+            UpgradeData iconless = Object.Instantiate(original);
+            _cleanup += () => Object.Destroy(iconless);
+            iconless.icon = null;
+            var image = SmokeTestContext.Ref<Image>(first, "icon");
+            first.Bind(iconless);
+            Assert.IsFalse(image.enabled, "Simgesiz kartta kutu çiziliyor.");
+            first.Bind(original);
+            Assert.IsTrue(image.enabled);
+        }
+
+        // Fırın şeridi üst barın hiçbir öğesine, aşçıya ve kornişe değmez (16:9, 20:9, çentik; tek ve çok fırın; iki dil).
+        private static IEnumerator CabinetStripClearOfTopBar()
+        {
+            yield return OpenKitchen();
+            EconomyManager.Instance.Add(CurrencyType.Gold, 98765);
+            SaveSystem.Instance.SetUpgradeLevel(UpgradeIds.ExtraOven, 2);
+            yield return null;
+            Assert.AreEqual(3, Game.Ovens.Count);
+            RecipeData recipe = SmokeTestContext.Recipe(0);
+            yield return BakeReady(recipe);
+            yield return AssertStripClear("1_hazir");
+
+            Assert.IsTrue(Game.Ovens.StartBake(1, recipe.id));
+            yield return FinishBaking(recipe);
+            Assert.IsTrue(Game.Ovens.StartBake(2, recipe.id));
+            yield return null;
+            Assert.AreEqual(2, Game.Ovens.ReadyCount);
+            yield return AssertStripClear("2_hazir_1_pisiyor");
+
+            // "Çıkar"ın ortasında üstünü örten bir şey yok.
+            CabinetOvenStrip strip = SmokeTestContext.Ref<CabinetOvenStrip>(SmokeTestContext.Find<CakeCabinetPanel>(), "ovenStrip");
+            var collect = SmokeTestContext.Ref<Button>(strip, "collectButton");
+            var hits = new List<RaycastResult>();
+            EventSystem.current.RaycastAll(SmokeTestContext.PointerAt(collect), hits);
+            Assert.IsNotEmpty(hits);
+            Assert.AreSame(collect.gameObject, ExecuteEvents.GetEventHandler<IPointerClickHandler>(hits[0].gameObject));
+        }
+
+        private static IEnumerator AssertStripClear(string state)
+        {
+            var cabinet = SmokeTestContext.Find<CakeCabinetPanel>();
+            CabinetOvenStrip strip = SmokeTestContext.Ref<CabinetOvenStrip>(cabinet, "ovenStrip");
+            GameObject box = SmokeTestContext.Ref<GameObject>(strip, "visual");
+            Transform content = strip.transform.parent;
+            string language = Game.Localization.CurrentLanguage;
+            foreach (string code in new[] { "tr", "en" })
+            {
+                Game.Localization.SetLanguage(code);
+                foreach ((int width, float notch) in new[] { (1920, 0f), (2400, 0f), (2400, 100f) })
+                {
+                    yield return WithScreen(width, 1080, notch, () =>
+                    {
+                        string where = $"{state} {code} {width} çentik {notch}";
+                        Assert.IsTrue(box.activeInHierarchy, where);
+                        Rect stripRect = WorldRect(box.transform);
+                        Transform[] items = TutorialScreenQuery.FindTopBarItems(cabinet.transform);
+                        Assert.GreaterOrEqual(items.Length, 4, where);
+                        foreach (Transform item in items.Concat(new[] { content.Find("Chef"), content.Find("Cornice") }))
+                        {
+                            Assert.IsFalse(stripRect.Overlaps(WorldRect(item)), $"{where}: şerit '{item.name}' ile çakışıyor.");
+                        }
+
+                        foreach (TMP_Text text in strip.GetComponentsInChildren<TMP_Text>())
+                        {
+                            text.ForceMeshUpdate();
+                            Assert.LessOrEqual(text.textBounds.size.x, text.rectTransform.rect.width, $"{where}: taşıyor: {text.text}");
+                        }
+                    });
+                }
+
+                yield return SmokeScreenshots.Capture($"dolap_{state}_{code}");
+            }
+
+            Game.Localization.SetLanguage(language);
+        }
+
+        // Overlay Canvas'ları verilen boyuttaki bir kameraya bağlar, yerleşim oturunca denetler, sonra geri alır.
+        private static IEnumerator WithScreen(int width, int height, float leftNotch, Action check)
+        {
+            var texture = new RenderTexture(width, height, 24);
+            var camera = new GameObject("SmokeLayoutCamera").AddComponent<Camera>();
+            camera.orthographic = true;
+            camera.targetTexture = texture;
+            Canvas[] canvases = Object.FindObjectsOfType<Canvas>(true)
+                .Where(c => c.isRootCanvas && c.renderMode == RenderMode.ScreenSpaceOverlay).ToArray();
+            foreach (Canvas canvas in canvases)
+            {
+                canvas.renderMode = RenderMode.ScreenSpaceCamera;
+                canvas.worldCamera = camera;
+            }
+
+            if (leftNotch > 0f)
+            {
+                SafeArea.SimulateInsets(leftNotch, 0f);
+            }
+
+            try
+            {
+                yield return Frames(4);
+                Canvas.ForceUpdateCanvases();
+                check();
+            }
+            finally
+            {
+                SafeArea.StopSimulating();
+                foreach (Canvas canvas in canvases)
+                {
+                    if (canvas != null)
+                    {
+                        canvas.worldCamera = null;
+                        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+                    }
+                }
+
+                camera.targetTexture = null;
+                Object.Destroy(camera.gameObject);
+                texture.Release();
+                Object.Destroy(texture);
+            }
+
+            yield return Frames(3);
+        }
+
+        private static Rect WorldRect(Transform target)
+        {
+            var corners = new Vector3[4];
+            ((RectTransform)target).GetWorldCorners(corners);
+            return Rect.MinMaxRect(corners[0].x, corners[0].y, corners[2].x, corners[2].y);
+        }
+
+        // ------------------------------------------------------------------ Round sonu ekranı (G42)
+
+        // Sayma bitince ekrandaki toplam, round boyunca hesaba geçen altındır (başlangıç masaları ve tam geliştirme).
+        private static IEnumerator SalonRoundEndTotalMatchesWallet()
+        {
+            foreach (int tableCount in new[] { 3, 6 })
+            {
+                yield return OpenDoorSalon(tableCount);
+                List<RoundResult> results = ListenRoundEnded();
+                int goldBefore = EconomyManager.Instance.Get(CurrencyType.Gold);
+                List<ProductData> menu = SaveSystem.Instance.CurrentLevel.menu;
+                var order = new CustomerOrder(menu.First(p => p.id == "cake_chocolate"), menu.First(p => p.id == "drink_lemonade"));
+                for (int i = 0; i < 3; i++)
+                {
+                    yield return DeliverOrder(order);
+                }
+
+                FinishRoundByTime();
+                yield return SmokeTestContext.Until(() => results.Count > 0, "Round bitmedi.");
+                var panel = SmokeTestContext.Find<RoundEndPanel>();
+                Assert.IsTrue(IsRevealing(panel), "Açılış animasyonu başlamadı.");
+                yield return SmokeTestContext.Until(() => !IsRevealing(panel), "Açılış animasyonu bitmedi.");
+
+                int earned = EconomyManager.Instance.Get(CurrencyType.Gold) - goldBefore;
+                Assert.Greater(earned, 0);
+                Assert.Greater(results[0].comboBonusEarned, 0, "Kombo kazancı da denenmeli.");
+                Assert.AreEqual(earned.ToString(), GoldText(panel), $"{tableCount} masa: ekrandaki toplam hesaba geçenle aynı değil.");
+                AssertRoundEndFinal(panel, results[0]);
+                yield return SmokeTestContext.Shutdown();
+            }
+        }
+
+        // Perdeye dokununca animasyon biter; önce rekor kırılan, sonra kırılmayan round.
+        private static IEnumerator SalonRoundEndTapSkipsReveal()
+        {
+            yield return OpenDoorSalon(3);
+            List<RoundResult> results = ListenRoundEnded();
+            foreach (int servedCount in new[] { 2, 11, 5 })
+            {
+                yield return EndRoundWith(servedCount, results);
+                yield return null; // ekran bir kez çizilmeden dokunuş hiçbir şeye denk gelmez
+                var panel = SmokeTestContext.Find<RoundEndPanel>();
+                Assert.IsTrue(IsRevealing(panel));
+                Assert.AreNotEqual(results.Last().goldEarned.ToString(), GoldText(panel), "Animasyon başında toplam zaten son hâlinde.");
+
+                Transform dim = SmokeTestContext.Ref<GameObject>(panel, "content").transform.Find("Dim");
+                var pointer = new PointerEventData(EventSystem.current)
+                {
+                    position = new Vector2(UnityEngine.Screen.width * 0.02f, UnityEngine.Screen.height * 0.5f)
+                };
+                var hits = new List<RaycastResult>();
+                EventSystem.current.RaycastAll(pointer, hits);
+                Assert.IsNotEmpty(hits);
+                Assert.AreSame(dim.gameObject, hits[0].gameObject, "Kartın dışında en üstte perde olmalı.");
+                pointer.pointerCurrentRaycast = pointer.pointerPressRaycast = hits[0];
+                ExecuteEvents.ExecuteHierarchy(hits[0].gameObject, pointer, ExecuteEvents.pointerDownHandler);
+
+                Assert.IsFalse(IsRevealing(panel), "Dokunuş animasyonu atlamadı.");
+                AssertRoundEndFinal(panel, results.Last());
+
+                // Yarıda kesilen animasyon sonradan sayıları ya da yıldızları değiştirmez.
+                yield return WaitReal(0.6f);
+                AssertRoundEndFinal(panel, results.Last());
+                yield return ReplayRound(panel);
+            }
+
+            Assert.IsFalse(results[0].hadPreviousRecord);
+            Assert.IsTrue(results[1].hadPreviousRecord && results[1].isNewBestScore, "İkinci round rekor olmalı.");
+            Assert.IsTrue(results[2].hadPreviousRecord && !results[2].isNewBestScore && !results[2].isNewBestStars);
+        }
+
+        private static IEnumerator SalonRoundEndReplayDuringReveal()
+        {
+            yield return OpenDoorSalon(3);
+            List<RoundResult> results = ListenRoundEnded();
+            yield return EndRoundWith(11, results);
+            var panel = SmokeTestContext.Find<RoundEndPanel>();
+            int gold = EconomyManager.Instance.Get(CurrencyType.Gold);
+            yield return WaitReal(0.5f);
+            Assert.IsTrue(IsRevealing(panel));
+            yield return ReplayRound(panel);
+            Assert.IsFalse(panel.IsOpen);
+            Assert.IsTrue(SmokeTestContext.Find<RoundManager>().IsRunning);
+            Assert.AreEqual(gold, EconomyManager.Instance.Get(CurrencyType.Gold), "Tekrar oyna altını değiştirdi.");
+
+            yield return EndRoundWith(1, results);
+            Assert.AreEqual(2, results.Count);
+            Assert.AreEqual("0", GoldText(panel));
+            Assert.AreEqual("0", SmokeTestContext.Ref<TMP_Text>(panel, "tipsValue").text);
+            Assert.AreEqual(ComboLabel(0), ComboText(panel));
+            Assert.AreEqual(0, FilledStars(panel), "Önceki round'un yıldızları kaldı.");
+            yield return SmokeTestContext.Until(() => !IsRevealing(panel), "Açılış animasyonu bitmedi.");
+            AssertRoundEndFinal(panel, results[1]);
+        }
+
+        // Yayında reklamlar kapalıdır; sahte servis yalnızca bu testte takılır (GameManager test sonunda yok edilir).
+        private static IEnumerator SalonRoundEndAdBonusDuringReveal()
+        {
+            yield return OpenDoorSalon(3);
+            typeof(GameManager).GetProperty(nameof(GameManager.Ads)).SetValue(Game, new FakeAdsService(Game, 0.2f));
+            List<RoundResult> results = ListenRoundEnded();
+            int goldBefore = EconomyManager.Instance.Get(CurrencyType.Gold);
+            yield return EndRoundWith(11, results);
+            var panel = SmokeTestContext.Find<RoundEndPanel>();
+            int earned = results[0].goldEarned;
+            yield return WaitReal(0.3f);
+            Assert.IsTrue(IsRevealing(panel));
+
+            var adButton = SmokeTestContext.Ref<Button>(panel, "adButton");
+            SmokeTestContext.Click(panel, "adButton");
+            adButton.onClick.Invoke(); // hızlı ikinci basış
+            Assert.IsFalse(IsRevealing(panel));
+            AssertRoundEndFinal(panel, results[0]);
+            Assert.AreEqual(goldBefore + earned, EconomyManager.Instance.Get(CurrencyType.Gold), "Bonus reklam bitmeden eklendi.");
+            Assert.IsFalse(SmokeTestContext.Ref<Button>(panel, "playAgainButton").IsInteractable());
+
+            yield return SmokeTestContext.Until(() => GoldText(panel) == (earned * 2).ToString(), "2x toplam görünmedi.");
+            Assert.IsFalse(adButton.IsInteractable());
+            adButton.onClick.Invoke();
+            yield return WaitReal(0.5f);
+            Assert.AreEqual(goldBefore + earned * 2, EconomyManager.Instance.Get(CurrencyType.Gold), "Bonus bir kez eklenmeli.");
+            Assert.AreEqual((earned * 2).ToString(), GoldText(panel));
+            Assert.IsTrue(SmokeTestContext.Ref<Button>(panel, "playAgainButton").IsInteractable());
+        }
+
+        // Müşterisiz, yalnızca olaylarla kazanç: her servis 18 ödeme + 5 bahşiş; round süresi dolarak biter.
+        private static IEnumerator EndRoundWith(int servedCount, List<RoundResult> results)
+        {
+            for (int i = 0; i < servedCount; i++)
+            {
+                GameEvents.RaiseCustomerServed(new CustomerInfo(5000 + i, null, -1), 18, 5);
+            }
+
+            int count = results.Count;
+            FinishRoundByTime();
+            yield return SmokeTestContext.Until(() => results.Count > count, "Round bitmedi.");
+        }
+
+        private static IEnumerator ReplayRound(RoundEndPanel panel)
+        {
+            SmokeTestContext.Click(panel, "playAgainButton");
+            yield return Frames(3);
+            HoldSpawns();
+        }
+
+        private static IEnumerator WaitReal(float seconds)
+        {
+            float end = Time.realtimeSinceStartup + seconds;
+            while (Time.realtimeSinceStartup < end)
+            {
+                yield return null;
+            }
+        }
+
+        private static bool IsRevealing(RoundEndPanel panel) => (bool)Field(panel, "revealing").GetValue(panel);
+
+        private static string GoldText(RoundEndPanel panel) => SmokeTestContext.Ref<TMP_Text>(panel, "goldValue").text;
+
+        private static string ComboText(RoundEndPanel panel) =>
+            SmokeTestContext.Ref<LocalizedText>(panel, "comboValue").GetComponent<TMP_Text>().text;
+
+        private static string ComboLabel(int combo) => combo > 0
+            ? Game.Localization.Get("round_end.combo_value", combo)
+            : Game.Localization.Get("round_end.combo_none");
+
+        private static int FilledStars(RoundEndPanel panel)
+        {
+            var row = SmokeTestContext.Ref<StarRow>(panel, "starRow");
+            Color filled = SmokeTestContext.Ref<RoundEndSettings>(panel, "settings").starFilledColor;
+            return ((Image[])Field(row, "stars").GetValue(row)).Count(s => s.color == filled);
+        }
+
+        // Animasyon bittikten sonraki hâl: üç sayı, yıldızlar ve rekor rozeti ya da "En iyi" satırı.
+        private static void AssertRoundEndFinal(RoundEndPanel panel, RoundResult result)
+        {
+            Assert.AreEqual(result.goldEarned.ToString(), GoldText(panel));
+            Assert.AreEqual(result.tipsEarned.ToString(), SmokeTestContext.Ref<TMP_Text>(panel, "tipsValue").text);
+            Assert.AreEqual(ComboLabel(result.highestCombo), ComboText(panel));
+            Assert.AreEqual(result.stars, FilledStars(panel));
+
+            bool record = result.hadPreviousRecord && (result.isNewBestScore || result.isNewBestStars);
+            Assert.AreEqual(record, SmokeTestContext.Ref<RectTransform>(panel, "recordBadge").gameObject.activeSelf, "Rekor rozeti");
+            Assert.AreEqual(result.hadPreviousRecord && !record,
+                SmokeTestContext.Ref<GameObject>(panel, "bestScoreRow").activeSelf, "\"En iyi\" satırı");
+            if (result.hadPreviousRecord && !record)
+            {
+                Assert.AreEqual(Game.Localization.Get("round_end.best_score", result.previousBestScore),
+                    SmokeTestContext.Ref<LocalizedText>(panel, "bestScoreText").GetComponent<TMP_Text>().text);
+            }
         }
 
         // Bekleyen (yürüyen, oturan, kapıdaki) müşteriler.
