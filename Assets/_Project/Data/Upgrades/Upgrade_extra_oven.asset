@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   id: extra_oven
   nameKey: upgrade.extra_oven.name
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: e60a1b2e3173e9444975cab20edfc35f, type: 3}
   levelPrices: fa00000077010000
   levelEffects:
   - 1

@@ -62,8 +62,9 @@ namespace CutiePie.UI.Editor
             "Chef", "Cabinet", "Base", "Lace", "HandLeft", "HandRight", "Cornice", "Bubble", "OvenStrip", "MakeButton"
         };
 
-        // ---- Fırın şeridi (G24): aşçının solunda, konuşma balonuyla simetrik. Kök (OvenStrip) hep açık; Box gizlenip gösterilir.
-        private static readonly Vector2 StripPosition = new Vector2(-420f, 440f);
+        // ---- Fırın şeridi (G24): aşçının solunda, Mutfak üst barının (alt kenar y=96) altında.
+        // Kök (OvenStrip) hep açık; Box gizlenip gösterilir.
+        private static readonly Vector2 StripPosition = new Vector2(-420f, 380f);
         private static readonly Vector2 StripSize = new Vector2(560f, 110f);
         private const float StripBorder = 5f;
         private static readonly Vector2 StripReadyPosition = new Vector2(-75f, 22f);

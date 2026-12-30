@@ -30,7 +30,7 @@ namespace CutiePie.UI
         [Tooltip("Ek Masa açıklamasındaki kazanç yüzdesi buradan okunur (extraTablePaymentPercent).")]
         [SerializeField] private SalonSettings salonSettings;
 
-        [Tooltip("Geliştirmenin simgesi; UpgradeData.icon boşsa prefab'daki yer tutucu kutu kalır.")]
+        [Tooltip("Geliştirmenin simgesi (UpgradeData.icon); boşsa görsel kapanır, yeri boş kalır.")]
         [SerializeField] private Image icon;
 
         [SerializeField] private LocalizedText nameText;
@@ -55,11 +55,8 @@ namespace CutiePie.UI
         private Coroutine focusRoutine;
         private float focusAlpha = 1f;
 
-        // Prefab'daki yer tutucu görünüm ve buton tonları; Bind ve Refresh bunlara geri döner.
+        // Prefab'daki buton tonları; Refresh bunlara geri döner.
         private bool defaultsCaptured;
-        private Sprite placeholderSprite;
-        private Image.Type placeholderType;
-        private Color placeholderColor;
         private ColorBlock buyColors;
         private Image buyImage;
 
@@ -236,13 +233,6 @@ namespace CutiePie.UI
                 focusAlpha = focusHighlight.color.a;
             }
 
-            if (icon != null)
-            {
-                placeholderSprite = icon.sprite;
-                placeholderType = icon.type;
-                placeholderColor = icon.color;
-            }
-
             if (buyButton != null)
             {
                 buyColors = buyButton.colors;
@@ -257,20 +247,9 @@ namespace CutiePie.UI
                 return;
             }
 
-            if (sprite != null)
-            {
-                icon.sprite = sprite;
-                icon.type = Image.Type.Simple;
-                icon.preserveAspect = true;
-                icon.color = Color.white;
-            }
-            else
-            {
-                icon.sprite = placeholderSprite;
-                icon.type = placeholderType;
-                icon.preserveAspect = false;
-                icon.color = placeholderColor;
-            }
+            // Simge yoksa kutu çizilmez; nesne açık kaldığı için kartın düzeni değişmez.
+            icon.sprite = sprite;
+            icon.enabled = sprite != null;
         }
 
         // "Tam" butonu pasiftir ama soluk görünmez; altın yetmeyen "Satın al" butonu soluk görünür.

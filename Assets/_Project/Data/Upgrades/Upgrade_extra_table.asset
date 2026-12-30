@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   id: extra_table
   nameKey: upgrade.extra_table.name
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: af84fe6f2191f0b48a9148041e2ae5f0, type: 3}
   levelPrices: 78000000b40000000e010000
   levelEffects:
   - 1

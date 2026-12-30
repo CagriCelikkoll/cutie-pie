@@ -33,7 +33,7 @@
     { "key": "kitchen.title", "value": "Mutfak" },
     { "key": "kitchen.back_to_shop", "value": "Pastaneye dön" },
     { "key": "upgrade.extra_oven.name", "value": "Ek Fırın" },
-    { "key": "upgrade.extra_oven.desc", "value": "Aynı anda daha çok pasta pişirmek için yeni bir fırın açar." },
+    { "key": "upgrade.extra_oven.desc", "value": "Yeni bir fırın açar; aynı anda daha çok pasta pişer." },
     { "key": "upgrade.cabinet_capacity.name", "value": "Dolap Kapasitesi" },
     { "key": "upgrade.cabinet_capacity.desc", "value": "Pasta dolabı her pastadan daha çok dilim alır." },
     { "key": "ingredient.flour", "value": "Un" },

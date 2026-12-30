@@ -1,6 +1,8 @@
 using CutiePie.Core;
+using CutiePie.Core.Data;
 using CutiePie.Core.Localization;
 using CutiePie.Salon;
+using CutiePie.Upgrades;
 using TMPro;
 using UnityEditor;
 using UnityEngine;
@@ -18,6 +20,7 @@ namespace CutiePie.UI.Editor
     /// Değişiklik yoksa prefab kaydedilmez.
     /// "Cutie Pie/UI/Geliştirme Panelini Güncelle" yalnızca bu iki prefab'ı günceller (sahne gerekmez);
     /// RoundEndUIBuilder da round sonu panelini kurarken BuildPrefabs'i çağırır.
+    /// Simgesi boş geliştirmelere (UpgradeData.icon) Art/Cizim/Giris/gelistirme çizimleri takılır; elle takılana dokunulmaz.
     /// Buradaki sayılar yalnızca yerleşimdir (1920x1080 referans).
     /// </summary>
     internal static class UpgradesUIBuilder
@@ -27,6 +30,17 @@ namespace CutiePie.UI.Editor
         private const string PanelPrefabPath = UIBuilderKit.PrefabFolder + "/UpgradesPanel.prefab";
 
         private const string SalonSettingsPath = "Assets/_Project/Data/Salon/SalonSettings.asset";
+
+        private const string UpgradeDataFolder = "Assets/_Project/Data/Upgrades";
+        private const string IconFolder = "Assets/_Project/Art/Cizim/Giris/gelistirme/";
+
+        private static readonly (string id, string file)[] IconFiles =
+        {
+            (UpgradeIds.ExtraTable, "ikon_ek_masa"),
+            (UpgradeIds.ReadyTray, "ikon_hazir_tepsi"),
+            (UpgradeIds.ExtraOven, "ikon_ek_firin"),
+            (UpgradeIds.CabinetCapacity, "ikon_dolap_kapasitesi")
+        };
 
         // Round sonu ekranının (10) üstünde. İç içe kullanımda RoundEndUIBuilder da bunu uygular.
         public const int CanvasSortingOrder = 20;
@@ -124,6 +138,7 @@ namespace CutiePie.UI.Editor
             Sprite circle = UIBuilderKit.GetOrCreateCircleSprite();
             Sprite arrow = UIBuilderKit.GetOrCreateArrowSprite();
             Sprite fade = UIBuilderKit.GetOrCreateHorizontalFadeSprite();
+            EnsureUpgradeIcons();
 
             GameObject cardPrefab = UIBuilderKit.UpdatePrefabInPlace(CardPrefabPath, "UpgradeCard",
                 root => EnsureCard(root, settings, rounded, circle));
@@ -131,6 +146,38 @@ namespace CutiePie.UI.Editor
 
             return UIBuilderKit.UpdatePrefabInPlace(PanelPrefabPath, "UpgradesPanel",
                 root => EnsurePanel(root, settings, rounded, circle, arrow, fade, card));
+        }
+
+        // Simgesi boş olan geliştirmelere çizimini takar.
+        private static void EnsureUpgradeIcons()
+        {
+            foreach (string guid in AssetDatabase.FindAssets("t:" + nameof(UpgradeData), new[] { UpgradeDataFolder }))
+            {
+                var upgrade = AssetDatabase.LoadAssetAtPath<UpgradeData>(AssetDatabase.GUIDToAssetPath(guid));
+                if (upgrade == null || upgrade.icon != null)
+                {
+                    continue;
+                }
+
+                foreach ((string id, string file) in IconFiles)
+                {
+                    if (id != upgrade.id)
+                    {
+                        continue;
+                    }
+
+                    string path = IconFolder + file + ".png";
+                    upgrade.icon = AssetDatabase.LoadAssetAtPath<Sprite>(path);
+                    if (upgrade.icon == null)
+                    {
+                        Debug.LogWarning($"[UpgradesUIBuilder] '{path}' bulunamadı; '{id}' kartı simgesiz kalır.");
+                        break;
+                    }
+
+                    EditorUtility.SetDirty(upgrade);
+                    break;
+                }
+            }
         }
 
         // ------------------------------------------------------------------ Kart
@@ -155,11 +202,18 @@ namespace CutiePie.UI.Editor
             RectTransform iconTf = UIBuilderKit.EnsureChild(tf, "Icon", () =>
             {
                 RectTransform created = UIBuilderKit.CreateRect(tf, "Icon", iconPosition, iconSize);
-                UIBuilderKit.AddSlicedImage(created.gameObject, rounded, settings.upgradeIconColor).raycastTarget = false;
+                created.gameObject.AddComponent<Image>().raycastTarget = false;
                 return created;
             }, ref changed);
             UIBuilderKit.EnsureRect(iconTf, iconPosition, iconSize, ref changed);
+
+            // Simgeyi kart çalışma zamanında geliştirmeden alır; prefab'da görsel boş ve kapalıdır.
             Image icon = iconTf.GetComponent<Image>();
+            UIBuilderKit.SetIfDifferent(ref changed, icon.sprite, null, v => icon.sprite = v);
+            UIBuilderKit.SetIfDifferent(ref changed, icon.type, Image.Type.Simple, v => icon.type = v);
+            UIBuilderKit.SetIfDifferent(ref changed, icon.color, Color.white, v => icon.color = v);
+            UIBuilderKit.SetIfDifferent(ref changed, icon.preserveAspect, true, v => icon.preserveAspect = v);
+            UIBuilderKit.SetIfDifferent(ref changed, icon.enabled, false, v => icon.enabled = v);
 
             // Ad ve açıklama anahtarlarını kart, bağlandığı geliştirmeden alır.
             TMP_Text nameText = UIBuilderKit.EnsureText(tf, "Name", string.Empty, new Vector2(0f, NameY), NameSize,
