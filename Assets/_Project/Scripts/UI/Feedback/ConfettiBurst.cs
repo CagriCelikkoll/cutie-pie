@@ -8,7 +8,8 @@ namespace CutiePie.UI
     /// G43 tekrar kullanılabilir konfeti patlaması (uGUI). Herhangi bir Canvas'ın içine tam ekran bir katman olarak konur;
     /// Play ile verilen noktadan yukarı ve yanlara parçalar fırlar, yerçekimiyle döne döne düşer, ömrünün sonunda solar.
     /// Renk, şekil, adet ve hareket UIFeedbackSettings'ten gelir. Parçalar kapalı şablondan üretilip havuzda tutulur
-    /// (UIFeedbackSettings.confettiMaxPieces sınırı); animasyon gerçek zamanlıdır (Time.timeScale 0 iken de oynar).
+    /// (UIFeedbackSettings.confettiMaxPieces sınırı); Prewarm ile patlamadan önce hazırlanabilir. Animasyon gerçek zamanlıdır
+    /// (Time.timeScale 0 iken de oynar).
     /// Parçalar tıklama almaz. Katman kapanınca (OnDisable) ya da Clear ile tüm parçalar hemen toplanır.
     /// Kullananlar: RoundEndPanel (3 yıldız / yeni rekor). İleride Tarif Defteri (yeni tarif) aynı bileşeni kullanır.
     /// ParticleSystem kullanılmaz: ekran üstü (Overlay) Canvas'ta UI'nin üstünde çizilmez.
@@ -101,6 +102,24 @@ namespace CutiePie.UI
             }
         }
 
+        /// <summary>
+        /// Havuzda en az count kapalı parça olacak kadar parça üretir (havuz sınırı confettiMaxPieces aşılmaz). Patlamadan
+        /// önce, ör. panel açılırken çağrılır: patlama anında Instantiate olmaz, eski telefonda ilk patlama takılmaz.
+        /// Bileşen kapalıyken de çalışır.
+        /// </summary>
+        public void Prewarm(int count)
+        {
+            if (settings == null || pieceTemplate == null)
+            {
+                return;
+            }
+
+            while (pool.Count < count && createdCount < settings.confettiMaxPieces)
+            {
+                pool.Push(CreatePiece());
+            }
+        }
+
         /// <summary>Tüm parçaları hemen gizleyip havuza döndürür.</summary>
         public void Clear()
         {
@@ -182,12 +201,14 @@ namespace CutiePie.UI
                 return pool.Pop();
             }
 
-            if (createdCount >= settings.confettiMaxPieces)
-            {
-                return null;
-            }
+            return createdCount < settings.confettiMaxPieces ? CreatePiece() : null;
+        }
 
+        // Kapalı şablondan yeni (kapalı) bir parça üretir.
+        private Piece CreatePiece()
+        {
             Image image = Instantiate(pieceTemplate, Layer, false);
+            image.gameObject.SetActive(false);
             image.name = "ConfettiPiece";
             image.raycastTarget = false;
             image.type = Image.Type.Simple;

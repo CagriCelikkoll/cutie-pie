@@ -199,8 +199,10 @@ namespace CutiePie.UI.Editor
         }
 
         /// <summary>
-        /// Nesnede ButtonPressFeedback yoksa ekler, ayarı boşsa UIFeedbackSettings'i bağlar. Bir şey değiştiyse true.
-        /// Var olan bileşenin ayarı ve hedefi elle değiştirildiyse dokunulmaz.
+        /// Nesnede ButtonPressFeedback yoksa ekler, ayarı boşsa UIFeedbackSettings'i bağlar ve basılmamış boyda kalan görünmez
+        /// dokunma alanını (PressHitArea, ilk çocuk olarak oluşturulur) kurup bağlar. Bir şey değiştiyse true.
+        /// Var olan bileşenin ayarı ve hedefi elle değiştirildiyse dokunulmaz; var olan alanın sırası değiştirilmez
+        /// (başka builder'ların çocuk sıralamasıyla her çalıştırmada yer değiştirmesinler diye).
         /// </summary>
         public static bool EnsurePressFeedback(GameObject go)
         {
@@ -212,7 +214,54 @@ namespace CutiePie.UI.Editor
             if (settings.objectReferenceValue == null)
             {
                 settings.objectReferenceValue = GetOrCreateFeedbackSettings();
-                so.ApplyModifiedPropertiesWithoutUndo();
+                changed = true;
+            }
+
+            // Görsel bir alt nesne ölçekleniyorsa (target atanmış) dokunma alanı gerekmez.
+            if (so.FindProperty("target").objectReferenceValue == null && go.transform is RectTransform rect)
+            {
+                Transform existing = FindChild(rect, ButtonPressFeedback.HitAreaName);
+                PressHitArea area = existing != null ? existing.GetComponent<PressHitArea>() : null;
+                if (area == null)
+                {
+                    if (existing != null)
+                    {
+                        Debug.LogWarning($"[UIBuilderKit] '{go.name}/{ButtonPressFeedback.HitAreaName}' PressHitArea değil; " +
+                                         "yenisi oluşturuldu.", go);
+                    }
+
+                    area = ButtonPressFeedback.CreateHitArea(rect);
+                    changed = true;
+                }
+
+                // Önceki sürümün kurduğu alanlarda CanvasRenderer yoktu (GraphicRaycaster hata veriyordu); tamamlanır.
+                EnsureComponent<CanvasRenderer>(area.gameObject, ref changed);
+                EnsureStretchedRect(area.rectTransform, 0f, ref changed);
+                EnsureScale(area.rectTransform, Vector3.one, ref changed);
+                EnsureReference(so, "hitArea", area, ref changed);
+            }
+
+            so.ApplyModifiedPropertiesWithoutUndo();
+            return changed;
+        }
+
+        /// <summary>
+        /// Düğmedeki basma efektini ve dokunma alanını kaldırır (ör. görünmez düğmeler). Bir şey kaldırıldıysa true.
+        /// </summary>
+        public static bool RemovePressFeedback(GameObject go)
+        {
+            bool changed = false;
+            ButtonPressFeedback feedback = go.GetComponent<ButtonPressFeedback>();
+            if (feedback != null)
+            {
+                Object.DestroyImmediate(feedback);
+                changed = true;
+            }
+
+            Transform area = FindChild(go.transform, ButtonPressFeedback.HitAreaName);
+            if (area != null && area.GetComponent<PressHitArea>() != null)
+            {
+                Object.DestroyImmediate(area.gameObject);
                 changed = true;
             }
 

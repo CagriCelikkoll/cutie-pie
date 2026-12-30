@@ -35,11 +35,12 @@ namespace CutiePie.UI
         [Min(1)] public int confettiMaxPieces = 150;
 
         [Header("Konfeti: görünüm")]
-        [Tooltip("Parça renkleri; her parçaya rastgele biri verilir (oyun renkleri: pembe, krem, mint, sarı).")]
+        [Tooltip("Parça renkleri; her parçaya rastgele biri verilir (oyun renkleri: pembe, lila, mint, sarı). " +
+                 "Krem kullanılmaz: krem kartın üstünde görünmez.")]
         public List<Color> confettiColors = new List<Color>
         {
             new Color(1f, 0.62f, 0.74f, 1f),
-            new Color(1f, 0.94f, 0.8f, 1f),
+            new Color(0.78f, 0.64f, 0.96f, 1f),
             new Color(0.6f, 0.9f, 0.78f, 1f),
             new Color(1f, 0.84f, 0.32f, 1f),
         };

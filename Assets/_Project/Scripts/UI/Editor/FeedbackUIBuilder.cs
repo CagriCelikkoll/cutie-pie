@@ -12,8 +12,9 @@ namespace CutiePie.UI.Editor
     /// Yalnızca editörde: G43a görsel geri bildirimleri kurar. Hepsi yerinde günceller (UIBuilderKit.UpdatePrefabInPlace);
     /// değişiklik yoksa prefab kaydedilmez, hiçbir nesne silinmez.
     /// - "Düğme Basma Efektini Kur": Prefabs/UI altındaki (alt klasörler dahil) prefab'lardaki her Button'a ButtonPressFeedback
-    ///   ekler. İç içe prefab örneklerindeki düğmeler atlanır (kendi prefab'ında eklenir, örnek oradan alır). SkippedPrefabs
-    ///   listesindekilere dokunulmaz. Yeni kurulan düğmelere efekti zaten UIBuilderKit.AddButton ekler.
+    ///   ve sabit dokunma alanı (PressHitArea) ekler. İç içe prefab örneklerindeki düğmeler atlanır (kendi prefab'ında eklenir,
+    ///   örnek oradan alır). Görünmez düğmelere (rehberin "dokun, geç" alanı TapArea gibi) eklenmez; daha önce eklendiyse
+    ///   kaldırılır. Yeni kurulan düğmelere efekti zaten UIBuilderKit.AddButton ekler.
     /// - "Round Sonu Konfetisini Kur": RoundEndPanel prefab'ına Content'in son çocuğu olarak tam ekran konfeti katmanı ekler ve
     ///   panele bağlar. "Round Sonu Panelini Kur" baştan kurarken de aynı kodu çağırır.
     /// - "Cutie Pie/UI/Test/Konfeti Önizle/...": oyun modunda round sonu panelini sahte sonuçla açar (RoundEnded yayınlanmaz).
@@ -29,12 +30,12 @@ namespace CutiePie.UI.Editor
 
         private const string RoundEndPrefabPath = UIBuilderKit.PrefabFolder + "/RoundEndPanel.prefab";
 
-        // Başka bir görevde değişen prefab'lar: düğme efekti menüsü bunlara dokunmaz (G43a: geliştirme kartı ve mağazası).
-        private static readonly string[] SkippedPrefabs =
-        {
-            UIBuilderKit.PrefabFolder + "/UpgradeCard.prefab",
-            UIBuilderKit.PrefabFolder + "/UpgradesPanel.prefab",
-        };
+        // Görünmez olsa da adıyla atlanan düğmeler: rehberin tam ekran "dokun, geç" alanı (TutorialOverlay.tapArea).
+        // Rehber bu alanın Graphic'ini açıp kapatarak dokunuşu yönetir; içine dokunma alanı çocuğu girmemeli.
+        private static readonly string[] SkippedButtonNames = { "TapArea" };
+
+        // Bu saydamlığın altındaki görsel görünmez sayılır.
+        private const float InvisibleAlpha = 0.01f;
 
         private const string ConfettiLayerName = "Confetti";
         private const string ConfettiTemplateName = "PieceTemplate";
@@ -56,15 +57,11 @@ namespace CutiePie.UI.Editor
 
             var report = new StringBuilder();
             int updatedPrefabs = 0;
-            int addedButtons = 0;
+            int updatedButtons = 0;
+            int removedButtons = 0;
+            int fixedRenderers = 0;
             foreach (string path in paths)
             {
-                if (SkippedPrefabs.Contains(path))
-                {
-                    report.AppendLine($"Atlandı (kapsam dışı): {path}");
-                    continue;
-                }
-
                 // Düğmesi olmayan prefab açılmaz bile.
                 var asset = AssetDatabase.LoadAssetAtPath<GameObject>(path);
                 if (asset == null || asset.GetComponentsInChildren<Button>(true).Length == 0)
@@ -72,23 +69,38 @@ namespace CutiePie.UI.Editor
                     continue;
                 }
 
-                int added = 0;
-                UIBuilderKit.UpdatePrefabInPlace(path, Path.GetFileNameWithoutExtension(path), root => EnsureFeedbackOnButtons(root, ref added));
-                if (added > 0)
+                // Önceki sürümün kurduğu dokunma alanlarında CanvasRenderer yoktu. Eksiklik asset'te (OnEnable çalışmaz) önceden
+                // sayılır: prefab içeriği açılınca PressHitArea.OnEnable onu kendisi ekleyebilir ve değişiklik görünmeyebilir;
+                // o durumda da prefab kaydedilsin diye. İç içe prefab örneklerindekiler kendi prefab'ında düzeltilir.
+                int missingRenderers = asset.GetComponentsInChildren<PressHitArea>(true)
+                    .Count(area => !PrefabUtility.IsPartOfPrefabInstance(area) && area.GetComponent<CanvasRenderer>() == null);
+
+                int updated = 0;
+                int removed = 0;
+                UIBuilderKit.UpdatePrefabInPlace(path, Path.GetFileNameWithoutExtension(path),
+                    root => EnsureFeedbackOnButtons(root, ref updated, ref removed) | missingRenderers > 0);
+                if (updated > 0 || removed > 0 || missingRenderers > 0)
                 {
                     updatedPrefabs++;
-                    addedButtons += added;
-                    report.AppendLine($"{path}: {added} düğme");
+                    updatedButtons += updated;
+                    removedButtons += removed;
+                    fixedRenderers += missingRenderers;
+                    report.AppendLine($"{path}: {updated} düğme güncellendi" +
+                                      (removed > 0 ? $", {removed} görünmez düğmeden kaldırıldı" : "") +
+                                      (missingRenderers > 0 ? $", {missingRenderers} dokunma alanına CanvasRenderer eklendi" : ""));
                 }
             }
 
-            string summary = $"{updatedPrefabs} prefab güncellendi, {addedButtons} düğmeye efekt eklendi.";
+            string summary = $"{updatedPrefabs} prefab güncellendi: {updatedButtons} düğmeye efekt/dokunma alanı eklendi, " +
+                             $"{removedButtons} görünmez düğmeden efekt kaldırıldı, " +
+                             $"{fixedRenderers} dokunma alanına CanvasRenderer eklendi.";
             Debug.Log($"[FeedbackUIBuilder] {summary}\n{report}");
             EditorUtility.DisplayDialog("Düğme Basma Efekti", summary + "\nAyrıntı Console'da.", "Tamam");
         }
 
-        // Prefab'ın kendi düğmelerine (iç içe prefab örneklerininkiler hariç) efekti ekler; değişiklik olduysa true.
-        private static bool EnsureFeedbackOnButtons(GameObject root, ref int added)
+        // Prefab'ın kendi düğmelerine (iç içe prefab örneklerininkiler hariç) efekti ve dokunma alanını ekler; görünmez
+        // düğmelerden kaldırır. Değişiklik olduysa true.
+        private static bool EnsureFeedbackOnButtons(GameObject root, ref int updated, ref int removed)
         {
             bool changed = false;
             foreach (Button button in root.GetComponentsInChildren<Button>(true))
@@ -98,14 +110,48 @@ namespace CutiePie.UI.Editor
                     continue;
                 }
 
+                if (IsInvisibleButton(button))
+                {
+                    if (UIBuilderKit.RemovePressFeedback(button.gameObject))
+                    {
+                        removed++;
+                        changed = true;
+                    }
+
+                    continue;
+                }
+
                 if (UIBuilderKit.EnsurePressFeedback(button.gameObject))
                 {
-                    added++;
+                    updated++;
                     changed = true;
                 }
             }
 
             return changed;
+        }
+
+        /// <summary>
+        /// Görünmez düğme: adı SkippedButtonNames'te, ya da kendi görseli yok / saydam ve görünür bir alt görseli de yok
+        /// (ör. tam ekran "dokun, geç" alanı). Küçülecek bir şeyi olmadığı için efekt eklenmez.
+        /// Kökü saydam ama içinde görünür görseller olan düğme (ör. çizimi alt nesnede olan kart) görünür sayılır.
+        /// </summary>
+        private static bool IsInvisibleButton(Button button)
+        {
+            if (SkippedButtonNames.Contains(button.gameObject.name))
+            {
+                return true;
+            }
+
+            foreach (Graphic graphic in button.GetComponentsInChildren<Graphic>(true))
+            {
+                if (!(graphic is PressHitArea) && graphic.enabled && graphic.color.a > InvisibleAlpha)
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
 
         // ------------------------------------------------------------------ Round sonu konfetisi

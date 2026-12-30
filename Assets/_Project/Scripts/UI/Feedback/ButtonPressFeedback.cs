@@ -11,15 +11,25 @@ namespace CutiePie.UI
     /// Basılıyken sürükleme başlarsa (kaydırma), parmak düğmeden çıkarsa veya düğme kapanırsa taşmadan eski boyuna döner.
     /// Ölçek LateUpdate'te, o karede başka bir kodun yazdığı ölçeğin üstüne çarpılarak uygulanır; böylece kodla nabız atan
     /// düğmelerle (ör. "Mutfağa git", "Topla") birlikte çalışır. Boştayken hiçbir şey yazmaz.
+    /// Dokunma alanı sabittir: düğmenin ilk çocuğu olan görünmez PressHitArea küçülme çarpanının tersiyle ölçeklenir, böylece
+    /// basılmamış boydaki alan dokunuş almaya devam eder (kenara kısa basınca tıklama kaybolmaz); yalnızca görsel küçülür.
+    /// Alan prefab'da yoksa (elle eklenmiş bileşen) Awake'te oluşturulur.
     /// UIBuilderKit.AddButton yeni düğmelere ekler; var olan prefab'lara "Cutie Pie/UI/Geri Bildirim/Düğme Basma Efektini Kur".
+    /// Görünmez düğmelere (ör. rehberin "dokun, geç" alanı TapArea) eklenmez.
     /// </summary>
     [DisallowMultipleComponent]
     public class ButtonPressFeedback : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IPointerExitHandler
     {
+        /// <summary>Dokunma alanı çocuğunun adı (builder ve çalışma anı aynı adı kullanır).</summary>
+        public const string HitAreaName = "PressHitArea";
+
         [SerializeField] private UIFeedbackSettings settings;
 
         [Tooltip("Ölçeklenen nesne; boşsa bu nesne.")]
         [SerializeField] private Transform target;
+
+        [Tooltip("Basılmamış boyda kalan görünmez dokunma alanı (bu nesnenin çocuğu); builder kurar, yoksa Awake'te oluşur.")]
+        [SerializeField] private PressHitArea hitArea;
 
         private enum Phase
         {
@@ -53,9 +63,36 @@ namespace CutiePie.UI
 
         private Transform Target => target != null ? target : transform;
 
+        // Dokunma alanı yalnızca düğmenin kendisi ölçeklenirken gerekir (görsel bir alt nesne ölçekleniyorsa alan zaten sabittir).
+        private bool CompensatesHitArea => hitArea != null && Target == transform;
+
+        /// <summary>
+        /// parent'ın ilk çocuğu olarak ona yayılan görünmez dokunma alanını oluşturur (builder ve çalışma anı ortak kullanır).
+        /// </summary>
+        public static PressHitArea CreateHitArea(RectTransform parent)
+        {
+            // CanvasRenderer baştan eklenir: GraphicRaycaster her Graphic'te onu okur.
+            var go = new GameObject(HitAreaName, typeof(RectTransform), typeof(CanvasRenderer));
+            var tf = (RectTransform)go.transform;
+            tf.SetParent(parent, false);
+            tf.SetAsFirstSibling();
+            tf.anchorMin = Vector2.zero;
+            tf.anchorMax = Vector2.one;
+            tf.pivot = new Vector2(0.5f, 0.5f);
+            tf.offsetMin = tf.offsetMax = Vector2.zero;
+
+            PressHitArea area = go.AddComponent<PressHitArea>();
+            area.raycastTarget = true;
+            return area;
+        }
+
         private void Awake()
         {
             selectable = GetComponent<Selectable>();
+            if (hitArea == null && target == null && transform is RectTransform rect)
+            {
+                hitArea = CreateHitArea(rect);
+            }
         }
 
         private void OnDisable()
@@ -66,6 +103,7 @@ namespace CutiePie.UI
                 Target.localScale = baseScale;
             }
 
+            SetHitAreaFactor(1f);
             ResetState();
         }
 
@@ -155,13 +193,31 @@ namespace CutiePie.UI
             if (phase == Phase.Idle)
             {
                 tf.localScale = baseScale;
+                SetHitAreaFactor(1f);
                 ResetState();
                 return;
             }
 
             lastWritten = baseScale * factor;
             tf.localScale = lastWritten;
+            SetHitAreaFactor(factor);
             hasWritten = true;
+        }
+
+        // Dokunma alanı düğmenin küçülme / taşma çarpanının tersiyle ölçeklenir: dünyadaki boyu basılmamış düğmeyle aynı kalır.
+        // Başka kodun yazdığı ölçek (ör. nabız) telafi edilmez; alan o boyla birlikte değişir (efekt yokken olduğu gibi).
+        private void SetHitAreaFactor(float appliedFactor)
+        {
+            if (!CompensatesHitArea)
+            {
+                return;
+            }
+
+            Vector3 scale = appliedFactor > 0f ? Vector3.one / appliedFactor : Vector3.one;
+            if (hitArea.rectTransform.localScale != scale)
+            {
+                hitArea.rectTransform.localScale = scale;
+            }
         }
 
         private void ResetState()

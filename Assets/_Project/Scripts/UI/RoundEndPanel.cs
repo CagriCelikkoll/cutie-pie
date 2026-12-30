@@ -178,6 +178,9 @@ namespace CutiePie.UI
         // Yıldızlar dolunca (veya atlanınca) patlayacak konfeti adedi; 0: patlama yok ya da patladı.
         private int pendingConfetti;
 
+        // Panelin açıldığı gerçek zaman; açılıştan sonraki ilk RoundEndSettings.revealSkipGuardDuration saniyede dokunuş atlamaz.
+        private float openedAt;
+
         // Editör önizlemesi: sahte sonuçla açıldıysa 2x reklam butonu gizlenir (gerçek altın verilmesin).
         private bool previewing;
 
@@ -288,6 +291,7 @@ namespace CutiePie.UI
             }
 
             showVersion++;
+            openedAt = Time.unscaledTime;
             previewing = preview;
             result = roundResult;
             adPlaying = false;
@@ -447,9 +451,18 @@ namespace CutiePie.UI
             ShowRecordAfterStars(true);
         }
 
-        // Perdeye veya karta dokunuş (Button olmayan her yer) buraya kadar çıkar: animasyon atlanır.
-        // Butonlar dokunuşu kendileri alır; onların işleyicileri FinishReveal'i ayrıca çağırır.
-        public void OnPointerDown(PointerEventData eventData) => FinishReveal();
+        // Perdeye veya karta dokunuş (Button olmayan her yer) buraya kadar çıkar: animasyon atlanır. Panel açıldıktan sonraki
+        // ilk revealSkipGuardDuration saniyedeki dokunuşlar yok sayılır (round biterken gelen dokunuş animasyonu geçmesin).
+        // Butonlar dokunuşu kendileri alır; onların işleyicileri FinishReveal'i ayrıca çağırır (kilitten etkilenmez).
+        public void OnPointerDown(PointerEventData eventData)
+        {
+            if (settings != null && Time.unscaledTime - openedAt < settings.revealSkipGuardDuration)
+            {
+                return;
+            }
+
+            FinishReveal();
+        }
 
         private void StopRoutines()
         {
@@ -903,6 +916,12 @@ namespace CutiePie.UI
             bool newRecord = FeedbackMath.IsNewRecord(result.hadPreviousRecord, result.isNewBestScore, result.isNewBestStars);
             pendingConfetti = FeedbackMath.RoundEndConfettiCount(result.stars, starRow.Count, newRecord,
                 feedback.confettiCount, feedback.confettiBigCount);
+
+            // Parçalar şimdi (panel açılırken) üretilir; patlama anında Instantiate olmaz, eski telefonda ilk patlama takılmaz.
+            if (pendingConfetti > 0)
+            {
+                confetti.Prewarm(pendingConfetti);
+            }
         }
 
         // Yıldızlar dolunca (veya atlanınca) bir kez, yıldız satırının ortasından patlar.
