@@ -1,5 +1,7 @@
 using System;
+using CutiePie.Core;
 using NUnit.Framework;
+using UnityEngine;
 using W = CutiePie.Kitchen.Editor.Tests.KitchenTestWorld;
 
 namespace CutiePie.Kitchen.Editor.Tests
@@ -92,6 +94,61 @@ namespace CutiePie.Kitchen.Editor.Tests
 
             Assert.AreEqual(OvenState.Ready, _world.Ovens.GetState(0));
             Assert.IsTrue(_world.Ovens.Collect(0));
+        }
+
+        // Saat ileri alınıp geri çevrilmiş (son görülen bir gün ileride): yeni parti donmaz, oyun açıkken gerçek süreyle pişer.
+        [Test]
+        public void ClockBehindLastSeen_BakesWithRealTimeWhileOpen()
+        {
+            LoadWithLastSeen(DateTime.UtcNow.Ticks + TimeSpan.TicksPerDay);
+            Assert.IsTrue(_world.Ovens.StartBake(0, W.RecipeId));
+            try
+            {
+                GameClock.DebugRealtimeOffset += W.BakeSeconds * 0.5;
+                _world.Ovens.Tick();
+                Assert.AreEqual(OvenState.Baking, _world.Ovens.GetState(0));
+                GameClock.DebugRealtimeOffset += W.BakeSeconds * 0.5 + 1;
+                _world.Ovens.Tick();
+                Assert.AreEqual(OvenState.Ready, _world.Ovens.GetState(0));
+            }
+            finally
+            {
+                GameClock.DebugRealtimeOffset = 0d;
+            }
+        }
+
+        // Saat normalken gerçek süre hesaba katılmaz: son görülen zaman saatten gelir, süre iki kez sayılmaz.
+        [Test]
+        public void NormalClock_IgnoresRealTimeCounter()
+        {
+            LoadWithLastSeen(W.ReadyStart);
+            Assert.IsTrue(_world.Ovens.StartBake(0, W.RecipeId));
+            try
+            {
+                GameClock.DebugRealtimeOffset += W.BakeSeconds * 10;
+                _world.Ovens.Tick();
+                Assert.AreEqual(OvenState.Baking, _world.Ovens.GetState(0));
+                Assert.LessOrEqual(_world.Save.LastSeenUtcTicks, GameClock.UtcNow.Ticks);
+            }
+            finally
+            {
+                GameClock.DebugRealtimeOffset = 0d;
+            }
+        }
+
+        // Normal saatle kapalıyken pişen parti açılışta hazırdır.
+        [Test]
+        public void NormalClock_BakesWhileClosed()
+        {
+            _world.LoadWith(0, GameClock.UtcNow.Ticks - (W.BakeSeconds + 1) * TimeSpan.TicksPerSecond, GameClock.UtcNow.Ticks);
+            Assert.AreEqual(OvenState.Ready, _world.Ovens.GetState(0));
+            Assert.AreEqual(OvenState.Baking, _world.Ovens.GetState(1));
+        }
+
+        private void LoadWithLastSeen(long lastSeen)
+        {
+            var data = new SaveData { saveVersion = 2, currentLevelId = W.LevelId, lastSeenUtcTicks = lastSeen };
+            Assert.IsTrue(_world.Load(JsonUtility.ToJson(data)));
         }
     }
 }

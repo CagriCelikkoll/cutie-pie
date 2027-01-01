@@ -42,6 +42,14 @@ namespace CutiePie.Kitchen
             return ready;
         }
 
+        /// <summary>
+        /// Son görülen zamanın yeni değeri. Cihaz saati ilerideyse (normal durum) saatin kendisi; saat son görülenin gerisindeyse
+        /// (geri alınmış) son görülen zaman, oyun açıkken geçen gerçek süre kadar ilerler. Böylece fırın süresiz donmaz.
+        /// </summary>
+        public static long AdvanceLastSeen(long lastSeenTicks, long clockTicks, long realElapsedTicks) =>
+            
+            clockTicks >= lastSeenTicks ? clockTicks : lastSeenTicks + Math.Max(0L, realElapsedTicks);
+
         /// <summary>Başlangıçtan bu yana geçen süre (tick, en az 0).</summary>
         public static long Elapsed(long startTicks, long nowTicks) => Math.Max(0L, nowTicks - startTicks);
     }

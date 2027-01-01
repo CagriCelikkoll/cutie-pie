@@ -1079,28 +1079,25 @@ namespace CutiePie.Core.Editor.PlayModeScenarios
             yield return SmokeTestContext.Until(() => Object.FindObjectOfType<Customer>() != null, "Müşteri gelmedi.");
             HoldSpawns();
             DisableWaitingLimit();
+
+            // Girdi kilitliyken rehber bekler; açılmadan masalar dolsun. (Stok sıfırlanamaz: pastalar bitince kapı kapanır.)
+            SalonInput.Lock();
             while (SmokeTestContext.Find<TableManager>().TryGetRandomFreeTable(out _))
             {
                 yield return SpawnCustomer();
-            }
-
-            // Kimsenin siparişi karşılanamasın; rehber açılmadan masalar dolsun.
-            foreach (RecipeData recipe in Game.Config.kitchen.recipes)
-            {
-                SetStock(recipe.product.id, 0);
             }
 
             yield return SmokeTestContext.Until(() => SeatedCustomers().Count() == 3, "Müşteriler oturmadı.");
             yield return SpawnCustomer();
             yield return SpawnCustomer();
             Assert.IsFalse(Tutorial.IsOpen);
-            foreach (RecipeData recipe in Game.Config.kitchen.recipes)
-            {
-                SetStock(recipe.product.id, 5);
-            }
 
+            // Rehberin beklediği (ilk oturan) müşteri gider; sıradaki aday kapıdan gelendir.
             List<Customer> door = DoorCustomers();
-            SetField(SeatedCustomers().First(), "patienceLeft", 0f);
+            var tutorial = SmokeTestContext.Find<SalonTutorial>();
+            SetField((Customer)Field(tutorial, "waiting").GetValue(tutorial), "patienceLeft", 0f);
+            yield return SmokeTestContext.Until(() => door[0].State == CustomerState.WalkingIn, "Kapıdaki masaya geçmedi.");
+            SalonInput.Unlock();
             yield return SmokeTestContext.Until(() => Tutorial.IsOpen, "Kapıdan gelen müşteride rehber açılmadı.");
             Assert.AreEqual(CustomerState.Seated, door[0].State);
             Assert.IsTrue(door[1].IsWaitingAtDoor);
@@ -1225,6 +1222,265 @@ namespace CutiePie.Core.Editor.PlayModeScenarios
             yield return OpenSalonFromShop();
             Assert.AreEqual(24f, PatienceOf(Object.FindObjectOfType<Customer>()));
         }
+
+        // ------------------------------------------------------------------ Müşteri kuralları: istenen pasta kalmadı, pastalar bitti
+
+        // Pastası biten müşteri üzgün bekleyip gider: can gitmez, kazanç olmaz, kombo sıfırlanır, masa temiz boşalır.
+        // Fişi kapanır, sınıra sayılmaz, servis edilemez, tezgâhtaki içecekli tepsi yerinde kalır. Balon iki dilde görünür.
+        private static IEnumerator SalonMissingCakeCustomerLeaves()
+        {
+            List<RoundResult> results = ListenRoundEnded();
+            foreach (string language in new[] { "tr", "en" })
+            {
+                yield return OpenDoorSalon(3);
+                Game.Localization.SetLanguage(language);
+                var round = SmokeTestContext.Find<RoundManager>();
+                var settings = SmokeTestContext.Ref<SalonSettings>(Spawner, "settings");
+                yield return SpawnCustomer();
+                yield return SmokeTestContext.Until(() => SeatedCustomers().Count() == 2, "Müşteriler oturmadı.");
+                Customer sad = SeatedCustomers().First();
+                Customer other = SeatedCustomers().Last();
+                GiveOrder(sad, SmokeTestContext.Recipe(0).product);
+                GiveOrder(other, SmokeTestContext.Recipe(1).product);
+                SetField(other, "patienceLeft", 1000f);
+                Table table = sad.Table;
+
+                GameEvents.RaiseCustomerServed(new CustomerInfo(4100, null, -1), 10, 0);
+                Assert.AreEqual(1, round.CurrentStreak);
+                Tap(sad.transform.position);
+                var ticket = SmokeTestContext.Find<OrderTicket>();
+                Assert.AreEqual(sad, ticket.CurrentCustomer);
+                SmokeTestContext.Find<TrayStack>().TryPlaceTray(Counter, out Tray tray);
+                Assert.IsTrue(ShelfSlotOf(sad.Order.Drink).TryPlaceOn(tray));
+                int gold = EconomyManager.Instance.Get(CurrencyType.Gold);
+
+                // Zaman dururken (Mola, rehber) üzülme başlamaz.
+                Time.timeScale = 0f;
+                SetStock(sad.Order.Cake.id, 0);
+                yield return Frames(3);
+                Assert.AreEqual(CustomerState.Seated, sad.State);
+                Time.timeScale = 1f;
+                yield return SmokeTestContext.Until(() => sad.State == CustomerState.WaitingWithoutCake, "Pastası biten müşteri üzülmedi.");
+                Assert.AreEqual(CustomerState.Seated, other.State, "Pastası olan müşteri etkilendi.");
+                Assert.IsNull(ticket.CurrentCustomer, "Üzgün müşterinin fişi açık kaldı.");
+                Assert.IsFalse(SmokeTestContext.Ref<PatienceBar>(sad, "patienceBar").gameObject.activeInHierarchy);
+                Assert.AreEqual(1, WaitingCustomers().Count);
+                TMP_Text label = sad.GetComponentsInChildren<TMP_Text>().Single();
+                Assert.AreEqual(Game.Localization.Get("salon.no_cake"), label.text);
+                Tap(sad.transform.position);
+                Assert.IsNull(ticket.CurrentCustomer, "Üzgün müşterinin fişi yeniden açıldı.");
+                Assert.AreNotEqual(DeliveryResult.Correct, SmokeTestContext.Find<OrderDelivery>().Deliver(tray, sad));
+
+                // Bekleyen sınırı 2: üzgün müşteri sayılmadığı için yeni müşteri gelir.
+                yield return SpawnCustomer();
+                Assert.AreEqual(2, WaitingCustomers().Count, "Üzgün müşteri bekleyen sınırına sayıldı.");
+                yield return SmokeScreenshots.Capture("uzgun_musteri_" + language);
+
+                float left = (float)Field(sad, "noCakeTimeLeft").GetValue(sad);
+                Assert.That(left, Is.InRange(settings.noCakeWaitSeconds * 0.5f, settings.noCakeWaitSeconds));
+                SetField(sad, "noCakeTimeLeft", 0f);
+                yield return SmokeTestContext.Until(() => sad == null || sad.State == CustomerState.LeavingWithoutCake, "Üzgün müşteri gitmedi.");
+                Assert.AreEqual(TableState.Empty, table.State, "Masa temiz boşalmadı.");
+                Assert.AreEqual(0, round.CurrentStreak, "Kombo sıfırlanmadı.");
+                Assert.AreEqual(0, round.Misses, "Can gitti.");
+                Assert.AreEqual(gold, EconomyManager.Instance.Get(CurrencyType.Gold));
+                Assert.AreEqual(tray, Counter.CurrentTray, "Tezgâhtaki tepsi kayboldu.");
+                Assert.IsNotNull(tray.Drink, "Hazır içecek kayboldu.");
+                Assert.IsTrue(CanGrabTray(tray), "Tepsi kilitli kaldı.");
+                yield return SmokeScreenshots.Capture("uzgun_gidis_" + language);
+
+                results.Clear();
+                FinishRoundByTime();
+                yield return SmokeTestContext.Until(() => results.Count == 1, "Round bitmedi.");
+                Assert.AreEqual(0, results[0].misses, "Pastasız giden, sıkılıp gidenlere sayıldı.");
+                Assert.AreEqual(1, results[0].customersWithoutCake);
+                Assert.AreEqual(RoundEndReason.TimeUp, results[0].endReason);
+                yield return SmokeTestContext.Shutdown();
+            }
+        }
+
+        // Ayarlar: "can gitsin" açıkken can ve kombo gider ama sıkılıp gidenlere sayılmaz; "kombo sıfırlansın" kapalıyken kombo kalır.
+        private static IEnumerator SalonMissingCakePenaltySettings()
+        {
+            List<RoundResult> results = ListenRoundEnded();
+            yield return OpenDoorSalon(3);
+            var round = SmokeTestContext.Find<RoundManager>();
+            var settings = SmokeTestContext.Ref<SalonSettings>(Spawner, "settings");
+            bool combo = settings.noCakeResetsCombo;
+            bool life = settings.noCakeCostsLife;
+            _cleanup += () =>
+            {
+                settings.noCakeResetsCombo = combo;
+                settings.noCakeCostsLife = life;
+            };
+
+            ProductData cake = SmokeTestContext.Recipe(0).product;
+            foreach (bool costsLife in new[] { false, true })
+            {
+                settings.noCakeResetsCombo = false;
+                settings.noCakeCostsLife = costsLife;
+                GameEvents.RaiseCustomerServed(new CustomerInfo(4200, null, -1), 10, 0);
+                SetStock(cake.id, 10);
+                if (WaitingCustomers().Count == 0)
+                {
+                    yield return SpawnCustomer();
+                }
+
+                yield return SmokeTestContext.Until(() => SeatedCustomers().Any(), "Müşteri oturmadı.");
+                Customer sad = SeatedCustomers().First();
+                GiveOrder(sad, cake);
+                SetStock(cake.id, 0);
+                yield return SmokeTestContext.Until(() => sad.State == CustomerState.WaitingWithoutCake, "Müşteri üzülmedi.");
+                SetField(sad, "noCakeTimeLeft", 0f);
+                yield return SmokeTestContext.Until(() => sad == null || sad.State == CustomerState.LeavingWithoutCake, "Müşteri gitmedi.");
+                Assert.AreEqual(costsLife ? 0 : 1, round.CurrentStreak);
+                Assert.AreEqual(costsLife ? 1 : 0, round.Misses);
+            }
+
+            FinishRoundByTime();
+            yield return SmokeTestContext.Until(() => results.Count == 1, "Round bitmedi.");
+            Assert.AreEqual(0, results[0].misses);
+            Assert.AreEqual(2, results[0].customersWithoutCake);
+        }
+
+        // Eldeki ve tepsideki dilim var sayılır; dilim çöpe gidince müşteri üzülür.
+        private static IEnumerator SalonSliceInHandOrTrayCounts()
+        {
+            yield return OpenDoorSalon(3);
+            yield return SmokeTestContext.Until(() => SeatedCustomers().Any(), "Müşteri oturmadı.");
+            Customer customer = SeatedCustomers().Single();
+            ProductData cake = SmokeTestContext.Recipe(0).product;
+            GiveOrder(customer, cake);
+            SetField(customer, "patienceLeft", 1000f);
+            SetStock(cake.id, 1);
+            SmokeTestContext.Find<TrayStack>().TryPlaceTray(Counter, out Tray tray);
+            Assert.IsTrue(SmokeTestContext.Find<PlateStack>().TryPlacePlate(tray));
+            yield return Frames(20);
+
+            PointerEventData drag = BeginDrag(ShelfSlotOf(cake).transform.position);
+            Assert.IsNotNull(drag, "Son dilim tutulamadı.");
+            SetStock(cake.id, 0);
+            yield return Frames(5);
+            Assert.AreEqual(CustomerState.Seated, customer.State, "Dilim eldeyken müşteri üzüldü.");
+            SetStock(cake.id, 1);
+            yield return EndDrag(drag, Counter.CurrentTray.SnapPoint);
+            yield return Frames(5);
+            Assert.AreEqual(0, Game.Stock.Get(cake.id));
+            Assert.AreEqual(CustomerState.Seated, customer.State, "Dilim tepsideyken müşteri üzüldü.");
+
+            Counter.CurrentTray.Clear();
+            yield return SmokeTestContext.Until(() => customer.State == CustomerState.WaitingWithoutCake, "Dilim çöpe gidince müşteri üzülmedi.");
+        }
+
+        // Bütün pastalar bitince kapı kapanır, kapıdakiler cezasız gider; tepsideki dilimle karşılanan müşteri beklenir.
+        // Sonra round "pastalar bitti" ile kapanır; içeride kalan üzgün müşteri kombo sıfırlamaz. Yıldızsız round sayılmaz.
+        private static IEnumerator SalonSoldOutClosesRound()
+        {
+            List<RoundResult> results = ListenRoundEnded();
+            yield return OpenDoorSalon(3);
+            var round = SmokeTestContext.Find<RoundManager>();
+            yield return FillTablesAndQueue(2);
+            foreach (Customer waiting in WaitingCustomers())
+            {
+                SetField(waiting, "patienceLeft", 1000f);
+            }
+
+            ProductData cake = SmokeTestContext.Recipe(0).product;
+            ProductData missing = SmokeTestContext.Recipe(1).product;
+            List<Customer> seated = SeatedCustomers().ToList();
+            Customer lucky = seated[0];
+            GiveOrder(lucky, cake);
+            GiveOrder(seated[1], missing);
+            GiveOrder(seated[2], missing);
+            GameEvents.RaiseCustomerServed(new CustomerInfo(4300, null, -1), 100, 0);
+
+            SmokeTestContext.Find<TrayStack>().TryPlaceTray(Counter, out Tray tray);
+            Assert.IsTrue(SmokeTestContext.Find<PlateStack>().TryPlacePlate(tray));
+            Assert.IsTrue(ShelfSlotOf(cake).TryPlaceOn(tray));
+            Assert.IsTrue(ShelfSlotOf(lucky.Order.Drink).TryPlaceOn(tray));
+            List<Customer> door = DoorCustomers();
+            Assert.AreEqual(2, door.Count);
+            SetStock(cake.id, 0);
+            SetStock(missing.id, 0);
+            yield return SmokeTestContext.Until(() => Spawner.IsClosing, "Kapı kapanmadı.");
+            Assert.IsTrue(door.All(c => c.State == CustomerState.LeavingWithoutCake), "Kapıdakiler gitmedi.");
+            Assert.AreEqual(CustomerState.Seated, lucky.State);
+            Assert.AreEqual(CustomerState.WaitingWithoutCake, seated[1].State);
+
+            // Biri kapı kapandıktan sonra gider: ceza yok. Yeni müşteri gelmez, round açık kalır.
+            SetField(seated[1], "noCakeTimeLeft", 0f);
+            int count = Object.FindObjectsOfType<Customer>().Length;
+            yield return SpawnCustomer();
+            Assert.LessOrEqual(Object.FindObjectsOfType<Customer>().Length, count, "Kapı kapalıyken müşteri geldi.");
+            Time.timeScale = 4f;
+            yield return SmokeTestContext.Until(() => door.All(c => c == null), "Kapıdakiler çıkmadı.");
+            Time.timeScale = 1f;
+            Assert.IsTrue(round.IsRunning, "Karşılanabilecek sipariş varken round kapandı.");
+            Assert.AreEqual(1, round.CurrentStreak, "Kapı kapandıktan sonra kombo sıfırlandı.");
+            Assert.AreEqual(0, round.Misses, "Kapıdakiler can götürdü.");
+
+            SetField(seated[2], "noCakeTimeLeft", 1000f);
+            Assert.AreEqual(DeliveryResult.Correct, SmokeTestContext.Find<OrderDelivery>().Deliver(tray, lucky));
+            yield return SmokeTestContext.Until(() => results.Count == 1, "Round kapanmadı.");
+            RoundResult result = results[0];
+            Assert.AreEqual(RoundEndReason.SoldOut, result.endReason);
+            Assert.IsTrue(result.completed);
+            Assert.AreEqual(2, result.highestCombo);
+            Assert.AreEqual(0, result.misses);
+            Assert.AreEqual(2, result.customersWithoutCake);
+            Assert.GreaterOrEqual(result.stars, 1);
+            Assert.AreEqual(1, Game.Progress.CompletedRounds, "Yıldızlı kapanan round sayılmadı.");
+            Assert.IsTrue(SmokeTestContext.Find<RoundEndPanel>().gameObject.activeInHierarchy);
+
+            // Pastasızken Tekrar oyna: müşteri gelmez, mutfağa yönlendirilir.
+            SmokeTestContext.Click(SmokeTestContext.Find<RoundEndPanel>(), "playAgainButton");
+            yield return Frames(3);
+            Assert.IsTrue(SmokeTestContext.Find<NoStockPanel>().IsOpen);
+            Assert.AreEqual(1, results.Count);
+
+            // Yıldız alınmadan pastalar biterse round sayılmaz.
+            yield return SmokeTestContext.Shutdown();
+            yield return OpenDoorSalon(3);
+            int completedBefore = Game.Progress.CompletedRounds;
+            SetStock(cake.id, 0);
+            SetStock(missing.id, 0);
+            yield return SmokeTestContext.Until(() => results.Count == 2, "Round kapanmadı.");
+            Assert.AreEqual(RoundEndReason.SoldOut, results[1].endReason);
+            Assert.AreEqual(0, results[1].stars);
+            Assert.AreEqual(1, results[1].customersWithoutCake);
+            Assert.AreEqual(completedBefore, Game.Progress.CompletedRounds, "Yıldızsız kapanan round sayıldı.");
+        }
+
+        // Hiç pasta yokken round başlamaz: tek seçenek mutfaktır; altını sıfır oyuncu orada pasta pişirebilir.
+        private static IEnumerator SalonNoCakeGoesToKitchen()
+        {
+            yield return SmokeTestContext.Boot();
+            foreach (RecipeData recipe in Game.Config.kitchen.recipes)
+            {
+                SetStock(recipe.product.id, 0);
+            }
+
+            EconomyManager.Instance.Set(CurrencyType.Gold, 0);
+            SmokeTestContext.Click(SmokeTestContext.Find<ShopScreen>(), "cashierButton");
+            yield return SmokeTestContext.WaitForScene("Salon");
+            var panel = SmokeTestContext.Find<NoStockPanel>();
+            yield return SmokeTestContext.Until(() => panel.IsOpen, "Stok uyarısı açılmadı.");
+            yield return Frames(5);
+            Assert.IsNull(Object.FindObjectOfType<Customer>(), "Pasta yokken müşteri geldi.");
+            Assert.IsTrue(SalonInput.IsLocked);
+            Assert.IsFalse(SmokeTestContext.Ref<Button>(panel, "continueButton").gameObject.activeInHierarchy, "Yine de aç görünüyor.");
+            var kitchenButton = (RectTransform)SmokeTestContext.Ref<Button>(panel, "goToKitchenButton").transform;
+            Assert.AreEqual(0f, kitchenButton.anchoredPosition.x);
+            yield return SmokeScreenshots.Capture("pasta_yok");
+
+            SmokeTestContext.Click(panel, "goToKitchenButton");
+            yield return SmokeTestContext.WaitForScene("Kitchen");
+            Assert.AreEqual(1f, Time.timeScale);
+            Assert.IsTrue(Game.Ovens.StartBake(0, SmokeTestContext.Recipe(0).id), "Altını sıfır oyuncu pasta pişiremedi.");
+        }
+
+        private static void GiveOrder(Customer customer, ProductData cake) =>
+            customer.GetType().GetProperty("Order").SetValue(customer, new CustomerOrder(cake, customer.Order.Drink));
 
         // ------------------------------------------------------------------ G41: bekleyen müşteri sınırı ve ek masa kazancı
 

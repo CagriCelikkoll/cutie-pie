@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using CutiePie.Core.Data;
+using CutiePie.Core.Localization;
 using CutiePie.UI.Editor;
 using TMPro;
 using UnityEditor;
@@ -23,6 +24,19 @@ namespace CutiePie.Salon.Editor
         // Müşteri çizimi tuvalin yaklaşık yarısıdır; fişteki işaret kutusu buna göre büyütülür.
         private const float TicketMarkerArtSize = 1.1f;
         private const float PopupIconArtSize = 0.42f;
+
+        // "Pasta kalmadı" balonu: her zamanki balondan biraz yüksek; üstte çarpılı pasta, altta yazı.
+        private const string NoCakeName = "NoCake";
+        private const string NoCakeKey = "salon.no_cake";
+        private const float NoCakeIconSize = 0.6f;
+        private const float NoCakeFontSize = 4f;
+        private static readonly Vector3 NoCakeOffset = new Vector3(0f, 0.2f, 0f);
+        private static readonly Vector2 NoCakeBoxSize = new Vector2(1.65f, 1.1f);
+        private static readonly Vector3 NoCakeIconOffset = new Vector3(0f, 0.18f, 0f);
+        private static readonly Vector2 NoCakeCrossSize = new Vector2(0.65f, 0.08f);
+        private static readonly Vector3 NoCakeLabelOffset = new Vector3(0f, -0.27f, 0f);
+        private static readonly Vector2 NoCakeLabelSize = new Vector2(1.45f, 0.36f);
+        private static readonly Color NoCakeTextColor = new Color(0.42f, 0.27f, 0.33f, 1f);
 
         // Vitrin sayı rozeti; eski değerler elle ayarlanmış yazıyı ayırt etmek içindir.
         private const string CountBadgeName = "CountBadge";
@@ -134,6 +148,7 @@ namespace CutiePie.Salon.Editor
             changed |= EnsureCizimSettings(GetOrCreateSettings());
             changed |= EditPrefab(TablePrefabPath, EnsureTableParts);
             changed |= EditPrefab(CustomerPrefabPath, EnsureCustomerBubble);
+            changed |= EditPrefab(CustomerPrefabPath, EnsureNoCakeBubble);
             changed |= EditPrefab(OrderTicketPrefabPath, EnsureTicketArt);
             changed |= EditPrefab(GoldPopupPrefabPath, EnsurePopupIcon);
             changed |= EditPrefab(ShowcaseSlotPrefabPath, EnsureCountBadge);
@@ -408,6 +423,62 @@ namespace CutiePie.Salon.Editor
 
         private static bool EnsureCustomerBubble(GameObject customer) =>
             PlaceSliced(FindRenderer(customer.transform, "OrderBubble/Bubble"), CizimUi + "panel_krem.png", BubbleSize, Vector2.zero);
+
+        /// <summary>
+        /// "Pasta kalmadı" balonu (OrderBubble/NoCake): kutu, pasta, üstünde çarpı ve "Kalmamış!" yazısı. Başta kapalıdır,
+        /// OrderBubble.ShowNoCake açar. Zaten varsa dokunulmaz (elle yapılan ayar korunur).
+        /// </summary>
+        private static bool EnsureNoCakeBubble(GameObject customer)
+        {
+            OrderBubble bubble = customer.GetComponentInChildren<OrderBubble>(true);
+            if (bubble == null || bubble.transform.Find(NoCakeName) != null)
+            {
+                return false;
+            }
+
+            Sprite square = GetOrCreatePlaceholderSprite(SquareSpritePath, false);
+            Transform root = new GameObject(NoCakeName).transform;
+            root.SetParent(bubble.transform, false);
+            root.localPosition = NoCakeOffset;
+
+            SpriteRenderer box = CreateSpriteChild(root, "Box", square, NoCakeBoxSize, BubbleColor, OrderOverlay);
+            PlaceSliced(box, CizimUi + "panel_krem.png", NoCakeBoxSize, Vector2.zero);
+
+            var iconSize = new Vector2(NoCakeIconSize, NoCakeIconSize);
+            SpriteRenderer icon = CreateSpriteChild(root, "CakeIcon", square, iconSize, Color.white, OrderOverlayContent);
+            icon.transform.localPosition = NoCakeIconOffset;
+            AddFitter(icon, iconSize);
+
+            foreach (float angle in new[] { 45f, -45f })
+            {
+                SpriteRenderer bar = CreateSpriteChild(root, angle > 0f ? "CrossA" : "CrossB", square, NoCakeCrossSize, SoldOutColor,
+                    OrderOverlayContent + 1);
+                bar.transform.localPosition = NoCakeIconOffset;
+                bar.transform.localRotation = Quaternion.Euler(0f, 0f, angle);
+            }
+
+            GameObject label = BuildSoldOutLabel(root);
+            label.name = "Label";
+            label.transform.localPosition = NoCakeLabelOffset;
+            label.SetActive(true);
+            TextMeshPro text = label.GetComponent<TextMeshPro>();
+            text.text = NoCakeKey;
+            text.color = NoCakeTextColor;
+            text.fontSizeMax = NoCakeFontSize;
+            text.rectTransform.sizeDelta = NoCakeLabelSize;
+            text.sortingOrder = OrderOverlayContent + 1;
+            var labelSo = new SerializedObject(label.GetComponent<LocalizedText>());
+            labelSo.FindProperty("key").stringValue = NoCakeKey;
+            labelSo.ApplyModifiedPropertiesWithoutUndo();
+
+            var so = new SerializedObject(bubble);
+            so.FindProperty("panel").objectReferenceValue = FindRenderer(bubble.transform, "Bubble");
+            so.FindProperty("noCakeRoot").objectReferenceValue = root.gameObject;
+            so.FindProperty("noCakeIcon").objectReferenceValue = icon;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            root.gameObject.SetActive(false);
+            return true;
+        }
 
         private static bool EnsureTicketArt(GameObject ticket)
         {

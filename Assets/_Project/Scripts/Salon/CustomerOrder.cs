@@ -8,8 +8,8 @@ namespace CutiePie.Salon
 {
     /// <summary>
     /// Bir müşterinin siparişi: 1 pasta dilimi + 1 içecek. Teslim kontrolü (OrderDelivery) Matches'i kullanır.
-    /// Hiçbir pasta sipariş edilebilir değilse (stok bitti / hepsi ayrıldı) Cake null olur ve sipariş yalnızca içecektir;
-    /// balon ve fiş boş pasta satırını gizler, teslimde tepside dilim olmamalıdır.
+    /// Pasta stokta olmasa da istenebilir (CustomerSpawner o müşteriyi üzgün bekletir). Menüde hiç pasta yoksa Cake null olur
+    /// ve sipariş yalnızca içecektir; balon ve fiş boş pasta satırını gizler, teslimde tepside dilim olmamalıdır.
     /// </summary>
     public class CustomerOrder
     {
@@ -32,11 +32,10 @@ namespace CutiePie.Salon
         public bool Matches(ProductData slice, ProductData drink) => slice == Cake && drink == Drink;
 
         /// <summary>
-        /// Seviyenin menüsünden rastgele 1 pasta + 1 içecek seçer. Pasta yalnızca canOrderCake'in kabul ettikleri arasından seçilir
-        /// (null verilirse menüdeki tüm pastalar adaydır). Uygun pasta yoksa sipariş yalnızca içecektir.
-        /// İçecekler stoklu değildir, her zaman seçilebilir.
+        /// Seviyenin menüsünden rastgele 1 pasta + 1 içecek seçer. Menüdeki her pasta adaydır; seçilme şansı cakeWeight'in verdiği
+        /// ağırlıkla orantılıdır (null verilirse ya da ağırlıkların toplamı 0 ise hepsi eşit). İçecekler stoklu değildir, eşit seçilir.
         /// </summary>
-        public static CustomerOrder Create(LevelData level, Func<ProductData, bool> canOrderCake)
+        public static CustomerOrder Create(LevelData level, Func<ProductData, float> cakeWeight)
         {
             if (level == null)
             {
@@ -44,10 +43,9 @@ namespace CutiePie.Salon
                 return new CustomerOrder(null, null);
             }
 
-            ProductData cake = PickRandom(level.menu, ProductCategory.Cake, canOrderCake);
+            ProductData cake = PickRandom(level.menu, ProductCategory.Cake, cakeWeight);
             ProductData drink = PickRandom(level.menu, ProductCategory.Drink, null);
 
-            // Pastasız sipariş stok bitince beklenen durumdur; yalnızca içecek eksikliği hatadır.
             if (drink == null)
             {
                 Debug.LogWarning($"[CustomerOrder] '{level.id}' menüsünde içecek yok.");
@@ -56,21 +54,47 @@ namespace CutiePie.Salon
             return new CustomerOrder(cake, drink);
         }
 
-        private static ProductData PickRandom(List<ProductData> menu, ProductCategory category, Func<ProductData, bool> filter)
+        private static ProductData PickRandom(List<ProductData> menu, ProductCategory category, Func<ProductData, float> weightOf)
         {
             CandidateBuffer.Clear();
+            float total = 0f;
             if (menu != null)
             {
                 foreach (ProductData product in menu)
                 {
-                    if (product != null && product.category == category && (filter == null || filter(product)))
+                    if (product != null && product.category == category)
                     {
                         CandidateBuffer.Add(product);
+                        total += WeightOf(product, weightOf);
                     }
                 }
             }
 
-            return CandidateBuffer.Count > 0 ? CandidateBuffer[Random.Range(0, CandidateBuffer.Count)] : null;
+            if (CandidateBuffer.Count == 0)
+            {
+                return null;
+            }
+
+            if (total > 0f)
+            {
+                float roll = Random.value * total;
+                foreach (ProductData product in CandidateBuffer)
+                {
+                    float weight = WeightOf(product, weightOf);
+                    if (weight > 0f && roll < weight)
+                    {
+                        return product;
+                    }
+
+                    roll -= weight;
+                }
+            }
+
+            // Ağırlıkların hepsi 0 ya da zar tam üst sınıra denk geldi.
+            return CandidateBuffer[Random.Range(0, CandidateBuffer.Count)];
         }
+
+        private static float WeightOf(ProductData product, Func<ProductData, float> weightOf) =>
+            weightOf == null ? 1f : Mathf.Max(0f, weightOf(product));
     }
 }

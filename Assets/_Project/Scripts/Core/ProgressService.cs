@@ -74,7 +74,7 @@ namespace CutiePie.Core
         /// <summary>
         /// Round sonucunu seviyenin rekoruyla karşılaştırır, sonucun rekor alanlarını (hadPreviousRecord, previousBest*,
         /// isNewBest*) doldurur ve yalnızca daha iyi olan değerleri yazar (eşitlik rekor değildir; yıldız ve skor ayrı ayrı).
-        /// Round süre dolarak bittiyse CompletedRounds bir artar. İlk bitirmede kayıt her durumda oluşur. Diske SaveSystem RoundEnded'da yazar.
+        /// Round bitirilmiş sayılıyorsa (RoundResult.CountsAsCompletedRound) CompletedRounds bir artar. İlk bitirmede kayıt her durumda oluşur. Diske SaveSystem RoundEnded'da yazar.
         /// levelId boşsa veya kayıt yüklenmediyse hiçbir şey yazılmaz, alanlar varsayılan kalır ve false döner.
         /// </summary>
         public bool RecordRound(RoundResult result)
@@ -85,7 +85,7 @@ namespace CutiePie.Core
                 return false;
             }
 
-            if (result.completed)
+            if (result.CountsAsCompletedRound)
             {
                 save.AddCompletedRound();
             }

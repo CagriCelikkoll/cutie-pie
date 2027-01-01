@@ -1,5 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
+using CutiePie.Core.Data;
 using CutiePie.Salon;
 using NUnit.Framework;
 using UnityEditor;
@@ -25,7 +28,45 @@ namespace CutiePie.Core.Editor.Tests
             Assert.AreEqual(3, settings.busyWaitingCustomerLimit);
             Assert.AreEqual(0.2f, settings.busyFinalFraction);
             Assert.AreEqual(10, settings.extraTablePaymentPercent);
+            Assert.AreEqual(3f, settings.stockedCakeWeight);
+            Assert.AreEqual(1f, settings.soldOutCakeWeight);
+            Assert.AreEqual(8f, settings.noCakeWaitSeconds);
+            Assert.AreEqual(2f, settings.soldOutCloseDelaySeconds);
+            Assert.IsTrue(settings.noCakeResetsCombo);
+            Assert.IsFalse(settings.noCakeCostsLife);
         }
+
+        // Menüdeki her pasta istenebilir (stokta 3, biten 1); içecek seçimi stoktan etkilenmez, menü dışı ürün istenmez.
+        [Test]
+        public void Order_CakeWeights_DoNotAffectDrinks() => WithSettings(settings =>
+        {
+            var level = AssetDatabase.LoadAssetAtPath<LevelData>("Assets/_Project/Data/Levels/Level_01.asset");
+            ProductData soldOut = level.menu.First(p => p.category == ProductCategory.Cake);
+            List<ProductData> drinks = level.menu.Where(p => p.category == ProductCategory.Drink).ToList();
+            const int count = 20000;
+            UnityEngine.Random.State state = UnityEngine.Random.state;
+            UnityEngine.Random.InitState(1);
+            try
+            {
+                List<CustomerOrder> orders = Enumerable.Range(0, count)
+                    .Select(_ => CustomerOrder.Create(level, cake => settings.GetCakeWeight(cake != soldOut))).ToList();
+                Assert.IsTrue(orders.All(o => o.Cake != null && o.Drink != null));
+                Assert.IsTrue(orders.All(o => level.menu.Contains(o.Cake)));
+                Assert.AreEqual(0.25f, orders.Count(o => o.Cake == soldOut) / (float)count, 0.02f);
+                foreach (ProductData drink in drinks)
+                {
+                    Assert.AreEqual(1f / drinks.Count, orders.Count(o => o.Drink == drink) / (float)count, 0.02f);
+                }
+
+                // Hepsi bitmişse (ağırlıklar eşit) ya da ağırlıklar 0 ise de pasta istenir.
+                Assert.IsNotNull(CustomerOrder.Create(level, cake => settings.GetCakeWeight(false)).Cake);
+                Assert.IsNotNull(CustomerOrder.Create(level, cake => 0f).Cake);
+            }
+            finally
+            {
+                UnityEngine.Random.state = state;
+            }
+        });
 
         [TestCase(0f, 0.2f, 2)]
         [TestCase(0.79f, 0.2f, 2)]
