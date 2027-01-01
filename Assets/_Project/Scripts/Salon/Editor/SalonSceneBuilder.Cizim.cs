@@ -261,6 +261,7 @@ namespace CutiePie.Salon.Editor
             EnsureSprite(ref look.happy, path + "_mutlu.png", ref changed);
             EnsureSprite(ref look.impatient, path + "_sabirsiz.png", ref changed);
             EnsureSprite(ref look.angry, path + "_kizgin.png", ref changed);
+            EnsureSprite(ref look.sad, path + "_uzgun.png", ref changed);
 
             // musteri_kiz → yuru_kiz_1 / yuru_kiz_2
             string walk = CizimSalon + "musteri/" + name.Replace("musteri_", "yuru_");

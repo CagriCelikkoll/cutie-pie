@@ -134,7 +134,7 @@ namespace CutiePie.Core.Editor.Tests
             Assert.IsNotNull(rt, name + " yok.");
             Assert.AreEqual(Vector2.one, rt.anchorMin, name + " sağ kenara bağlı değil.");
             Assert.AreEqual(Vector2.one, rt.anchorMax, name + " sağ kenara bağlı değil.");
-            Assert.AreEqual(designX - DesignWidth, rt.anchoredPosition.x, 0.01f, name + " konumu.");
+            Assert.AreEqual(designX - DesignWidth, rt.offsetMin.x, 0.01f, name + " konumu.");
         }
 
         private static void AssertOpens(Transform canvas, string path, string panelType)

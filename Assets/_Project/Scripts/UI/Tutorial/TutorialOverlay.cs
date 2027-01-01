@@ -185,6 +185,7 @@ namespace CutiePie.UI
         private Vector2 bubbleBasePosition;
         private Vector2 tailBasePosition;
         private bool mirrored;
+        private Transform skipArea;
 
         // ------------------------------------------------------------------ Yaşam döngüsü
 
@@ -1020,6 +1021,21 @@ namespace CutiePie.UI
 
         // ---- Aşçı ve balon
 
+        // "Geç"in yerleşimde ölçülen kutusu: basınca küçülen düğme değil, boyu sabit kalan dokunma alanı (balon oynamasın).
+        private Transform SkipArea
+        {
+            get
+            {
+                if (skipArea == null && skipButton != null)
+                {
+                    PressHitArea hitArea = skipButton.GetComponentInChildren<PressHitArea>(true);
+                    skipArea = hitArea != null ? hitArea.transform : skipButton.transform;
+                }
+
+                return skipArea;
+            }
+        }
+
         /// <summary>
         /// Aşçı + balon güvenli alanda, maliyeti en düşük yere konur: delikleri kapatmak en pahalı, sonra ok, sonra "Atla".
         /// Adaylar tercih sırasıyla denenir (köşeler, sonra kenar ortaları); eşitlikte önceki kalır. Hiçbir aday boş değilse
@@ -1028,7 +1044,7 @@ namespace CutiePie.UI
         /// </summary>
         private void LayoutGuide(Rect arrowArea, Rect safe)
         {
-            bool hasSkip = TryGetTargetRect(skipButton != null ? skipButton.transform : null, out Rect skip);
+            bool hasSkip = TryGetTargetRect(SkipArea, out Rect skip);
             float bestCost = float.MaxValue;
             Vector2 bestPosition = guide.anchoredPosition;
             float bestScale = 1f;

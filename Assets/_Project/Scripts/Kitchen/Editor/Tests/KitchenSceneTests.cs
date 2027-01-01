@@ -204,15 +204,15 @@ namespace CutiePie.Kitchen.Editor.Tests
                 Assert.AreEqual(new Vector2(0f, 1f), left[i].anchorMax, left[i].name);
                 if (i > 0)
                 {
-                    float previousRight = left[i - 1].anchoredPosition.x + left[i - 1].sizeDelta.x;
-                    Assert.Less(previousRight, left[i].anchoredPosition.x, $"{left[i - 1].name} ile {left[i].name} çakışıyor.");
+                    float previousRight = left[i - 1].offsetMax.x;
+                    Assert.Less(previousRight, left[i].offsetMin.x, $"{left[i - 1].name} ile {left[i].name} çakışıyor.");
                 }
             }
 
             var orders = (RectTransform)Ref<Button>(screen, "ordersButton").transform;
             Assert.AreEqual(Vector2.one, orders.anchorMin);
             Assert.AreEqual(Vector2.one, orders.anchorMax);
-            Assert.Less(orders.anchoredPosition.x + orders.sizeDelta.x, 0f, "Siparişler sağ kenara taşıyor.");
+            Assert.Less(orders.offsetMax.x, 0f, "Siparişler sağ kenara taşıyor.");
         }
 
         [Test]

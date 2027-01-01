@@ -19,6 +19,10 @@ namespace CutiePie.UI
         [Tooltip("2x ödülden sonra altının yeni toplama sayarak çıkma süresi.")]
         [Min(0f)] public float bonusCountUpDuration = 0.6f;
 
+        [Tooltip("Panel açıldıktan sonra bu süre boyunca perdeye/karta dokunuş açılış animasyonunu atlamaz (round biterken " +
+                 "ekrana basılı kalan ya da o an gelen dokunuş animasyonu yanlışlıkla geçmesin). Butonlar bundan etkilenmez.")]
+        [Min(0f)] public float revealSkipGuardDuration = 0.4f;
+
         [Header("Yıldızlar")]
         [Tooltip("Sayma bittikten sonra ilk yıldıza kadar bekleme.")]
         [Min(0f)] public float firstStarDelay = 0.2f;

@@ -14,6 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   countUpTotalDuration: 1.2
   bonusCountUpDuration: 0.6
+  revealSkipGuardDuration: 0.4
   firstStarDelay: 0.2
   starInterval: 0.45
   starFillDuration: 0.3

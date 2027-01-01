@@ -44,6 +44,9 @@ namespace CutiePie.Salon
         [Tooltip("Sabır kırmızıyken (üzgün yürüme kareleri boşsa kızgın ayrılırken de).")]
         public Sprite angry;
 
+        [Tooltip("Otururken, istediği pasta kalmadığında. Boşsa sabırsız görsel kullanılır.")]
+        public Sprite sad;
+
         [Tooltip("Yürüme animasyonunun 1. karesi (tam boy; büstle aynı piksel ölçeği).")]
         public Sprite walk1;
 

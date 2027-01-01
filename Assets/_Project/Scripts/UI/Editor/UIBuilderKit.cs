@@ -19,6 +19,7 @@ namespace CutiePie.UI.Editor
         public const string PrefabFolder = "Assets/_Project/Prefabs/UI";
         public const string KitchenPrefabFolder = PrefabFolder + "/Kitchen";
         public const string SettingsPath = "Assets/_Project/Data/Salon/RoundEndSettings.asset";
+        public const string FeedbackSettingsPath = "Assets/_Project/Data/Salon/UIFeedbackSettings.asset";
 
         private const string PlaceholderFolder = "Assets/_Project/Art/Salon/Placeholders";
         private const string RoundedSpritePath = PlaceholderFolder + "/RoundedRect.png";
@@ -173,7 +174,10 @@ namespace CutiePie.UI.Editor
             return button;
         }
 
-        /// <summary>Var olan bir nesneye ortak tonlu, seçili kalmayan Button ekler (ör. tamamı dokunulabilir kart).</summary>
+        /// <summary>
+        /// Var olan bir nesneye ortak tonlu, seçili kalmayan Button ekler (ör. tamamı dokunulabilir kart).
+        /// G43: basınca küçülüp geri büyüme efekti (ButtonPressFeedback) de eklenir.
+        /// </summary>
         public static Button AddButton(GameObject go, Image target)
         {
             Button button = go.AddComponent<Button>();
@@ -190,7 +194,78 @@ namespace CutiePie.UI.Editor
             Navigation navigation = button.navigation;
             navigation.mode = Navigation.Mode.None;
             button.navigation = navigation;
+            EnsurePressFeedback(go);
             return button;
+        }
+
+        /// <summary>
+        /// Nesnede ButtonPressFeedback yoksa ekler, ayarı boşsa UIFeedbackSettings'i bağlar ve basılmamış boyda kalan görünmez
+        /// dokunma alanını (PressHitArea, ilk çocuk olarak oluşturulur) kurup bağlar. Bir şey değiştiyse true.
+        /// Var olan bileşenin ayarı ve hedefi elle değiştirildiyse dokunulmaz; var olan alanın sırası değiştirilmez
+        /// (başka builder'ların çocuk sıralamasıyla her çalıştırmada yer değiştirmesinler diye).
+        /// </summary>
+        public static bool EnsurePressFeedback(GameObject go)
+        {
+            bool changed = false;
+            ButtonPressFeedback feedback = EnsureComponent<ButtonPressFeedback>(go, ref changed);
+
+            var so = new SerializedObject(feedback);
+            SerializedProperty settings = so.FindProperty("settings");
+            if (settings.objectReferenceValue == null)
+            {
+                settings.objectReferenceValue = GetOrCreateFeedbackSettings();
+                changed = true;
+            }
+
+            // Görsel bir alt nesne ölçekleniyorsa (target atanmış) dokunma alanı gerekmez.
+            if (so.FindProperty("target").objectReferenceValue == null && go.transform is RectTransform rect)
+            {
+                Transform existing = FindChild(rect, ButtonPressFeedback.HitAreaName);
+                PressHitArea area = existing != null ? existing.GetComponent<PressHitArea>() : null;
+                if (area == null)
+                {
+                    if (existing != null)
+                    {
+                        Debug.LogWarning($"[UIBuilderKit] '{go.name}/{ButtonPressFeedback.HitAreaName}' PressHitArea değil; " +
+                                         "yenisi oluşturuldu.", go);
+                    }
+
+                    area = ButtonPressFeedback.CreateHitArea(rect);
+                    changed = true;
+                }
+
+                // Önceki sürümün kurduğu alanlarda CanvasRenderer yoktu (GraphicRaycaster hata veriyordu); tamamlanır.
+                EnsureComponent<CanvasRenderer>(area.gameObject, ref changed);
+                EnsureStretchedRect(area.rectTransform, 0f, ref changed);
+                EnsureScale(area.rectTransform, Vector3.one, ref changed);
+                EnsureReference(so, "hitArea", area, ref changed);
+            }
+
+            so.ApplyModifiedPropertiesWithoutUndo();
+            return changed;
+        }
+
+        /// <summary>
+        /// Düğmedeki basma efektini ve dokunma alanını kaldırır (ör. görünmez düğmeler). Bir şey kaldırıldıysa true.
+        /// </summary>
+        public static bool RemovePressFeedback(GameObject go)
+        {
+            bool changed = false;
+            ButtonPressFeedback feedback = go.GetComponent<ButtonPressFeedback>();
+            if (feedback != null)
+            {
+                Object.DestroyImmediate(feedback);
+                changed = true;
+            }
+
+            Transform area = FindChild(go.transform, ButtonPressFeedback.HitAreaName);
+            if (area != null && area.GetComponent<PressHitArea>() != null)
+            {
+                Object.DestroyImmediate(area.gameObject);
+                changed = true;
+            }
+
+            return changed;
         }
 
         /// <summary>
@@ -528,6 +603,32 @@ namespace CutiePie.UI.Editor
             settings = ScriptableObject.CreateInstance<RoundEndSettings>();
             AssetDatabase.CreateAsset(settings, SettingsPath);
             AssetDatabase.SaveAssets();
+            return settings;
+        }
+
+        /// <summary>
+        /// G43 geri bildirim ayarları; yoksa varsayılan değerlerle oluşturulur ve konfeti şekilleri olarak yer tutucu
+        /// yuvarlak köşeli kutu, daire ve yıldız sprite'ları atanır (sonradan Inspector'dan çizimle değiştirilebilir).
+        /// </summary>
+        public static UIFeedbackSettings GetOrCreateFeedbackSettings()
+        {
+            var settings = AssetDatabase.LoadAssetAtPath<UIFeedbackSettings>(FeedbackSettingsPath);
+            if (settings != null)
+            {
+                return settings;
+            }
+
+            EnsureFolder(Path.GetDirectoryName(FeedbackSettingsPath)?.Replace('\\', '/'));
+            settings = ScriptableObject.CreateInstance<UIFeedbackSettings>();
+            settings.confettiSprites = new List<Sprite>
+            {
+                GetOrCreateRoundedSprite(),
+                GetOrCreateCircleSprite(),
+                GetOrCreateStarSprite(),
+            };
+            AssetDatabase.CreateAsset(settings, FeedbackSettingsPath);
+            AssetDatabase.SaveAssets();
+            Debug.Log($"[UIBuilderKit] '{FeedbackSettingsPath}' oluşturuldu.");
             return settings;
         }
 

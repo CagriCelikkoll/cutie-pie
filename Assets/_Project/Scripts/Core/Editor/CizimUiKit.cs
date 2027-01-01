@@ -2,6 +2,8 @@ using System;
 using System.IO;
 using CutiePie.Core.Localization;
 using CutiePie.Core.Shop;
+using CutiePie.UI;
+using CutiePie.UI.Editor;
 using TMPro;
 using UnityEditor;
 using UnityEngine;
@@ -170,6 +172,20 @@ namespace CutiePie.Core.Editor
             StyleText(ctx, label, box.boyut, ctx.ParseColor(box.renk), ButtonAlignment(ctx, HorizontalAlignmentOptions.Center), true);
             SetKey(label, key);
             return label;
+        }
+
+        /// <summary>
+        /// Basma efekti ve sabit dokunma alanı (G43). Efekt düğmeyi pivotundan küçülttüğü için Place'in köşe pivotu, düğme
+        /// ekranda yerinden oynamadan ortaya alınır. Düğmenin yerleşimi (Place / AnchorRight) bittikten sonra çağrılır.
+        /// </summary>
+        public static void AddPressFeedback(Button button)
+        {
+            var rt = (RectTransform)button.transform;
+            var center = new Vector2(0.5f, 0.5f);
+            rt.anchoredPosition += Vector2.Scale(center - rt.pivot, rt.sizeDelta);
+            rt.pivot = center;
+            UIBuilderKit.EnsurePressFeedback(button.gameObject);
+            rt.Find(ButtonPressFeedback.HitAreaName).SetAsFirstSibling(); // ikon, yazı ve rozetin arkasında
         }
 
         public static Image PrepareSlicedButton(Context ctx, Button button, Box box)
