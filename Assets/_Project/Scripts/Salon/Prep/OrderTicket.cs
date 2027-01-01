@@ -7,7 +7,7 @@ namespace CutiePie.Salon
     /// <summary>
     /// Hazırlık alanındaki sipariş fişi. Oturan müşteriye dokununca o müşterinin işareti, pastası ve içeceği görünür;
     /// tezgâhtaki tepside doğru ürün olan satıra tik konur. Fişteki müşteri kızgın giderse veya ona doğru teslim
-    /// yapılırsa (CustomerServed, CustomerId eşleşmesi) fiş temizlenir; yanlış teslimde fiş açık kalır.
+    /// yapılırsa (CustomerServed, CustomerId eşleşmesi) ya da istediği pasta kalmazsa fiş temizlenir; yanlış teslimde fiş açık kalır.
     /// </summary>
     public class OrderTicket : MonoBehaviour
     {
@@ -31,6 +31,7 @@ namespace CutiePie.Salon
         private void OnEnable()
         {
             SalonEvents.CustomerTapped += Show;
+            SalonEvents.CustomerCakeMissing += OnCakeMissing;
             GameEvents.CustomerLeftAngry += OnCustomerLeft;
             GameEvents.CustomerServed += OnCustomerServed;
 
@@ -44,6 +45,7 @@ namespace CutiePie.Salon
         private void OnDisable()
         {
             SalonEvents.CustomerTapped -= Show;
+            SalonEvents.CustomerCakeMissing -= OnCakeMissing;
             GameEvents.CustomerLeftAngry -= OnCustomerLeft;
             GameEvents.CustomerServed -= OnCustomerServed;
 
@@ -123,6 +125,8 @@ namespace CutiePie.Salon
         }
 
         private void OnCustomerLeft(CustomerInfo info) => ClearIfCurrent(info);
+
+        private void OnCakeMissing(Customer customer) => ClearIfCurrent(customer.Info);
 
         private void OnCustomerServed(CustomerInfo info, int payment, int tip) => ClearIfCurrent(info);
 

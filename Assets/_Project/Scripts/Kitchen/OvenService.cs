@@ -12,8 +12,9 @@ namespace CutiePie.Kitchen
     /// Fırın servisi. Erişim: GameManager.Instance.Ovens.
     /// Durumu kendisi tutmaz; tek kaynak SaveSystem'dir (tarif + UTC başlangıç). Süre başlangıç zaman damgasından hesaplanır,
     /// bu yüzden oyun kapalıyken de işler.
-    /// Saat kuralı: hesaplarda max(UTC şimdi, son görülen zaman) kullanılır. Cihaz saati geri alınırsa süre ilerlemez;
-    /// ileri alınırsa fırın başına tek parti olduğu için en fazla bir parti hazır olur.
+    /// Saat kuralı: hesaplarda max(UTC şimdi, son görülen zaman) kullanılır. Cihaz saati geri alınırsa
+    /// kapalıyken geçen süre sayılmaz, süre yalnızca oyun açıkken (gerçek süreyle) ilerler; böylece fırın süresiz donmaz.
+    /// İleri alınırsa fırın başına tek parti olduğu için en fazla bir parti hazır olur.
     /// GameManager açılışta Initialize, her karede Tick çağırır.
     /// </summary>
     public class OvenService : IOvenService
@@ -27,6 +28,9 @@ namespace CutiePie.Kitchen
         private readonly HashSet<int> _readyNotified = new HashSet<int>();
 
         private bool _initialized;
+
+        // Son Tick'in gerçek zamanı; cihaz saati geri alınmışken süre bununla ilerler.
+        private double _lastTickRealtime;
 
         public OvenService(KitchenSettings settings, StockManager stock, IAdsService ads, UpgradeManager upgrades)
         {
@@ -74,6 +78,7 @@ namespace CutiePie.Kitchen
 
             _readyNotified.Clear();
             _initialized = true;
+            _lastTickRealtime = GameClock.RealtimeSeconds;
             Tick();
         }
 
@@ -85,6 +90,7 @@ namespace CutiePie.Kitchen
                 return;
             }
 
+            AdvanceWhileClockIsBehind();
             long now = NowTicks();
             int count = Count;
             for (int i = 0; i < count; i++)
@@ -328,7 +334,19 @@ namespace CutiePie.Kitchen
             return _settings != null && save != null && save.IsLoaded && ovenIndex >= 0 && ovenIndex < Count;
         }
 
-        // Saat kuralı: şimdiki zaman son görülen zamanın gerisine düşmez (saat geri alınırsa süre donar).
+        // Cihaz saati son görülen zamanın gerisindeyse (geri alınmış) son görülen zaman, oyun açıkken geçen gerçek süre kadar
+        // ilerletilir. Saat normalse son görülen zaman yalnızca saatten gelir.
+        private void AdvanceWhileClockIsBehind()
+        {
+            double realtime = GameClock.RealtimeSeconds;
+            long elapsed = (long)((realtime - _lastTickRealtime) * TimeSpan.TicksPerSecond);
+            _lastTickRealtime = realtime;
+
+            SaveSystem save = SaveSystem.Instance;
+            save.AdvanceLastSeen(OvenStateMath.AdvanceLastSeen(save.LastSeenUtcTicks, GameClock.UtcNow.Ticks, elapsed));
+        }
+
+        // Saat kuralı: şimdiki zaman son görülen zamanın gerisine düşmez.
         private static long NowTicks()
         {
             long now = GameClock.UtcNow.Ticks;

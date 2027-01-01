@@ -12,8 +12,8 @@ namespace CutiePie.Salon
     /// RoundEnded: üretim ve istasyon durur, girdi kilitlenir (müşteriler kendileri donar). Sonuç ekranı: UI/RoundEndPanel.
     /// Round sonunda alınan geliştirmeler "Tekrar oyna" ile gelen RoundStarted'ta uygulanır.
     /// G16: vitrin stoğu Mutfak ile ortaktır (SharedShowcaseStock). Round başında hiç pasta stoğu yoksa
-    /// girdi kilitli kalır, SalonEvents.NoCakeStockAtRoundStart yayınlanır (UI/NoStockPanel açılır, zamanı durdurur)
-    /// ve oyuncu "Yine de aç" diyene kadar müşteri gelmez; sonra round yalnızca içecek siparişleriyle oynanır.
+    /// girdi kilitli kalır, müşteri gelmez, SalonEvents.NoCakeStockAtRoundStart yayınlanır (UI/NoStockPanel açılır, zamanı
+    /// durdurur ve oyuncuyu mutfağa yönlendirir). Panel sahnede yoksa doğrudan mutfağa geçilir.
     /// </summary>
     public class SalonRound : MonoBehaviour
     {
@@ -35,22 +35,17 @@ namespace CutiePie.Salon
         [Tooltip("Hazır tepsi istasyonu (ready_tray geliştirmesi); tezgâh temizlendikten sonra başlatılır.")]
         [SerializeField] private ReadyTrayStation readyTrayStation;
 
-        // Stok uyarısında oyuncunun seçimini bekleyen round'un seviyesi; beklenmiyorsa null.
-        private LevelData waitingLevel;
-
         // RoundManager.Start'ta yayınlar; OnEnable'da abone olunduğu için ilk round kaçmaz.
         private void OnEnable()
         {
             GameEvents.RoundStarted += HandleRoundStarted;
             GameEvents.RoundEnded += HandleRoundEnded;
-            SalonEvents.NoStockContinueRequested += HandleNoStockContinue;
         }
 
         private void OnDisable()
         {
             GameEvents.RoundStarted -= HandleRoundStarted;
             GameEvents.RoundEnded -= HandleRoundEnded;
-            SalonEvents.NoStockContinueRequested -= HandleNoStockContinue;
         }
 
         private void HandleRoundStarted(LevelData level)
@@ -61,7 +56,6 @@ namespace CutiePie.Salon
                 return;
             }
 
-            waitingLevel = null;
             tableManager.Setup(GetOpenTableCount(level), level.openTableCount);
             ResetCounterAndTicket();
             SetupPrepArea(level);
@@ -70,44 +64,26 @@ namespace CutiePie.Salon
             if (showcaseStock != null && !showcaseStock.HasAnyCake)
             {
                 SalonInput.Lock();
-                waitingLevel = level;
-                if (SalonEvents.RaiseNoCakeStockAtRoundStart())
+                if (!SalonEvents.RaiseNoCakeStockAtRoundStart())
                 {
-                    // Oyuncu seçene kadar beklenir (HandleNoStockContinue veya sahne değişimi).
-                    return;
+                    Debug.LogWarning("[SalonRound] Pasta stoğu yok ama stok uyarı paneli sahnede değil; mutfağa geçiliyor. " +
+                                     "'Cutie Pie/UI/Stok Uyarı Panelini Kur' menüsünü çalıştırın.", this);
+                    if (GameManager.Instance != null)
+                    {
+                        GameManager.Instance.GoToKitchen();
+                    }
                 }
 
-                waitingLevel = null;
-                Debug.LogWarning("[SalonRound] Pasta stoğu yok ama stok uyarı paneli sahnede değil; round yalnızca içecekle başlıyor. " +
-                                 "'Cutie Pie/UI/Stok Uyarı Panelini Kur' menüsünü çalıştırın.", this);
+                return;
             }
 
-            BeginPlay(level);
-        }
-
-        // Girdi açılır ve müşteri üretimi başlar (G17 sırası: hazır tepsi istasyonundan sonra).
-        private void BeginPlay(LevelData level)
-        {
+            // Girdi açılır ve müşteri üretimi başlar (G17 sırası: hazır tepsi istasyonundan sonra).
             SalonInput.Unlock();
             customerSpawner.StartSpawning(level, showcaseStock, prepCounter);
         }
 
-        private void HandleNoStockContinue()
-        {
-            if (waitingLevel == null)
-            {
-                return;
-            }
-
-            LevelData level = waitingLevel;
-            waitingLevel = null;
-            BeginPlay(level);
-        }
-
         private void HandleRoundEnded(RoundResult result)
         {
-            waitingLevel = null;
-
             if (customerSpawner != null)
             {
                 customerSpawner.StopSpawning();

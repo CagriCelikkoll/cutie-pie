@@ -134,6 +134,21 @@ namespace CutiePie.PlayModeTests
         public IEnumerator OldSaveStartsAtZeroCompletedRounds() => Run(nameof(OldSaveStartsAtZeroCompletedRounds));
 
         [UnityTest]
+        public IEnumerator SalonMissingCakeCustomerLeaves() => Run(nameof(SalonMissingCakeCustomerLeaves));
+
+        [UnityTest]
+        public IEnumerator SalonMissingCakePenaltySettings() => Run(nameof(SalonMissingCakePenaltySettings));
+
+        [UnityTest]
+        public IEnumerator SalonSliceInHandOrTrayCounts() => Run(nameof(SalonSliceInHandOrTrayCounts));
+
+        [UnityTest]
+        public IEnumerator SalonSoldOutClosesRound() => Run(nameof(SalonSoldOutClosesRound));
+
+        [UnityTest]
+        public IEnumerator SalonNoCakeGoesToKitchen() => Run(nameof(SalonNoCakeGoesToKitchen));
+
+        [UnityTest]
         public IEnumerator SalonWaitingLimitStopsArrivals() => Run(nameof(SalonWaitingLimitStopsArrivals));
 
         [UnityTest]

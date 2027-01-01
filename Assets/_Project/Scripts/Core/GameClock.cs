@@ -21,6 +21,19 @@ namespace CutiePie.Core
             }
         }
 
+        /// <summary>Oyun açılalı beri geçen gerçek süre (saniye). Cihaz saatinden etkilenmez; oyun kapanınca sıfırlanır.</summary>
+        public static double RealtimeSeconds
+        {
+            get
+            {
+#if UNITY_EDITOR
+                return UnityEngine.Time.realtimeSinceStartupAsDouble + DebugRealtimeOffset;
+#else
+                return UnityEngine.Time.realtimeSinceStartupAsDouble;
+#endif
+            }
+        }
+
 #if UNITY_EDITOR
         /// <summary>
         /// Yalnızca editör: saate eklenen test kaydırması (cihaz saatini ileri/geri almayı taklit eder).
@@ -28,8 +41,15 @@ namespace CutiePie.Core
         /// </summary>
         public static TimeSpan DebugOffset { get; set; }
 
+        /// <summary>Yalnızca editör testi: RealtimeSeconds'a eklenen kaydırma (saniye).</summary>
+        public static double DebugRealtimeOffset { get; set; }
+
         [UnityEngine.RuntimeInitializeOnLoadMethod(UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetStatics() => DebugOffset = TimeSpan.Zero;
+        private static void ResetStatics()
+        {
+            DebugOffset = TimeSpan.Zero;
+            DebugRealtimeOffset = 0d;
+        }
 #endif
     }
 }

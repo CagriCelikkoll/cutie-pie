@@ -21,6 +21,10 @@ namespace CutiePie.Core
         private int _comboBonusTotal;
         private int _highestStreak;
         private int _misses;
+        private int _customersWithoutCake;
+
+        // Pastası olmadığı için gidenlerin götürdüğü can (ayarı kapalıyken 0); sonuçtaki kaçırma sayısına girmez.
+        private int _missesWithoutCake;
 
         /// <summary>Round sürüyor mu.</summary>
         public bool IsRunning { get; private set; }
@@ -48,6 +52,8 @@ namespace CutiePie.Core
             GameEvents.CustomerServed += HandleCustomerServed;
             GameEvents.CustomerLeftAngry += HandleCustomerLeftAngry;
             GameEvents.WrongOrderDelivered += HandleWrongOrderDelivered;
+            GameEvents.CustomerLeftWithoutCake += HandleCustomerLeftWithoutCake;
+            GameEvents.SalonSoldOut += HandleSalonSoldOut;
         }
 
         private void OnDisable()
@@ -55,6 +61,8 @@ namespace CutiePie.Core
             GameEvents.CustomerServed -= HandleCustomerServed;
             GameEvents.CustomerLeftAngry -= HandleCustomerLeftAngry;
             GameEvents.WrongOrderDelivered -= HandleWrongOrderDelivered;
+            GameEvents.CustomerLeftWithoutCake -= HandleCustomerLeftWithoutCake;
+            GameEvents.SalonSoldOut -= HandleSalonSoldOut;
         }
 
         // OnEnable yerine Start: sahnedeki dinleyiciler RoundStarted'ı kaçırmasın.
@@ -76,7 +84,7 @@ namespace CutiePie.Core
             RemainingSeconds = Mathf.Max(0f, RemainingSeconds - Time.deltaTime);
             if (RemainingSeconds <= 0f)
             {
-                EndRound(true);
+                EndRound(RoundEndReason.TimeUp);
             }
         }
 
@@ -115,6 +123,8 @@ namespace CutiePie.Core
             _comboBonusTotal = 0;
             _highestStreak = 0;
             _misses = 0;
+            _customersWithoutCake = 0;
+            _missesWithoutCake = 0;
             IsRunning = true;
 
             GameEvents.RaiseRoundStarted(level);
@@ -181,6 +191,12 @@ namespace CutiePie.Core
                 return;
             }
 
+            LoseLife();
+        }
+
+        // Kaçırma: kombo sıfırlanır, bir can gider; sınıra ulaşıldıysa round biter.
+        private void LoseLife()
+        {
             CurrentStreak = 0;
             _misses++;
 
@@ -188,7 +204,34 @@ namespace CutiePie.Core
             GameEvents.RaiseMissesChanged(_misses, MaxMisses);
             if (_misses >= CurrentLevel.maxMisses)
             {
-                EndRound(false);
+                EndRound(RoundEndReason.TooManyMisses);
+            }
+        }
+
+        private void HandleCustomerLeftWithoutCake(CustomerInfo customer, bool resetCombo, bool costsLife)
+        {
+            if (!IsRunning)
+            {
+                return;
+            }
+
+            _customersWithoutCake++;
+            if (costsLife)
+            {
+                _missesWithoutCake++;
+                LoseLife();
+            }
+            else if (resetCombo)
+            {
+                CurrentStreak = 0;
+            }
+        }
+
+        private void HandleSalonSoldOut()
+        {
+            if (IsRunning)
+            {
+                EndRound(RoundEndReason.SoldOut);
             }
         }
 
@@ -200,7 +243,7 @@ namespace CutiePie.Core
             }
         }
 
-        private void EndRound(bool completed)
+        private void EndRound(RoundEndReason reason)
         {
             IsRunning = false;
 
@@ -215,8 +258,10 @@ namespace CutiePie.Core
                 comboBonusEarned = _comboBonusTotal,
                 highestCombo = _highestStreak,
                 stars = CalculateStars(CurrentLevel, goldEarned),
-                misses = _misses,
-                completed = completed,
+                misses = _misses - _missesWithoutCake,
+                customersWithoutCake = _customersWithoutCake,
+                completed = reason != RoundEndReason.TooManyMisses,
+                endReason = reason,
                 levelId = CurrentLevel.id
             };
 

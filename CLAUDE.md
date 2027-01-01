@@ -43,7 +43,7 @@ Dil: Türkçe ve İngilizce, ayarlardan seçilir.
   (GameManager, EconomyManager, SaveSystem, AudioManager).
 - Salon ile Mutfak doğrudan konuşmaz; ortak stok StockManager üzerinden yönetilir.
 - Kayıt: JSON, yerel. Gerçek zamanlı süreler başlangıç zaman damgasıyla hesaplanır; cihaz saati geri alınırsa
-  süre ilerlemez, ileri alınırsa en fazla bir parti hazır olur.
+  süre yalnızca oyun açıkken ilerler, ileri alınırsa en fazla bir parti hazır olur.
 - Reklamlar `IAdsService` arayüzü arkasındadır. Geliştirmede `FakeAdsService`, yayında `AdMobAdsService`.
   Aile politikası: çocuklara ve yaşı bilinmeyenlere yalnızca çocuk uyumlu, kişiselleştirilmemiş reklam;
   açılışta tarafsız yaş sorusu (doğum yılı).

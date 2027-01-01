@@ -104,6 +104,28 @@ namespace CutiePie.Salon
         public int GetWaitingCustomerLimit(float roundProgress) =>
             busyFinalFraction > 0f && roundProgress >= 1f - busyFinalFraction ? busyWaitingCustomerLimit : waitingCustomerLimit;
 
+        [Header("Pasta isteği ve biten pastalar")]
+        [Tooltip("Müşterinin, serbest dilimi olan bir pastayı isteme ağırlığı. Pastanın serbest dilimi: stok − başka müşterilere ayrılan.")]
+        [Min(0f)] public float stockedCakeWeight = 3f;
+
+        [Tooltip("Müşterinin, biten (ya da son dilimleri ayrılmış) bir pastayı isteme ağırlığı. 0 ise başka pasta varken istenmez.")]
+        [Min(0f)] public float soldOutCakeWeight = 1f;
+
+        [Tooltip("İstediği pasta kalmayan müşterinin gitmeden önce üzgün bekleme süresi (saniye).")]
+        [Min(0f)] public float noCakeWaitSeconds = 8f;
+
+        [Tooltip("Açıksa pastası olmadığı için giden müşteri komboyu sıfırlar.")]
+        public bool noCakeResetsCombo = true;
+
+        [Tooltip("Açıksa pastası olmadığı için giden müşteri bir can götürür (kombo da sıfırlanır).")]
+        public bool noCakeCostsLife;
+
+        [Tooltip("Bütün pastalar bitip içeride karşılanabilecek sipariş kalmayınca round'un kapanmasına kadar geçen süre (saniye).")]
+        [Min(0f)] public float soldOutCloseDelaySeconds = 2f;
+
+        /// <summary>Pastanın istenme ağırlığı; hasFreeSlice: başka müşteriye ayrılmamış dilimi var mı.</summary>
+        public float GetCakeWeight(bool hasFreeSlice) => hasFreeSlice ? stockedCakeWeight : soldOutCakeWeight;
+
         [Header("Ek masa kazancı")]
         [Tooltip("Başlangıçtakilerin üstüne açılan her masanın satış ödemesine eklediği yüzde (10 = her ek masa +%10, toplanarak artar). " +
                  "Bahşiş ve özel sipariş artmaz. Ek Masa kartının açıklaması da bu değeri gösterir.")]
