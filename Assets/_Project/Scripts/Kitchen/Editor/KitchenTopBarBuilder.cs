@@ -96,6 +96,8 @@ namespace CutiePie.Kitchen.Editor
             }
 
             BuildTopBar(ctx, style, topBar, back, orders);
+            CizimUiKit.AddPressFeedback(back);
+            CizimUiKit.AddPressFeedback(orders);
             FitCabinet(ctx, style, cabinet);
 
             EditorSceneManager.MarkSceneDirty(scene);

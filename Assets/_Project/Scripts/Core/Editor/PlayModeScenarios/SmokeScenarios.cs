@@ -1262,6 +1262,9 @@ namespace CutiePie.Core.Editor.PlayModeScenarios
                 Time.timeScale = 1f;
                 yield return SmokeTestContext.Until(() => sad.State == CustomerState.WaitingWithoutCake, "Pastası biten müşteri üzülmedi.");
                 Assert.AreEqual(CustomerState.Seated, other.State, "Pastası olan müşteri etkilendi.");
+                var look = (CustomerLook)Field(sad, "look").GetValue(sad);
+                Assert.IsNotNull(look.sad, "Üzgün oturan çizim atanmamış.");
+                Assert.AreEqual(look.sad, sad.Body.sprite, "Üzgün müşteride üzgün çizim yok.");
                 Assert.IsNull(ticket.CurrentCustomer, "Üzgün müşterinin fişi açık kaldı.");
                 Assert.IsFalse(SmokeTestContext.Ref<PatienceBar>(sad, "patienceBar").gameObject.activeInHierarchy);
                 Assert.AreEqual(1, WaitingCustomers().Count);
@@ -1430,10 +1433,14 @@ namespace CutiePie.Core.Editor.PlayModeScenarios
             Assert.AreEqual(2, result.customersWithoutCake);
             Assert.GreaterOrEqual(result.stars, 1);
             Assert.AreEqual(1, Game.Progress.CompletedRounds, "Yıldızlı kapanan round sayılmadı.");
-            Assert.IsTrue(SmokeTestContext.Find<RoundEndPanel>().gameObject.activeInHierarchy);
+            var panel = SmokeTestContext.Find<RoundEndPanel>();
+            Assert.IsTrue(panel.IsOpen);
+            Assert.AreEqual(Game.Localization.Get("round_end.title_sold_out"), PanelText(panel, "title"));
+            Assert.AreEqual(Game.Localization.Get("round_end.no_cake_many", 2), PanelText(panel, "noCakeText"));
+            Assert.IsFalse(SmokeTestContext.Ref<Button>(panel, "playAgainButton").gameObject.activeInHierarchy);
 
-            // Pastasızken Tekrar oyna: müşteri gelmez, mutfağa yönlendirilir.
-            SmokeTestContext.Click(SmokeTestContext.Find<RoundEndPanel>(), "playAgainButton");
+            // Pasta yokken round yine de başlatılırsa müşteri gelmez, mutfağa yönlendirilir.
+            round.StartRound();
             yield return Frames(3);
             Assert.IsTrue(SmokeTestContext.Find<NoStockPanel>().IsOpen);
             Assert.AreEqual(1, results.Count);
@@ -1844,7 +1851,7 @@ namespace CutiePie.Core.Editor.PlayModeScenarios
             }
         }
 
-        // Perdeye dokununca animasyon biter; önce rekor kırılan, sonra kırılmayan round.
+        // Perdeye dokununca animasyon biter (açılıştaki dokunuş kilidinden sonra); önce rekor kırılan, sonra kırılmayan round.
         private static IEnumerator SalonRoundEndTapSkipsReveal()
         {
             yield return OpenDoorSalon(3);
@@ -1868,7 +1875,11 @@ namespace CutiePie.Core.Editor.PlayModeScenarios
                 Assert.AreSame(dim.gameObject, hits[0].gameObject, "Kartın dışında en üstte perde olmalı.");
                 pointer.pointerCurrentRaycast = pointer.pointerPressRaycast = hits[0];
                 ExecuteEvents.ExecuteHierarchy(hits[0].gameObject, pointer, ExecuteEvents.pointerDownHandler);
+                Assert.IsTrue(IsRevealing(panel), "Açılıştaki dokunuş yok sayılmadı.");
 
+                yield return WaitReal(GuardDuration(panel) + 0.05f);
+                Assert.IsTrue(IsRevealing(panel));
+                ExecuteEvents.ExecuteHierarchy(hits[0].gameObject, pointer, ExecuteEvents.pointerDownHandler);
                 Assert.IsFalse(IsRevealing(panel), "Dokunuş animasyonu atlamadı.");
                 AssertRoundEndFinal(panel, results.Last());
 
@@ -2466,6 +2477,505 @@ namespace CutiePie.Core.Editor.PlayModeScenarios
 
             SmokeTestContext.Click(panel, "shopButton");
             yield return SmokeTestContext.WaitForScene("Shop");
+        }
+
+        // ------------------------------------------------------------------ Düğme efekti, round sonu kilidi ve pastalar bitti
+
+        // Gerçek girdi modülüne verilen sahte fare: düğmeye ekranın belli bir noktasından basılır.
+        private sealed class FakeMouse : BaseInput
+        {
+            private int frame = -1;
+            private bool was;
+            private bool down;
+            private bool up;
+
+            public Vector2 Position { get; set; }
+            public bool Held { get; set; }
+
+            public override bool mousePresent => true;
+            public override Vector2 mousePosition => Position;
+            public override Vector2 mouseScrollDelta => Vector2.zero;
+            public override bool touchSupported => false;
+            public override int touchCount => 0;
+
+            public override bool GetMouseButtonDown(int button)
+            {
+                Tick();
+                return button == 0 && down;
+            }
+
+            public override bool GetMouseButtonUp(int button)
+            {
+                Tick();
+                return button == 0 && up;
+            }
+
+            public override bool GetMouseButton(int button) => button == 0 && Held;
+            public override float GetAxisRaw(string axis) => 0f;
+            public override bool GetButtonDown(string button) => false;
+
+            private void Tick()
+            {
+                if (frame == Time.frameCount)
+                {
+                    return;
+                }
+
+                frame = Time.frameCount;
+                down = Held && !was;
+                up = !Held && was;
+                was = Held;
+            }
+        }
+
+        private static FakeMouse UseFakeMouse()
+        {
+            const int testFrameRate = 60; // kısa basış birkaç kareye yayılsın
+            int frameRate = Application.targetFrameRate;
+            if (frameRate != testFrameRate)
+            {
+                Application.targetFrameRate = testFrameRate;
+                _cleanup += () => Application.targetFrameRate = frameRate;
+            }
+
+            EventSystem system = EventSystem.current;
+            SetField(system, "m_HasFocus", true); // batchmode'da pencere odağı yoktur
+            var mouse = system.gameObject.AddComponent<FakeMouse>();
+            system.GetComponent<BaseInputModule>().inputOverride = mouse;
+            return mouse;
+        }
+
+        // Kutunun (0-1, 0-1) noktasının ekrandaki yeri.
+        private static Vector2 ScreenPoint(Component target, float x, float y)
+        {
+            var rect = (RectTransform)target.transform;
+            return RectTransformUtility.WorldToScreenPoint(null, rect.TransformPoint(Rect.NormalizedToPoint(rect.rect, new Vector2(x, y))));
+        }
+
+        private static IEnumerator PressAt(FakeMouse mouse, Vector2 position, float seconds)
+        {
+            mouse.Position = position;
+            yield return null;
+            mouse.Held = true;
+            yield return WaitReal(seconds);
+            mouse.Held = false;
+            yield return Frames(2);
+        }
+
+        // Dört kenara kısa basışın hepsi tıklama sayılır; efekt bitince düğme tam boyuna ve yerine döner.
+        private static IEnumerator AssertEdgePresses(FakeMouse mouse, Button button)
+        {
+            Button.ButtonClickedEvent original = button.onClick;
+            int clicks = 0;
+            button.onClick = new Button.ButtonClickedEvent();
+            button.onClick.AddListener(() => clicks++);
+            Rect before = WorldRect(button.transform);
+            int presses = 0;
+            foreach (Vector2 edge in new[] { new Vector2(0.02f, 0.5f), new Vector2(0.98f, 0.5f), new Vector2(0.5f, 0.03f), new Vector2(0.5f, 0.97f) })
+            {
+                Vector2 point = ScreenPoint(button, edge.x, edge.y);
+                yield return PressAt(mouse, point, 0.06f);
+                presses++;
+                Assert.AreEqual(presses, clicks, $"{button.name}: {edge} kenarına basış tıklama sayılmadı.");
+                yield return WaitReal(0.25f);
+            }
+
+            button.onClick = original;
+            Assert.AreEqual(Vector3.one, button.transform.localScale, button.name);
+            Assert.AreEqual(before, WorldRect(button.transform), button.name);
+        }
+
+        private static IEnumerator ButtonEdgePressesClick()
+        {
+            yield return SmokeTestContext.Boot();
+            FakeMouse mouse = UseFakeMouse();
+            var shop = SmokeTestContext.Find<ShopScreen>();
+            List<Button> shopButtons = SceneButtons(shop);
+            Assert.AreEqual(7, shopButtons.Count);
+            var dialog = SmokeTestContext.Ref<GameObject>(shop, "quitDialog");
+            foreach (bool dialogOpen in new[] { false, true })
+            {
+                dialog.SetActive(dialogOpen);
+                yield return Frames(2);
+                foreach (Button button in shopButtons.Where(b => b.transform.IsChildOf(dialog.transform) == dialogOpen))
+                {
+                    yield return AssertEdgePresses(mouse, button);
+                }
+            }
+
+            yield return SmokeTestContext.Shutdown();
+            yield return OpenKitchen();
+            mouse = UseFakeMouse();
+            List<Button> kitchenButtons = SceneButtons(TopBar.transform);
+            Assert.AreEqual(2, kitchenButtons.Count);
+            foreach (Button button in kitchenButtons)
+            {
+                yield return AssertEdgePresses(mouse, button);
+            }
+        }
+
+        // Sahnenin kendi düğmeleri (prefab panellerinkiler hariç); hepsinde efekt olmalı.
+        private static List<Button> SceneButtons(Component root)
+        {
+            List<Button> buttons = root.GetComponentsInChildren<Button>(true)
+                .Where(b => b.GetComponentInParent<UpgradesPanel>(true) == null && b.GetComponentInParent<SettingsPanel>(true) == null &&
+                            b.GetComponentInParent<ScreenTutorial>(true) == null)
+                .ToList();
+            foreach (Button button in buttons)
+            {
+                Assert.IsNotNull(button.GetComponent<ButtonPressFeedback>(), button.name + ": basma efekti yok.");
+            }
+
+            return buttons;
+        }
+
+        // Rehberde "Geç"in ve görünmez "dokun, geç" alanının kenarları çalışır; "Geç"e basınca aşçı ve balon oynamaz.
+        private static IEnumerator TutorialSkipPressKeepsGuideStill()
+        {
+            yield return OpenSalonTutorial(5);
+            FakeMouse mouse = UseFakeMouse();
+            yield return WaitReal(0.8f); // balonun açılış animasyonu
+            TutorialOverlay overlay = Tutorial.Overlay;
+            var skip = SmokeTestContext.Ref<Button>(overlay, "skipButton");
+            yield return AssertEdgePresses(mouse, skip);
+
+            Button.ButtonClickedEvent original = skip.onClick;
+            skip.onClick = new Button.ButtonClickedEvent();
+            var guide = SmokeTestContext.Ref<RectTransform>(overlay, "guide");
+            Vector2 home = guide.anchoredPosition;
+            mouse.Position = ScreenPoint(skip, 0.5f, 0.5f);
+            yield return null;
+            mouse.Held = true;
+            float smallest = 1f;
+            for (float end = Time.realtimeSinceStartup + 0.15f; Time.realtimeSinceStartup < end;)
+            {
+                yield return null;
+                smallest = Mathf.Min(smallest, skip.transform.localScale.x);
+                Assert.AreEqual(home, guide.anchoredPosition, "Geç basılıyken balon oynadı.");
+            }
+
+            Assert.Less(smallest, 1f, "Geç basılınca küçülmedi.");
+            mouse.Held = false;
+            for (float end = Time.realtimeSinceStartup + 0.3f; Time.realtimeSinceStartup < end;)
+            {
+                yield return null;
+                Assert.AreEqual(home, guide.anchoredPosition, "Geç bırakılınca balon oynadı.");
+            }
+
+            skip.onClick = original;
+
+            // TapArea yalnızca eylem beklemeyen balonda açıktır (son adım).
+            mouse.enabled = false;
+            Customer customer = SeatedCustomers().Single();
+            yield return PrepareOrder(customer);
+            yield return DragTo(Counter.CurrentTray.transform.position, customer.Table.SnapPoint);
+            yield return UntilStep(DoneKey);
+            mouse.enabled = true;
+            yield return WaitReal(0.5f);
+            yield return AssertEdgePresses(mouse, SmokeTestContext.Ref<Button>(overlay, "tapArea"));
+        }
+
+        // Çok hızlı basışlar ve basılıyken kapanma düğmeyi küçük bırakmaz.
+        private static IEnumerator ButtonScaleReturnsToOne()
+        {
+            yield return OpenDoorSalon(3);
+            FakeMouse mouse = UseFakeMouse();
+            var hud = SmokeTestContext.Find<SalonHud>();
+            SmokeTestContext.Click(hud, "pauseButton"); // zaman dururken de çalışır
+            yield return Frames(2);
+            var resume = SmokeTestContext.Ref<Button>(hud, "resumeButton");
+            Button.ButtonClickedEvent original = resume.onClick;
+            int clicks = 0;
+            resume.onClick = new Button.ButtonClickedEvent();
+            resume.onClick.AddListener(() => clicks++);
+            mouse.Position = ScreenPoint(resume, 0.5f, 0.5f);
+            yield return null;
+            const int presses = 20;
+            for (int i = 0; i < presses; i++)
+            {
+                mouse.Held = true;
+                yield return Frames(1 + i % 4);
+                mouse.Held = false;
+                yield return Frames(1 + i % 3);
+            }
+
+            yield return WaitReal(0.3f);
+            Assert.AreEqual(presses, clicks);
+            Assert.AreEqual(Vector3.one, resume.transform.localScale);
+
+            resume.onClick = original;
+            mouse.Held = true;
+            yield return WaitReal(0.1f);
+            Assert.Less(resume.transform.localScale.x, 1f);
+            Assert.IsTrue(Back());
+            mouse.Held = false;
+            yield return Frames(2);
+            Assert.IsFalse(resume.gameObject.activeInHierarchy);
+            Assert.AreEqual(Vector3.one, resume.transform.localScale, "Basılıyken kapanan düğme küçük kaldı.");
+        }
+
+        // Adet: 3 yıldız ya da rekor 60, ikisi birden 90, hiçbiri 0. Konfeti düğmelerin dokunuşunu kesmez; "Tekrar oyna"dan
+        // sonra parça kalmaz, tekrarlanan patlamalarda yeni nesne üretilmez.
+        private static IEnumerator SalonRoundEndConfetti()
+        {
+            yield return OpenDoorSalon(3);
+            List<RoundResult> results = ListenRoundEnded();
+            yield return EndRoundWith(1, results);
+            var panel = SmokeTestContext.Find<RoundEndPanel>();
+            var confetti = SmokeTestContext.Ref<ConfettiBurst>(panel, "confetti");
+            UIFeedbackSettings feedback = confetti.Settings;
+            foreach ((int stars, bool record, int expected) in new[]
+                     {
+                         (2, false, 0), (3, false, feedback.confettiCount), (1, true, feedback.confettiCount),
+                         (3, true, feedback.confettiBigCount)
+                     })
+            {
+                GameEvents.RaiseRoundEnded(new RoundResult
+                {
+                    goldEarned = 300, stars = stars, completed = true, hadPreviousRecord = true, previousBestScore = 200,
+                    previousBestStars = 3, isNewBestScore = record
+                });
+                Assert.AreEqual(0, confetti.ActiveCount, "Konfeti yıldızlardan önce patladı.");
+                yield return WaitReal(GuardDuration(panel) + 0.05f);
+                panel.FinishReveal();
+                Assert.AreEqual(expected, confetti.ActiveCount, $"{stars} yıldız, rekor {record}");
+            }
+
+            yield return null;
+            foreach (string field in new[] { "playAgainButton", "shopButton", "upgradesButton" })
+            {
+                var button = SmokeTestContext.Ref<Button>(panel, field);
+                Assert.AreEqual(button.gameObject, ClickTargetAt(ScreenPoint(button, 0.5f, 0.5f)), field + " konfetinin altında kaldı.");
+            }
+
+            int pieces = confetti.transform.childCount;
+            for (int i = 0; i < 3; i++)
+            {
+                yield return ReplayRound(panel);
+                Assert.AreEqual(0, confetti.ActiveCount, "Tekrar oyna'dan sonra konfeti kaldı.");
+                yield return EndRoundWith(40 + 20 * i, results);
+                yield return null;
+                panel.FinishReveal();
+                Assert.Greater(confetti.ActiveCount, 0);
+            }
+
+            Assert.AreEqual(pieces, confetti.transform.childCount, "Konfeti parçaları birikti.");
+        }
+
+        private static GameObject ClickTargetAt(Vector2 position)
+        {
+            var hits = new List<RaycastResult>();
+            EventSystem.current.RaycastAll(new PointerEventData(EventSystem.current) { position = position }, hits);
+            return hits.Count > 0 ? ExecuteEvents.GetEventHandler<IPointerClickHandler>(hits[0].gameObject) : null;
+        }
+
+        // Açılışın ilk anında düğmelere basış yok sayılır (parmak kilitten sonra kalksa da), düğmeler soluk ya da küçük
+        // görünmez; kilit bitince ilk basış çalışır.
+        private static IEnumerator SalonRoundEndButtonsIgnoreEarlyTaps()
+        {
+            yield return OpenDoorSalon(3);
+            FakeMouse mouse = UseFakeMouse();
+            List<RoundResult> results = ListenRoundEnded();
+            var round = SmokeTestContext.Find<RoundManager>();
+            var panel = SmokeTestContext.Find<RoundEndPanel>();
+            var play = SmokeTestContext.Ref<Button>(panel, "playAgainButton");
+            float guard = GuardDuration(panel);
+            foreach (float hold in new[] { 0.05f, guard + 0.1f })
+            {
+                yield return EndRoundWith(11, results);
+                mouse.Position = ScreenPoint(play, 0.5f, 0.5f);
+                yield return null;
+                mouse.Held = true;
+                for (float end = Time.realtimeSinceStartup + hold; Time.realtimeSinceStartup < end;)
+                {
+                    yield return null;
+                    Assert.AreEqual(Vector3.one, play.transform.localScale, "Kilitli düğme küçüldü.");
+                    Assert.IsTrue(play.IsInteractable(), "Kilitli düğme pasif (soluk) göründü.");
+                    Assert.AreEqual(1f, play.GetComponent<CanvasRenderer>().GetColor().a);
+                }
+
+                mouse.Held = false;
+                yield return Frames(3);
+                Assert.IsTrue(panel.IsOpen && !round.IsRunning, "Erken basış round başlattı.");
+                Assert.IsTrue(IsRevealing(panel), "Erken basış animasyonu atladı.");
+
+                yield return WaitReal(guard);
+                yield return PressAt(mouse, ScreenPoint(play, 0.5f, 0.5f), 0.05f);
+                Assert.IsTrue(!panel.IsOpen && round.IsRunning, "Kilitten sonra Tekrar oyna çalışmadı.");
+                HoldSpawns();
+            }
+        }
+
+        // Üç bitiş nedeninin başlığı ve "n müşteri pasta bulamadı" satırı, iki dilde.
+        private static IEnumerator SalonRoundEndReasonTexts()
+        {
+            yield return OpenDoorSalon(3);
+            List<RoundResult> results = ListenRoundEnded();
+            yield return EndRoundWith(1, results);
+            var panel = SmokeTestContext.Find<RoundEndPanel>();
+            var earlyRow = SmokeTestContext.Ref<GameObject>(panel, "earlyEndRow");
+            var noCakeRow = SmokeTestContext.Ref<GameObject>(panel, "noCakeRow");
+            string language = Game.Localization.CurrentLanguage;
+            foreach (string code in new[] { "tr", "en" })
+            {
+                Game.Localization.SetLanguage(code);
+                bool tr = code == "tr";
+                foreach ((RoundEndReason reason, int noCake, string title, string line) in new[]
+                         {
+                             (RoundEndReason.TimeUp, 0, tr ? "Süre doldu!" : "Time's up!", null),
+                             (RoundEndReason.TimeUp, 1, tr ? "Süre doldu!" : "Time's up!",
+                                 tr ? "1 müşteri pasta bulamadı" : "1 customer couldn't get cake"),
+                             (RoundEndReason.TooManyMisses, 0, tr ? "Round erken bitti!" : "Round ended early!", null),
+                             (RoundEndReason.TooManyMisses, 3, tr ? "Round erken bitti!" : "Round ended early!",
+                                 tr ? "3 müşteri pasta bulamadı" : "3 customers couldn't get cake"),
+                             (RoundEndReason.SoldOut, 3, tr ? "Pastalar bitti!" : "Sold out!",
+                                 tr ? "3 müşteri pasta bulamadı" : "3 customers couldn't get cake")
+                         })
+                {
+                    bool missed = reason == RoundEndReason.TooManyMisses;
+                    bool soldOut = reason == RoundEndReason.SoldOut;
+                    foreach (ProductData cake in MenuCakes())
+                    {
+                        SetStock(cake.id, soldOut ? 0 : 10);
+                    }
+
+                    GameEvents.RaiseRoundEnded(new RoundResult
+                    {
+                        goldEarned = 420, tipsEarned = 60, highestCombo = 5, stars = missed ? 1 : 3, completed = !missed,
+                        endReason = reason, misses = missed ? 3 : 0, customersWithoutCake = noCake, hadPreviousRecord = true,
+                        previousBestScore = soldOut ? 300 : 500, previousBestStars = 3, isNewBestScore = soldOut
+                    });
+                    yield return null;
+                    string where = $"{code} {reason} {noCake}";
+                    Assert.AreEqual(title, PanelText(panel, "title"), where);
+                    Assert.AreEqual(missed, earlyRow.activeSelf, where);
+                    Assert.AreEqual(line != null, noCakeRow.activeSelf, where);
+                    if (line != null)
+                    {
+                        Assert.AreEqual(line, PanelText(panel, "noCakeText"), where);
+                    }
+
+                    if (missed && line != null)
+                    {
+                        TMP_Text early = SmokeTestContext.Ref<LocalizedText>(panel, "earlyEndText").GetComponent<TMP_Text>();
+                        TMP_Text missing = SmokeTestContext.Ref<LocalizedText>(panel, "noCakeText").GetComponent<TMP_Text>();
+                        TMP_Text heading = SmokeTestContext.Ref<LocalizedText>(panel, "title").GetComponent<TMP_Text>();
+                        foreach ((TMP_Text upper, TMP_Text lower) in new[] { (heading, early), (early, missing) })
+                        {
+                            upper.ForceMeshUpdate();
+                            lower.ForceMeshUpdate();
+                            Assert.Greater(upper.transform.TransformPoint(upper.textBounds.min).y,
+                                lower.transform.TransformPoint(lower.textBounds.max).y, $"{where}: {upper.name} ile {lower.name} üst üste.");
+                        }
+                    }
+
+                    panel.FinishReveal();
+                    Assert.AreEqual(missed ? 1 : 3, FilledStars(panel), where);
+                    Assert.AreEqual("420", GoldText(panel), where);
+                    Assert.AreEqual(missed, !SmokeTestContext.Ref<ConfettiBurst>(panel, "confetti").IsPlaying, where);
+                    if (noCake != 1 && !(missed && line == null))
+                    {
+                        yield return WaitReal(0.45f); // konfeti açılsın, rozet otursun
+                        yield return SmokeScreenshots.Capture($"{reason}_{code}");
+                    }
+                }
+            }
+
+            Game.Localization.SetLanguage(language);
+        }
+
+        // Hiç pasta yokken tek mutfak düğmesi: fırın boşsa "Önce pasta yap", pişen ya da hazır pasta varsa "Mutfağa git".
+        private static IEnumerator SalonRoundEndOutOfCakeGoesToKitchen()
+        {
+            yield return OpenDoorSalon(3);
+            typeof(GameManager).GetProperty(nameof(GameManager.Ads)).SetValue(Game, new FakeAdsService(Game, 0.2f));
+            List<RoundResult> results = ListenRoundEnded();
+            yield return EndRoundWith(1, results);
+            var panel = SmokeTestContext.Find<RoundEndPanel>();
+            var kitchen = SmokeTestContext.Ref<Button>(panel, "kitchenButton");
+            var play = SmokeTestContext.Ref<Button>(panel, "playAgainButton");
+            var ad = SmokeTestContext.Ref<Button>(panel, "adButton");
+            var lowStock = SmokeTestContext.Ref<GameObject>(panel, "lowStockRow");
+            var shopRect = (RectTransform)SmokeTestContext.Ref<Button>(panel, "shopButton").transform;
+            var upgradesRect = (RectTransform)SmokeTestContext.Ref<Button>(panel, "upgradesButton").transform;
+            ProductData[] cakes = MenuCakes();
+            TMP_Text label = kitchen.GetComponentInChildren<TMP_Text>(true);
+
+            // Bir pasta azalmış ama bitmemiş: bugünkü gibi iki düğme ve uyarı satırı.
+            SetStock(cakes[0].id, 0);
+            SetStock(cakes[1].id, 10);
+            yield return ShowRoundEnd(0);
+            Assert.IsTrue(kitchen.gameObject.activeSelf && play.gameObject.activeSelf && lowStock.activeSelf);
+            Assert.AreEqual(Game.Localization.Get("round_end.go_kitchen"), label.text);
+
+            SetStock(cakes[1].id, 0);
+            foreach (int gold in new[] { 0, 200 })
+            {
+                yield return ShowRoundEnd(gold);
+                Assert.IsTrue(kitchen.gameObject.activeSelf);
+                Assert.IsFalse(play.gameObject.activeSelf, "Pasta yokken Tekrar oyna görünüyor.");
+                Assert.IsFalse(lowStock.activeSelf);
+                Assert.AreEqual(gold > 0, ad.gameObject.activeSelf);
+                Assert.AreEqual(Game.Localization.Get("round_end.bake_first"), label.text);
+
+                // Üst satır alttaki iki düğmenin ortasına göre dengeli: tek düğme ortada, iki düğme alttakilerin üstünde.
+                var kitchenRect = (RectTransform)kitchen.transform;
+                float center = (shopRect.anchoredPosition.x + upgradesRect.anchoredPosition.x) * 0.5f;
+                if (gold > 0)
+                {
+                    Assert.AreEqual(shopRect.anchoredPosition.x, kitchenRect.anchoredPosition.x, 0.5f);
+                    Assert.AreEqual(upgradesRect.anchoredPosition.x, ((RectTransform)ad.transform).anchoredPosition.x, 0.5f);
+                }
+                else
+                {
+                    Assert.AreEqual(center, kitchenRect.anchoredPosition.x, 0.5f);
+                }
+
+                label.ForceMeshUpdate();
+                Assert.Less(label.textBounds.size.x, kitchenRect.rect.width, "Yazı düğmeye sığmıyor.");
+            }
+
+            RecipeData recipe = SmokeTestContext.Recipe(0);
+            Assert.IsTrue(Game.Ovens.StartBake(0, recipe.id));
+            yield return ShowRoundEnd(0);
+            Assert.AreEqual(Game.Localization.Get("round_end.go_kitchen"), label.text, "Fırında pasta pişerken yanlış yazı.");
+            Assert.IsFalse(play.gameObject.activeSelf);
+            yield return FinishBaking(recipe);
+            yield return ShowRoundEnd(0);
+            Assert.AreEqual(Game.Localization.Get("round_end.go_kitchen"), label.text, "Fırında hazır pasta varken yanlış yazı.");
+            panel.FinishReveal();
+            yield return SmokeScreenshots.Capture("Firinda_pasta_var");
+
+            SmokeTestContext.Click(panel, "kitchenButton");
+            yield return SmokeTestContext.WaitForScene("Kitchen");
+        }
+
+        private static IEnumerator ShowRoundEnd(int gold)
+        {
+            GameEvents.RaiseRoundEnded(new RoundResult { goldEarned = gold, stars = 1, completed = true });
+            yield return null;
+        }
+
+        private static ProductData[] MenuCakes() =>
+            SaveSystem.Instance.CurrentLevel.menu.Where(p => p.category == ProductCategory.Cake).ToArray();
+
+        private static string PanelText(RoundEndPanel panel, string field) =>
+            SmokeTestContext.Ref<LocalizedText>(panel, field).GetComponent<TMP_Text>().text;
+
+        private static float GuardDuration(RoundEndPanel panel) =>
+            SmokeTestContext.Ref<RoundEndSettings>(panel, "settings").revealSkipGuardDuration;
+
+        // Üzgün çizimi olmayan karakterde sabırsız yüz kullanılır.
+        private static IEnumerator SalonSadArtFallsBackToImpatient()
+        {
+            yield return OpenDoorSalon(3);
+            yield return SmokeTestContext.Until(() => SeatedCustomers().Any(), "Müşteri oturmadı.");
+            Customer customer = SeatedCustomers().First();
+            var look = (CustomerLook)Field(customer, "look").GetValue(customer);
+            SetField(customer, "look", new CustomerLook { normal = look.normal, impatient = look.impatient });
+            customer.LoseCake();
+            Assert.AreEqual(CustomerState.WaitingWithoutCake, customer.State);
+            Assert.AreEqual(look.impatient, customer.Body.sprite);
         }
 
         // ------------------------------------------------------------------ Yardımcılar

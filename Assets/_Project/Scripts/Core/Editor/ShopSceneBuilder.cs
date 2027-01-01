@@ -155,6 +155,13 @@ namespace CutiePie.Core.Editor
             BuildQuitDialog(ctx, canvas, serializedScreen);
             BindBackPanels(serializedScreen);
 
+            var quitYes = (Button)serializedScreen.FindProperty("quitYesButton").objectReferenceValue;
+            var quitNo = (Button)serializedScreen.FindProperty("quitNoButton").objectReferenceValue;
+            foreach (Button button in new[] { showcase, cashier, kitchen, upgrades, settings, quitYes, quitNo })
+            {
+                CizimUiKit.AddPressFeedback(button);
+            }
+
             // Arkadan öne sıra.
             string[] order =
             {

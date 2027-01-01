@@ -68,6 +68,14 @@ namespace CutiePie.UI.Editor
         private static readonly Vector2 LowStockRowSize = new Vector2(1000f, 60f);
         private const float LowStockFontSize = 36f;
         private const float ScreenMargin = 16f;
+
+        // Pastasız giden müşteri satırı (erken bitiş satırıyla aynı yerde, sakin renkte) ve kartın dokunuş kilidi.
+        private const string EndInfoMenuPath = "Cutie Pie/UI/Round Sonu Pasta Bilgisini Kur";
+        private const string KeyNoCakeMany = "round_end.no_cake_many";
+        private const float StackedEarlyEndY = 32f;
+        private const float StackedNoCakeY = -20f;
+        private const float StackedTitleShift = 30f;
+
         private static float LowStockY =>
             (StatRowY[StatRowY.Length - 1] - StatRowSize.y * 0.5f + ButtonRowY[0] + PrimaryButtonSize.y * 0.5f) * 0.5f;
 
@@ -187,6 +195,7 @@ namespace CutiePie.UI.Editor
                 // Baştan kurulumda da stok uyarısı parçaları eklenir (yerinde güncelleme menüsüyle aynı kod).
                 EnsureLowStockParts(root, settings, rounded);
                 EnsureRecordParts(root, settings, rounded, star);
+                EnsureEndInfoParts(root, settings);
                 FeedbackUIBuilder.EnsureRoundEndConfetti(root);
 
                 // Prefab içerik kapalı kaydedilir; panel Awake'te de kendini gizler.
@@ -257,6 +266,51 @@ namespace CutiePie.UI.Editor
             UIBuilderKit.EnsureReference(so, "cardInner", inner, ref changed);
             UIBuilderKit.EnsureFloat(so, "lowStockExtraHeight", LowStockExtraHeight, ref changed);
             UIBuilderKit.EnsureFloat(so, "screenMargin", ScreenMargin, ref changed);
+            so.ApplyModifiedPropertiesWithoutUndo();
+            return changed;
+        }
+
+        // ------------------------------------------------------------------ Pasta bilgisi ve dokunuş kilidi (yerinde)
+
+        /// <summary>
+        /// Var olan RoundEndPanel prefab'ını baştan kurmadan "n müşteri pasta bulamadı" satırını ve kartın dokunuş kilidini
+        /// (CanvasGroup) ekler/eşitler. Mevcut nesneler değişmez; değişiklik yoksa prefab kaydedilmez.
+        /// </summary>
+        [MenuItem(EndInfoMenuPath)]
+        private static void BuildEndInfoInPlace()
+        {
+            RoundEndSettings settings = UIBuilderKit.GetOrCreateSettings();
+            UIBuilderKit.UpdatePrefabInPlace(PrefabPath, "RoundEndPanel", root => EnsureEndInfoParts(root, settings));
+        }
+
+        private static bool EnsureEndInfoParts(GameObject root, RoundEndSettings settings)
+        {
+            RoundEndPanel panel = root.GetComponent<RoundEndPanel>();
+            Transform content = UIBuilderKit.FindChild(root.transform, "Content");
+            Transform card = content != null ? UIBuilderKit.FindChild(content, "Card") : null;
+            Transform inner = card != null ? UIBuilderKit.FindChild(card, "Inner") : null;
+            if (panel == null || inner == null)
+            {
+                Debug.LogError("[RoundEndUIBuilder] RoundEndPanel / Content / Card / Inner bulunamadı; pasta bilgisi eklenmedi.", root);
+                return false;
+            }
+
+            bool changed = false;
+            RectTransform row = UIBuilderKit.EnsureRectChild(inner, "NoCakeRow", new Vector2(0f, EarlyEndY), EarlyEndSize, ref changed);
+
+            // Metnin yeri çalışma anında RoundEndPanel'de değişir (iki satır birlikteyken); prefab'da ortadadır.
+            TMP_Text text = UIBuilderKit.EnsureText(row, "Text", KeyNoCakeMany, Vector2.zero, EarlyEndSize, EarlyEndFontSize,
+                settings.textColor, TextAlignmentOptions.Center, ref changed);
+            UIBuilderKit.EnsureActive(row.gameObject, false, ref changed);
+            CanvasGroup cardInput = UIBuilderKit.EnsureComponent<CanvasGroup>(card.gameObject, ref changed);
+
+            var so = new SerializedObject(panel);
+            UIBuilderKit.EnsureReference(so, "noCakeRow", row.gameObject, ref changed);
+            UIBuilderKit.EnsureReference(so, "noCakeText", text.GetComponent<LocalizedText>(), ref changed);
+            UIBuilderKit.EnsureReference(so, "cardInput", cardInput, ref changed);
+            UIBuilderKit.EnsureFloat(so, "stackedEarlyEndY", StackedEarlyEndY, ref changed);
+            UIBuilderKit.EnsureFloat(so, "stackedNoCakeY", StackedNoCakeY, ref changed);
+            UIBuilderKit.EnsureFloat(so, "stackedTitleShift", StackedTitleShift, ref changed);
             so.ApplyModifiedPropertiesWithoutUndo();
             return changed;
         }

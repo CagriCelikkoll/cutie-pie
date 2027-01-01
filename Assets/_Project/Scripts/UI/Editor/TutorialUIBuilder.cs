@@ -89,6 +89,9 @@ namespace CutiePie.UI.Editor
         private static readonly Vector2 SkipAnchor = new Vector2(1f, 0f);
         private static readonly Vector2 SkipOffset = new Vector2(-28f, 24f);
         private static readonly Vector2 SkipSize = new Vector2(220f, 84f);
+
+        // Basma efekti düğmeyi ortasından küçültür; köşe pivotunda dokunma alanı kayardı.
+        private static readonly Vector2 SkipPivot = new Vector2(0.5f, 0.5f);
         private const float SkipFontSize = 38f;
 
         // Ayarlar kartında dil butonları ile Kapat arasındaki boşluk.
@@ -432,8 +435,9 @@ namespace CutiePie.UI.Editor
                     ui.closeButtonColor, rounded, ui).transform, ref changed);
             UIBuilderKit.SetIfDifferent(ref changed, tf.anchorMin, SkipAnchor, v => tf.anchorMin = v);
             UIBuilderKit.SetIfDifferent(ref changed, tf.anchorMax, SkipAnchor, v => tf.anchorMax = v);
-            UIBuilderKit.SetIfDifferent(ref changed, tf.pivot, SkipAnchor, v => tf.pivot = v);
-            UIBuilderKit.SetIfDifferent(ref changed, tf.anchoredPosition, SkipOffset, v => tf.anchoredPosition = v);
+            UIBuilderKit.SetIfDifferent(ref changed, tf.pivot, SkipPivot, v => tf.pivot = v);
+            Vector2 position = SkipOffset + Vector2.Scale(SkipPivot - SkipAnchor, SkipSize);
+            UIBuilderKit.SetIfDifferent(ref changed, tf.anchoredPosition, position, v => tf.anchoredPosition = v);
             UIBuilderKit.SetIfDifferent(ref changed, tf.sizeDelta, SkipSize, v => tf.sizeDelta = v);
             return tf.GetComponent<Button>();
         }

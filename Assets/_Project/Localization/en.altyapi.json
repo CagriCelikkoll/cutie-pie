@@ -53,6 +53,10 @@
     { "key": "kitchen.orders", "value": "Orders" },
     { "key": "kitchen.orders_badge", "value": "{0}" },
     { "key": "settings.privacy_policy", "value": "Privacy Policy" },
-    { "key": "salon.no_cake", "value": "All gone!" }
+    { "key": "salon.no_cake", "value": "All gone!" },
+    { "key": "round_end.title_sold_out", "value": "Sold out!" },
+    { "key": "round_end.no_cake_one", "value": "{0} customer couldn't get cake" },
+    { "key": "round_end.no_cake_many", "value": "{0} customers couldn't get cake" },
+    { "key": "round_end.bake_first", "value": "Bake cakes first" }
   ]
 }

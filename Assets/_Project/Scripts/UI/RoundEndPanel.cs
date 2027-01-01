@@ -5,6 +5,7 @@ using CutiePie.Ads;
 using CutiePie.Core;
 using CutiePie.Core.Data;
 using CutiePie.Core.Localization;
+using CutiePie.Kitchen;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -31,16 +32,24 @@ namespace CutiePie.UI
     /// "En iyi: {0}" satırı yıldızlardan sonra görünür. İlk oyunda ikisi de görünmez. Kartı uzatmaz.
     /// G43 konfeti: tüm yıldızlar dolduysa veya yeni rekor varsa (rozetle aynı kural) yıldızlar dolunca yıldız satırından
     /// konfeti patlar (ikisi birden: tek, daha büyük patlama); dokununca atlamada da patlar, panel kapanınca temizlenir.
+    /// Pastalar bittiği için kapanan round'da başlık "Pastalar bitti!" olur. Pastasız giden müşteri varsa başlığın altında yazar.
+    /// Hiç pasta kalmadıysa "Tekrar oyna" yerine mutfak butonu gelir: "Önce pasta yap"; fırında pişen ya da hazır pasta varsa
+    /// "Mutfağa git". Açılıştan sonraki ilk RoundEndSettings.revealSkipGuardDuration saniyede kart dokunuş almaz.
     /// </summary>
     public class RoundEndPanel : MonoBehaviour, IPointerDownHandler
     {
         // Sırayla sayan istatistik satırları (Toplam kazanç, Bahşiş, En yüksek kombo); toplam sayma süresi bunlara eşit bölünür.
         private const int CountUpRowCount = 3;
 
-        // Yerelleştirme anahtarları; metinler Localization/<dil>.oynanis.json'dadır.
+        // Yerelleştirme anahtarları; metinler Localization/<dil>.oynanis.json ve <dil>.altyapi.json'dadır.
         private const string KeyTitleCompleted = "round_end.title_completed";
         private const string KeyTitleEarly = "round_end.title_early";
+        private const string KeyTitleSoldOut = "round_end.title_sold_out";
         private const string KeyEarlyReason = "round_end.early_reason";
+        private const string KeyNoCakeOne = "round_end.no_cake_one";
+        private const string KeyNoCakeMany = "round_end.no_cake_many";
+        private const string KeyGoKitchen = "round_end.go_kitchen";
+        private const string KeyBakeFirst = "round_end.bake_first";
         private const string KeyComboValue = "round_end.combo_value";
         private const string KeyComboNone = "round_end.combo_none";
         private const string KeyWatchAd = "round_end.watch_ad";
@@ -67,6 +76,22 @@ namespace CutiePie.UI
         [SerializeField] private GameObject earlyEndRow;
 
         [SerializeField] private LocalizedText earlyEndText;
+
+        [Tooltip("Pastası kalmadığı için giden müşteri varsa görünen satır (kapalı durur).")]
+        [SerializeField] private GameObject noCakeRow;
+
+        [SerializeField] private LocalizedText noCakeText;
+
+        [Tooltip("Erken bitiş ve pastasız satırları birlikte görünürken metinlerin dikey yeri (yerleşim; builder yazar).")]
+        [SerializeField] private float stackedEarlyEndY;
+        [SerializeField] private float stackedNoCakeY;
+
+        [Tooltip("İki satır birlikte görünürken başlığın yukarı kayması (yerleşim; builder yazar).")]
+        [SerializeField] private float stackedTitleShift;
+
+        [Tooltip("Kartın dokunuş kilidi: açılışın ilk anında butonlar dokunuş almaz, görünümleri değişmez.")]
+        [SerializeField] private CanvasGroup cardInput;
+
         [SerializeField] private TMP_Text goldValue;
         [SerializeField] private TMP_Text tipsValue;
         [SerializeField] private LocalizedText comboValue;
@@ -168,6 +193,11 @@ namespace CutiePie.UI
         private readonly List<ProductData> lowStockProducts = new List<ProductData>();
         private bool lowStockShown;
 
+        // Menüdeki pastaların hepsi bitti: Tekrar oyna yerine mutfak butonu görünür.
+        private bool outOfCake;
+
+        private LocalizedText kitchenButtonLabel;
+
         // Rekor rozeti açık mı; zıplamanın başladığı gerçek zaman (yıldızlar dolmadan önce < 0, rozet görünmez).
         private bool recordShown;
         private float recordRevealTime = -1f;
@@ -222,6 +252,7 @@ namespace CutiePie.UI
             if (kitchenButton != null)
             {
                 kitchenRect = (RectTransform)kitchenButton.transform;
+                kitchenButtonLabel = kitchenButton.GetComponentInChildren<LocalizedText>(true);
             }
 
             CacheCardLayout();
@@ -265,6 +296,7 @@ namespace CutiePie.UI
             // Reklamın hazır olma durumu değişebilir (ör. önceki reklam bitti); buton görünümü güncel tutulur.
             if (IsOpen)
             {
+                UpdateInputGuard();
                 RefreshAdButton();
                 PulseKitchenButton();
                 AnimateRecordBadge();
@@ -299,12 +331,13 @@ namespace CutiePie.UI
             StopRoutines();
 
             content.SetActive(true);
+            UpdateInputGuard();
             if (upgradesPanel != null)
             {
                 upgradesPanel.Close();
             }
 
-            SetKey(title, result.completed ? KeyTitleCompleted : KeyTitleEarly);
+            SetKey(title, GetTitleKey());
             if (earlyEndRow != null)
             {
                 earlyEndRow.SetActive(!result.completed);
@@ -328,9 +361,11 @@ namespace CutiePie.UI
             adButton.gameObject.SetActive(hasAd);
 
             // Stok azsa kart uzar ve "Mutfağa git" üst satırın başına gelir; satır görünen butonlara göre dizilir
-            // (2x gizliyse Tekrar oyna eskisi gibi ortaya alınır).
-            ShowLowStock(FindLowStockProducts());
-            LayoutPrimaryRow(hasAd, lowStockShown);
+            // (2x gizliyse Tekrar oyna eskisi gibi ortaya alınır). Hiç pasta kalmadıysa Tekrar oyna'nın yerini mutfak butonu alır.
+            outOfCake = kitchenButton != null && IsOutOfCake();
+            ShowLowStock(!outOfCake && FindLowStockProducts());
+            LayoutPrimaryRow(hasAd);
+            ShowCustomersWithoutCake();
             ShowRecord();
             PrepareConfetti();
             SetKey(adButtonLabel, KeyWatchAd);
@@ -339,6 +374,61 @@ namespace CutiePie.UI
 
             revealing = true;
             revealRoutine = StartCoroutine(Reveal());
+        }
+
+        private string GetTitleKey()
+        {
+            if (!result.completed)
+            {
+                return KeyTitleEarly;
+            }
+
+            return result.endReason == RoundEndReason.SoldOut ? KeyTitleSoldOut : KeyTitleCompleted;
+        }
+
+        // Pastası kalmadığı için giden müşteri sayısı. Erken bitiş satırıyla birlikteyse ikisi alt alta sığar, başlık biraz yukarı
+        // kayar (başlığın yerini her açılışta önce ApplyCardLayout kurar).
+        private void ShowCustomersWithoutCake()
+        {
+            int count = result.customersWithoutCake;
+            bool shown = count > 0 && noCakeRow != null;
+            if (noCakeRow != null)
+            {
+                noCakeRow.SetActive(shown);
+            }
+
+            if (shown)
+            {
+                SetKey(noCakeText, count == 1 ? KeyNoCakeOne : KeyNoCakeMany, count);
+            }
+
+            bool stacked = shown && !result.completed;
+            SetTextY(earlyEndText, stacked ? stackedEarlyEndY : 0f);
+            SetTextY(noCakeText, stacked ? stackedNoCakeY : 0f);
+            if (stacked && cardLayoutCached && title != null)
+            {
+                ((RectTransform)title.transform).anchoredPosition += new Vector2(0f, stackedTitleShift);
+            }
+        }
+
+        private static void SetTextY(LocalizedText text, float y)
+        {
+            if (text != null)
+            {
+                ((RectTransform)text.transform).anchoredPosition = new Vector2(0f, y);
+            }
+        }
+
+        // Round biterken gelen dokunuş sonucu kapatmasın: açılışın ilk anında karttaki butonlar dokunuş almaz (arkadaki perde
+        // alır, OnPointerDown da yok sayar). Butonlar pasif yapılmaz, bu yüzden soluk görünmez.
+        private bool IsInputGuarded => settings != null && Time.unscaledTime - openedAt < settings.revealSkipGuardDuration;
+
+        private void UpdateInputGuard()
+        {
+            if (cardInput != null)
+            {
+                cardInput.blocksRaycasts = !IsInputGuarded;
+            }
         }
 
         private void HandleRoundStarted(LevelData level) => Hide();
@@ -453,10 +543,10 @@ namespace CutiePie.UI
 
         // Perdeye veya karta dokunuş (Button olmayan her yer) buraya kadar çıkar: animasyon atlanır. Panel açıldıktan sonraki
         // ilk revealSkipGuardDuration saniyedeki dokunuşlar yok sayılır (round biterken gelen dokunuş animasyonu geçmesin).
-        // Butonlar dokunuşu kendileri alır; onların işleyicileri FinishReveal'i ayrıca çağırır (kilitten etkilenmez).
+        // Butonlar dokunuşu kendileri alır; onların işleyicileri FinishReveal'i ayrıca çağırır (kilit sürerken kart dokunuş almaz).
         public void OnPointerDown(PointerEventData eventData)
         {
-            if (settings != null && Time.unscaledTime - openedAt < settings.revealSkipGuardDuration)
+            if (IsInputGuarded)
             {
                 return;
             }
@@ -650,7 +740,51 @@ namespace CutiePie.UI
             return lowStockProducts.Count > 0;
         }
 
+        // Round menüsündeki pastaların hepsi dolapta bitti mi? (Bu durumda yeni round başlamaz.)
+        private bool IsOutOfCake()
+        {
+            LevelData level = roundManager != null ? roundManager.CurrentLevel : null;
+            StockManager stock = GameManager.Instance != null ? GameManager.Instance.Stock : null;
+            if (level == null || level.menu == null || stock == null)
+            {
+                return false;
+            }
+
+            bool hasCakeOnMenu = false;
+            foreach (ProductData product in level.menu)
+            {
+                if (product == null || product.category != ProductCategory.Cake || string.IsNullOrEmpty(product.id))
+                {
+                    continue;
+                }
+
+                hasCakeOnMenu = true;
+                if (stock.Get(product.id) > 0)
+                {
+                    return false;
+                }
+            }
+
+            return hasCakeOnMenu;
+        }
+
+        // Fırında pişen ya da toplanmayı bekleyen pasta var mı?
+        private static bool HasCakeInOven()
+        {
+            IOvenService ovens = GameManager.Instance != null ? GameManager.Instance.Ovens : null;
+            for (int i = 0; ovens != null && i < ovens.Count; i++)
+            {
+                if (ovens.GetState(i) != OvenState.Empty)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         // Uyarı satırını ve "Mutfağa git"i açar/kapatır, kartı buna göre uzatır ya da prefab boyuna döndürür.
+        // Hiç pasta kalmadıysa satır çıkmaz; mutfak butonu Tekrar oyna'nın yerine geçer.
         private void ShowLowStock(bool lowStock)
         {
             lowStockShown = lowStock && kitchenButton != null && lowStockRow != null && cardLayoutCached;
@@ -662,7 +796,13 @@ namespace CutiePie.UI
 
             if (kitchenButton != null)
             {
-                kitchenButton.gameObject.SetActive(lowStockShown);
+                kitchenButton.gameObject.SetActive(lowStockShown || outOfCake);
+                SetKey(kitchenButtonLabel, outOfCake && !HasCakeInOven() ? KeyBakeFirst : KeyGoKitchen);
+            }
+
+            if (playAgainButton != null)
+            {
+                playAgainButton.gameObject.SetActive(!outOfCake);
             }
 
             ResetKitchenPulse();
@@ -755,9 +895,9 @@ namespace CutiePie.UI
             return height > limit && height > 0f ? limit / height : 1f;
         }
 
-        // Üst satır: [Mutfağa git?] [Tekrar oyna] [2x?]. Satırın genişliği ve aralık prefab'daki Tekrar oyna (sol) ve 2x (sağ)
+        // Üst satır: [Mutfağa git?] [Tekrar oyna?] [2x?]. Satırın genişliği ve aralık prefab'daki Tekrar oyna (sol) ve 2x (sağ)
         // yerlerinden gelir; tek buton ortada ve prefab genişliğinde, iki buton prefab'daki yerlerinde, üç buton daralarak sığar.
-        private void LayoutPrimaryRow(bool hasAd, bool lowStock)
+        private void LayoutPrimaryRow(bool hasAd)
         {
             if (playAgainRect == null)
             {
@@ -765,12 +905,16 @@ namespace CutiePie.UI
             }
 
             primaryRow.Clear();
-            if (lowStock && kitchenRect != null)
+            if ((lowStockShown || outOfCake) && kitchenRect != null)
             {
                 primaryRow.Add(kitchenRect);
             }
 
-            primaryRow.Add(playAgainRect);
+            if (!outOfCake)
+            {
+                primaryRow.Add(playAgainRect);
+            }
+
             if (hasAd && adRect != null)
             {
                 primaryRow.Add(adRect);
@@ -807,7 +951,7 @@ namespace CutiePie.UI
         // Gerçek zamanlı hafif büyüyüp küçülme; reklam oynarken (buton pasifken) durur.
         private void PulseKitchenButton()
         {
-            if (!lowStockShown || kitchenRect == null || settings == null)
+            if ((!lowStockShown && !outOfCake) || kitchenRect == null || settings == null)
             {
                 return;
             }

@@ -442,8 +442,7 @@ namespace CutiePie.Salon
                 orderBubble.ShowNoCake(Order, settings);
             }
 
-            // Oturan üzgün çizim yok; en yakını sabırsız yüz.
-            SetMood(Mood.Impatient);
+            SetMood(Mood.Sad);
             SalonEvents.RaiseCustomerCakeMissing(this);
         }
 
@@ -583,7 +582,8 @@ namespace CutiePie.Salon
             Normal = 1,
             Happy = 2,
             Impatient = 3,
-            Angry = 4
+            Angry = 4,
+            Sad = 5
         }
 
         private Mood mood = Mood.None;
@@ -750,6 +750,7 @@ namespace CutiePie.Salon
                 case Mood.Happy: sprite = look.happy; break;
                 case Mood.Impatient: sprite = look.impatient; break;
                 case Mood.Angry: sprite = look.angry; break;
+                case Mood.Sad: sprite = look.sad != null ? look.sad : look.impatient; break;
             }
 
             if (sprite == null)

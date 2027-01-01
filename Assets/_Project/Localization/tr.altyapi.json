@@ -53,6 +53,10 @@
     { "key": "kitchen.orders", "value": "Siparişler" },
     { "key": "kitchen.orders_badge", "value": "{0}" },
     { "key": "settings.privacy_policy", "value": "Gizlilik Politikası" },
-    { "key": "salon.no_cake", "value": "Kalmamış!" }
+    { "key": "salon.no_cake", "value": "Kalmamış!" },
+    { "key": "round_end.title_sold_out", "value": "Pastalar bitti!" },
+    { "key": "round_end.no_cake_one", "value": "{0} müşteri pasta bulamadı" },
+    { "key": "round_end.no_cake_many", "value": "{0} müşteri pasta bulamadı" },
+    { "key": "round_end.bake_first", "value": "Önce pasta yap" }
   ]
 }
