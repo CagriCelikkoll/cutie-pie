@@ -11,10 +11,35 @@ namespace CutiePie.Salon.Editor
     /// (Get + TryTake); Core'a dokunmaz. "Stoğu Sıfırla (0)" GameConfig.kitchen tariflerindeki ve mevcut seviyenin menüsündeki
     /// her pastanın stoğunu 0'a indirir. TryTake gibi diske hemen yazmaz; kayıt round sonu / duraklatma / çıkışta yazılır.
     /// Stoğu geri getirmek için: "Cutie Pie/Stok/Her Pastaya Bir Parti Ekle".
+    /// "Stoğu Azalt (2)" (G46): fazlası olan her pastayı 2 dilime indirir; vitrinde düşük stok rengi ve birkaç servisle
+    /// "pasta kalmadı" balonu hızlıca görülür. 2'den azı artırılmaz (önce parti ekleyin).
     /// </summary>
     public static class SalonStockTestMenu
     {
         private const string MenuPath = "Cutie Pie/Salon/Stoğu Sıfırla (0)";
+        private const string LowMenuPath = "Cutie Pie/Salon/Stoğu Azalt (2)";
+
+        // Yalnızca test: round sonu eşiği (varsayılan 3) altında kalan, sıfır olmayan stok.
+        private const int TestLowStockSlices = 2;
+
+        [MenuItem(LowMenuPath)]
+        private static void LowerStock()
+        {
+            StockManager stock = GameManager.Instance.Stock;
+            foreach (ProductData product in FindCakes())
+            {
+                int extra = stock.Get(product.id) - TestLowStockSlices;
+                if (extra > 0)
+                {
+                    stock.TryTake(product.id, extra);
+                }
+
+                Debug.Log($"[SalonStockTestMenu] {product.id}: {stock.Get(product.id)}");
+            }
+        }
+
+        [MenuItem(LowMenuPath, true)]
+        private static bool ValidateLowerPlaying() => ValidatePlaying();
 
         [MenuItem(MenuPath)]
         private static void ClearStock()

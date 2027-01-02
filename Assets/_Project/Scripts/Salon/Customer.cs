@@ -201,6 +201,12 @@ namespace CutiePie.Salon
 
             if (orderBubble != null)
             {
+                // Balonun tüm hâlleri birlikte büyür (G46); görselli ve yer tutucu müşteride aynı.
+                if (settings != null)
+                {
+                    orderBubble.transform.localScale = new Vector3(settings.orderBubbleScale, settings.orderBubbleScale, 1f);
+                }
+
                 orderBubble.Hide();
             }
 

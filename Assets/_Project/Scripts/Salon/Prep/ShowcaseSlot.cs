@@ -9,6 +9,7 @@ namespace CutiePie.Salon
     /// Stoktan yalnızca dilim tepsideki tabağa oturunca düşülür; ıskalanan dilim stoğu değiştirmez.
     /// Kalan dilim sayısı rakamla gösterilir. Stok 0'da yuva sönük görünür, sürüklenmez ve sayının yerine
     /// "Tükendi" etiketi (yerelleştirilmiş, salon.sold_out) çıkar. Sayılar ortak stoğun Changed olayıyla yenilenir.
+    /// Stok azken (SalonSettings.IsShowcaseLowStock: round sonu stok uyarısının eşiği) sayı kırmızıya döner (G46).
     /// </summary>
     public class ShowcaseSlot : ShelfSlot
     {
@@ -21,6 +22,10 @@ namespace CutiePie.Salon
         [SerializeField] private SpriteRenderer countBadge;
 
         private IShowcaseStock stock;
+
+        // Sayının prefab'taki rengi; stok azken kırmızı, değilse bu renk kullanılır.
+        private Color countBaseColor;
+        private bool countBaseColorCached;
 
         protected override ServingItemKind ItemKind => ServingItemKind.CakeSlice;
 
@@ -74,8 +79,15 @@ namespace CutiePie.Salon
                 return;
             }
 
-            countText.text = (stock != null ? stock.GetSlices(Product) : 0).ToString();
-            Color color = countText.color;
+            if (!countBaseColorCached)
+            {
+                countBaseColor = countText.color;
+                countBaseColorCached = true;
+            }
+
+            int slices = stock != null ? stock.GetSlices(Product) : 0;
+            countText.text = slices.ToString();
+            Color color = settings != null && settings.IsShowcaseLowStock(slices) ? settings.showcaseLowStockColor : countBaseColor;
             color.a = soldOut ? SlotEmptyAlpha : 1f;
             countText.color = color;
         }

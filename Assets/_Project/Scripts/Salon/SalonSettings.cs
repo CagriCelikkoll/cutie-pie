@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using CutiePie.Core.Data;
+using CutiePie.UI;
 using UnityEngine;
 
 namespace CutiePie.Salon
@@ -193,6 +194,10 @@ namespace CutiePie.Salon
         public Color patienceBackgroundColor = new Color(0.2f, 0.2f, 0.2f, 0.8f);
 
         [Header("Sipariş balonu")]
+        [Tooltip("Sipariş balonunun bütün hâllerinin (kutu, ikonlar, çarpılı pasta ve yazısı) ölçeği (G46). " +
+                 "Değişirse customerBubbleOffsetY de ayarlanmalı: balonun alt kenarı sabır barına binmesin.")]
+        [Min(0.1f)] public float orderBubbleScale = 1.3f;
+
         [Tooltip("Ürün ikonu yokken pasta için kullanılan yer tutucu rengi.")]
         public Color cakePlaceholderColor = new Color(0.85f, 0.55f, 0.35f, 1f);
 
@@ -315,8 +320,9 @@ namespace CutiePie.Salon
         [Tooltip("Görselli müşteride sabır barının yüksekliği (oturan başın tepesi ≈ 0.49; bar baş ile balonun arasında).")]
         public float customerPatienceBarOffsetY = 0.59f;
 
-        [Tooltip("Görselli müşteride sipariş balonunun yüksekliği (balonun alt kenarı başın ≈ 0.2 üstünde).")]
-        public float customerBubbleOffsetY = 1.04f;
+        [Tooltip("Görselli müşteride sipariş balonunun yüksekliği. orderBubbleScale 1.3 iken balonun görünen alt kenarı " +
+                 "sabır barının ≈ 0.11 üstünde kalır (G46).")]
+        public float customerBubbleOffsetY = 1.15f;
 
         [Tooltip("Yürüme animasyonunda saniyedeki kare sayısı; 0 ise ilk karede durur.")]
         [Min(0f)] public float walkFramesPerSecond = 6f;
@@ -329,6 +335,28 @@ namespace CutiePie.Salon
 
         [Tooltip("Dilimi biten vitrin yuvasının saydamlığı (0-1).")]
         [Range(0f, 1f)] public float slotEmptyAlpha = 0.35f;
+
+        [Header("Vitrin stok uyarısı (G46)")]
+        [Tooltip("Eşiğin okunduğu round sonu ayarları: vitrindeki dilim sayısı RoundEndSettings.lowStockSliceThreshold'un " +
+                 "ALTINDAYSA (0 hariç; 0'da \"Tükendi\" görünür) sayı kırmızıya döner. Boşsa ya da eşik 0 ise sayı hep normal renktedir.")]
+        public RoundEndSettings lowStockSource;
+
+        [Header("Uyarı renkleri (G46; builder ve G46 menüsü de buradan okur)")]
+        [Tooltip("Oyunun koyu gül pembesi (#B4536A): vitrindeki \"Tükendi\", pasta kalmadı balonundaki çarpı ve \"Kalmamış!\" yazısı.")]
+        public Color warningAccentColor = new Color(0.706f, 0.325f, 0.416f, 1f);
+
+        [Tooltip("Stok azken vitrindeki sayının rengi: krem rozet üzerinde uyarı olarak okunan koyu kırmızı.")]
+        public Color showcaseLowStockColor = new Color(0.62f, 0.08f, 0.12f, 1f);
+
+        [Tooltip("Pasta kalmadı balonunda çarpının altındaki pastanın opaklığı (0-1); \"yok\" anlamını çarpı taşır.")]
+        [Range(0f, 1f)] public float noCakeIconAlpha = 0.6f;
+
+        /// <summary>Vitrindeki dilim sayısı azaldı mı? Round sonu stok uyarısıyla aynı eşik ve kural (dilim &lt; eşik).</summary>
+        public bool IsShowcaseLowStock(int slices)
+        {
+            int threshold = lowStockSource != null ? lowStockSource.lowStockSliceThreshold : 0;
+            return slices > 0 && slices < threshold;
+        }
 
         [Header("Teslim")]
         [Tooltip("Bahşiş = menü fiyatı × bu oran × müşteri tipinin bahşiş çarpanı (yalnızca sabır yeşilken).")]

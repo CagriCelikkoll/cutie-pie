@@ -39,6 +39,7 @@ MonoBehaviour:
   patienceYellowColor: {r: 0.98, g: 0.8, b: 0.25, a: 1}
   patienceRedColor: {r: 0.9, g: 0.3, b: 0.3, a: 1}
   patienceBackgroundColor: {r: 0.2, g: 0.2, b: 0.2, a: 0.8}
+  orderBubbleScale: 1.3
   cakePlaceholderColor: {r: 0.85, g: 0.55, b: 0.35, a: 1}
   drinkPlaceholderColor: {r: 0.45, g: 0.7, b: 0.95, a: 1}
   productPlaceholderColors:
@@ -126,11 +127,15 @@ MonoBehaviour:
   customerVisualSize: {x: 2.25, y: 2.73}
   customerVisualBottomY: -1.53
   customerPatienceBarOffsetY: 0.59
-  customerBubbleOffsetY: 1.04
+  customerBubbleOffsetY: 1.15
   walkFramesPerSecond: 6
   customerTapOffsetY: 0.45
   ticketTickColor: {r: 0.3, g: 0.75, b: 0.35, a: 1}
   slotEmptyAlpha: 0.35
+  lowStockSource: {fileID: 11400000, guid: 19718141c4a9f824c950b6334329d7bc, type: 2}
+  warningAccentColor: {r: 0.706, g: 0.325, b: 0.416, a: 1}
+  showcaseLowStockColor: {r: 0.62, g: 0.08, b: 0.12, a: 1}
+  noCakeIconAlpha: 0.6
   tipPaymentRatio: 0.2
   eatDurationSeconds: 3
   trayOnTableScale: 0.6
