@@ -55,17 +55,24 @@ namespace CutiePie.Salon.Editor
         private static readonly Vector2 ShelfSlotColliderSize = new Vector2(1.2f, 1.9f);
         private const float ShelfIconSize = 1f;
         private const float ShelfIconOffsetY = 0.2f;
+        // Sayı rozetinin merkezi. Yazılar rozet çiziminin görsel ortasında durur: panel_krem'in altında saydam pay olduğu için
+        // rozet kutusunun merkezinden biraz yukarıda (G46).
         private const float ShelfCountOffsetY = -0.78f;
-        private const float ShelfCountFontSize = 3f;
-        private static readonly Vector2 ShelfCountRectSize = new Vector2(1.2f, 0.5f);
+        private const float ShelfCountTextOffsetY = -0.76f;
+
+        // Sayı (G46): iki hane rozetin içine rahat sığar; yazı kutusu rozetin (CountBadgeSize) kenar payı düşülmüş içidir.
+        private const float ShelfCountFontSize = 4.2f;
+        private static readonly Vector2 ShelfCountRectSize = new Vector2(1f, 0.42f);
         private static readonly Color ShelfCountColor = new Color(0.3f, 0.2f, 0.15f, 1f);
 
-        // Vitrin yuvası "Tükendi" etiketi (G16): sayının yerinde, otomatik küçülen tek satır.
+        // Vitrin yuvası "Tükendi" etiketi (G16): sayının yerinde, otomatik küçülen tek satır. Yazı kutusu rozetin içinde
+        // kalır ki TR ve EN metin taşmasın (G46).
         private const string SoldOutKey = "salon.sold_out";
-        private const string SoldOutFontPath = "Assets/_Project/Art/Fonts/Nunito-Bold SDF.asset";
+        // Sayı ve "Tükendi" kalın fontla yazılır; "Tükendi"nin rengi SalonSettings.warningAccentColor (G46).
+        private const string ShowcaseBoldFontPath = "Assets/_Project/Art/Fonts/Nunito-Bold SDF.asset";
         private const float SoldOutFontSize = 3.2f;
         private const float SoldOutMinFontSize = 1.5f;
-        private static readonly Color SoldOutColor = new Color(0.85f, 0.3f, 0.35f, 1f);
+        private static readonly Vector2 SoldOutRectSize = new Vector2(1f, 0.4f);
         private static readonly Vector2 ArrowVisualSize = new Vector2(0.35f, 0.9f);
         private static readonly Vector2 ArrowColliderSize = new Vector2(0.7f, 1.6f);
         private static readonly Color ArrowColor = new Color(0.45f, 0.35f, 0.4f, 1f);
@@ -498,10 +505,10 @@ namespace CutiePie.Salon.Editor
                 // Yalnızca rakam basılır (oyuncuya görünen kelime yok → yerelleştirme gerekmez).
                 var textGo = new GameObject("Count", typeof(RectTransform));
                 textGo.transform.SetParent(root.transform, false);
-                textGo.transform.localPosition = new Vector3(0f, ShelfCountOffsetY, 0f);
+                textGo.transform.localPosition = new Vector3(0f, ShelfCountTextOffsetY, 0f);
 
                 TextMeshPro text = textGo.AddComponent<TextMeshPro>();
-                text.font = TMP_Settings.defaultFontAsset;
+                text.font = LoadFont(ShowcaseBoldFontPath);
                 text.text = "0";
                 text.fontSize = ShelfCountFontSize;
                 text.alignment = TextAlignmentOptions.Center;
@@ -510,7 +517,7 @@ namespace CutiePie.Salon.Editor
                 text.rectTransform.sizeDelta = ShelfCountRectSize;
 
                 so.FindProperty("countText").objectReferenceValue = text;
-                so.FindProperty("soldOutLabel").objectReferenceValue = BuildSoldOutLabel(root.transform);
+                so.FindProperty("soldOutLabel").objectReferenceValue = BuildSoldOutLabel(root.transform, settings.warningAccentColor);
             }
 
             so.ApplyModifiedPropertiesWithoutUndo();
@@ -524,23 +531,18 @@ namespace CutiePie.Salon.Editor
 
         /// <summary>
         /// Vitrin yuvasında sayının yerinde duran "Tükendi" etiketi (G16). Metin LocalizedText ile salon.sold_out anahtarından gelir;
-        /// Türkçe karakterler için Nunito fontu kullanılır. Başta kapalıdır, ShowcaseSlot stok 0 olunca açar.
+        /// Türkçe karakterler için Nunito-Bold kullanılır; renk SalonSettings.warningAccentColor, tam opak (yuva boşken yalnızca
+        /// pasta çizimi soluklaşır). Başta kapalıdır, ShowcaseSlot stok 0 olunca açar. "Pasta kalmadı" balonunun yazısı da
+        /// buradan kurulur.
         /// </summary>
-        private static GameObject BuildSoldOutLabel(Transform slotRoot)
+        private static GameObject BuildSoldOutLabel(Transform slotRoot, Color color)
         {
             var labelGo = new GameObject("SoldOut", typeof(RectTransform));
             labelGo.transform.SetParent(slotRoot, false);
-            labelGo.transform.localPosition = new Vector3(0f, ShelfCountOffsetY, 0f);
+            labelGo.transform.localPosition = new Vector3(0f, ShelfCountTextOffsetY, 0f);
 
             TextMeshPro text = labelGo.AddComponent<TextMeshPro>();
-            TMP_FontAsset font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(SoldOutFontPath);
-            if (font == null)
-            {
-                Debug.LogWarning($"[SalonSceneBuilder] '{SoldOutFontPath}' bulunamadı; TMP varsayılan fontu kullanılıyor.");
-                font = TMP_Settings.defaultFontAsset;
-            }
-
-            text.font = font;
+            text.font = LoadFont(ShowcaseBoldFontPath);
             text.text = SoldOutKey; // Editörde anahtar görünür; oyunda LocalizedText gerçek metni yazar.
             text.enableAutoSizing = true;
             text.fontSizeMin = SoldOutMinFontSize;
@@ -548,9 +550,9 @@ namespace CutiePie.Salon.Editor
             text.fontSize = SoldOutFontSize;
             text.enableWordWrapping = false;
             text.alignment = TextAlignmentOptions.Center;
-            text.color = SoldOutColor;
+            text.color = color;
             text.sortingOrder = SalonSortOrder.PrepFixtureOverlay;
-            text.rectTransform.sizeDelta = ShelfCountRectSize;
+            text.rectTransform.sizeDelta = SoldOutRectSize;
 
             LocalizedText localized = labelGo.AddComponent<LocalizedText>();
             var so = new SerializedObject(localized);
@@ -559,6 +561,19 @@ namespace CutiePie.Salon.Editor
 
             labelGo.SetActive(false);
             return labelGo;
+        }
+
+        /// <summary>Türkçe karakterli Nunito font asset'i; bulunamazsa TMP varsayılanı.</summary>
+        private static TMP_FontAsset LoadFont(string path)
+        {
+            TMP_FontAsset font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(path);
+            if (font == null)
+            {
+                Debug.LogWarning($"[SalonSceneBuilder] '{path}' bulunamadı; TMP varsayılan fontu kullanılıyor.");
+                font = TMP_Settings.defaultFontAsset;
+            }
+
+            return font;
         }
 
         private static OrderTicket BuildOrderTicketPrefab(Sprite square, Sprite circle, SalonSettings settings)

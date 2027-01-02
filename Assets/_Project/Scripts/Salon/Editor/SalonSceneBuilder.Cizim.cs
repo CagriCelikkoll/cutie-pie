@@ -26,21 +26,25 @@ namespace CutiePie.Salon.Editor
         private const float PopupIconArtSize = 0.42f;
 
         // "Pasta kalmadı" balonu: her zamanki balondan biraz yüksek; üstte çarpılı pasta, altta yazı.
+        // Balon kökü SalonSettings.orderBubbleScale (1.3) ile büyür; buradaki ölçüler ölçeksiz (yerel) değerlerdir.
+        // Kutu ve yazı genişliği G46'da daraltıldı: 1.3 ölçekte sağ sütundaki balon kapıda bekleyen müşteriye binmesin
+        // (dünyada 1.755 genişlik; kapı figürüyle ≈ 0.1 pay, yan yana iki çarpılı balon arası ≈ 0.58).
         private const string NoCakeName = "NoCake";
         private const string NoCakeKey = "salon.no_cake";
         private const float NoCakeIconSize = 0.6f;
         private const float NoCakeFontSize = 4f;
         private static readonly Vector3 NoCakeOffset = new Vector3(0f, 0.2f, 0f);
-        private static readonly Vector2 NoCakeBoxSize = new Vector2(1.65f, 1.1f);
+        private static readonly Vector2 NoCakeBoxSize = new Vector2(1.35f, 1.1f);
         private static readonly Vector3 NoCakeIconOffset = new Vector3(0f, 0.18f, 0f);
-        private static readonly Vector2 NoCakeCrossSize = new Vector2(0.65f, 0.08f);
+        // Çarpı çubuğu (G46): eskisinin (0.08) ≈ %65'i kalınlıkta, uçları yuvarlak (kapsül çizimi); renk SalonSettings.warningAccentColor.
+        private static readonly Vector2 NoCakeCrossSize = new Vector2(0.65f, 0.052f);
         private static readonly Vector3 NoCakeLabelOffset = new Vector3(0f, -0.27f, 0f);
-        private static readonly Vector2 NoCakeLabelSize = new Vector2(1.45f, 0.36f);
-        private static readonly Color NoCakeTextColor = new Color(0.42f, 0.27f, 0.33f, 1f);
+        private static readonly Vector2 NoCakeLabelSize = new Vector2(1.2f, 0.36f);
 
         // Vitrin sayı rozeti; eski değerler elle ayarlanmış yazıyı ayırt etmek içindir.
+        // G46: yuvalar 1.3 aralıklı; 1.2 genişlikte yan rozetle arada 0.1 kalır.
         private const string CountBadgeName = "CountBadge";
-        private static readonly Vector2 CountBadgeSize = new Vector2(1f, 0.36f);
+        private static readonly Vector2 CountBadgeSize = new Vector2(1.2f, 0.5f);
         private const float OldShelfCountOffsetY = -0.65f;
         private const float OldShelfCountFontSize = 4.5f;
 
@@ -438,6 +442,7 @@ namespace CutiePie.Salon.Editor
             }
 
             Sprite square = GetOrCreatePlaceholderSprite(SquareSpritePath, false);
+            Color accent = GetOrCreateSettings().warningAccentColor;
             Transform root = new GameObject(NoCakeName).transform;
             root.SetParent(bubble.transform, false);
             root.localPosition = NoCakeOffset;
@@ -452,19 +457,19 @@ namespace CutiePie.Salon.Editor
 
             foreach (float angle in new[] { 45f, -45f })
             {
-                SpriteRenderer bar = CreateSpriteChild(root, angle > 0f ? "CrossA" : "CrossB", square, NoCakeCrossSize, SoldOutColor,
+                SpriteRenderer bar = CreateSpriteChild(root, angle > 0f ? "CrossA" : "CrossB", square, Vector2.one, accent,
                     OrderOverlayContent + 1);
                 bar.transform.localPosition = NoCakeIconOffset;
                 bar.transform.localRotation = Quaternion.Euler(0f, 0f, angle);
+                ApplyCapsuleBar(bar, NoCakeCrossSize);
             }
 
-            GameObject label = BuildSoldOutLabel(root);
+            GameObject label = BuildSoldOutLabel(root, accent);
             label.name = "Label";
             label.transform.localPosition = NoCakeLabelOffset;
             label.SetActive(true);
             TextMeshPro text = label.GetComponent<TextMeshPro>();
             text.text = NoCakeKey;
-            text.color = NoCakeTextColor;
             text.fontSizeMax = NoCakeFontSize;
             text.rectTransform.sizeDelta = NoCakeLabelSize;
             text.sortingOrder = OrderOverlayContent + 1;
@@ -545,7 +550,7 @@ namespace CutiePie.Salon.Editor
 
             bool changed = false;
             Vector2 position = text.rectTransform.anchoredPosition;
-            ReplaceOld(ref position.y, OldShelfCountOffsetY, ShelfCountOffsetY, ref changed);
+            ReplaceOld(ref position.y, OldShelfCountOffsetY, ShelfCountTextOffsetY, ref changed);
             text.rectTransform.anchoredPosition = position;
             if (!text.enableAutoSizing && Mathf.Approximately(text.fontSize, OldShelfCountFontSize))
             {
