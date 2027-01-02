@@ -150,9 +150,11 @@ namespace CutiePie.UI.Editor
             var resultView = builderSo.FindProperty("resultView").objectReferenceValue as OrderResultView;
             EnsureResultCard(resultView, cakeViewPrefab, ref changed);
 
+            StepCelebrationUIBuilder.Ensure(builder, content, s, ref changed);
+
             // Arkadan öne: başlık, fiş, pasta, seçenek şeridi, Süsle grubu, Geri / İleri, (eski sürükleme katmanı), sonuç.
             UIBuilderShapes.EnsureSiblingOrder(content, ref changed, "StepCounter", "StepTitle", "Ticket", "BuildCake", "DecorationInfo",
-                "OptionBar", "Decorate", "BackButton", "NextButton", "DragLayer", "Result");
+                "OptionBar", "Decorate", "BackButton", "NextButton", "DragLayer", StepCelebrationUIBuilder.LayerName, "Result");
             return changed;
         }
 

@@ -58,6 +58,9 @@ MonoBehaviour:
   dropPopDuration: 0.2
   minMixRadius: 40
   maxMixStepDegrees: 60
+  minMixStep: 30
+  mixLinearRadius: 200
+  maxMixStepDistance: 200
   spoonMaxRadius: 140
   spoonCenter: {x: 0, y: 60}
   spoonMotionScale: {x: 0.75, y: 0.1}
@@ -80,7 +83,17 @@ MonoBehaviour:
   layerDropHeight: 40
   layerStartScale: 0.8
   layerDropDuration: 0.25
-  layerFadeTurns: 1
+  layerFadeTurns: 2
+  celebrationDuration: 0.9
+  celebrationPopDuration: 0.12
+  celebrationPopScale: 1.15
+  celebrationFadeDuration: 0.25
+  celebrationBounceScale: 1.05
+  celebrationBounceDuration: 0.3
+  celebrationSparkles: 16
+  nextPulseScale: 1.06
+  nextPulsesPerSecond: 1.2
+  idleHintDelay: 5
   bakeBowlPosition: {x: -50, y: -60}
   bowlMoveDuration: 0.4
   panAppearDuration: 0.25

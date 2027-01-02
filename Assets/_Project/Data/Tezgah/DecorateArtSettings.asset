@@ -130,9 +130,14 @@ MonoBehaviour:
   undoIcon: {fileID: 21300000, guid: fe872ad8611e79e45862218827e307a0, type: 3}
   spatula: {fileID: 21300000, guid: 2510ba28e3f8aab4c84b267387f83db2, type: 3}
   roseGhost: {fileID: 21300000, guid: a8690b26cbbdc4d4b8f5ae3ebd478c0b, type: 3}
-  coverThreshold: 0.7
+  coverThreshold: 0.6
   coverGrid: {x: 10, y: 4}
   coverBrushRadius: 0.35
+  coverSpreadSeconds: 3
+  coverMinSeconds: 0.6
+  coverMoveStep: 24
+  coverMaxStepSeconds: 0.3
+  coverPaintMaxAlpha: 0.65
   spatulaScale: 0.4
   spatulaPivot: {x: 0.5, y: 0.82}
   spatulaAngle: -25

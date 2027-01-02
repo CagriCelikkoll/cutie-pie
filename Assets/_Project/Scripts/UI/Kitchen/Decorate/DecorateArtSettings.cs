@@ -183,13 +183,28 @@ namespace CutiePie.UI
 
         [Header("Üstünü kapla")]
         [Tooltip("Kaplanmış sayılmak için üst elipsin bu oranı spatulayla sürülmeli (0–1).")]
-        [Range(0.1f, 1f)] public float coverThreshold = 0.7f;
+        [Range(0.1f, 1f)] public float coverThreshold = 0.6f;
 
         [Tooltip("Kaplama ızgarası (elipsin içindeki hücreler sayılır): x yatay, y dikey hücre sayısı.")]
         public Vector2Int coverGrid = new Vector2Int(10, 4);
 
         [Tooltip("Spatulanın sürdüğü yarıçap, elips uzayında (elipsin yarıçapı 1).")]
         [Range(0.05f, 1f)] public float coverBrushRadius = 0.35f;
+
+        [Tooltip("Parmak hep aynı yerde dolansa da krema boş yerlere yayılır ve en geç bu kadar saniyelik sürmeyle biter.")]
+        [Min(0.1f)] public float coverSpreadSeconds = 3f;
+
+        [Tooltip("Kaplama en az bu kadar saniyelik sürme ister (tek dokunuş ya da tek hızlı çizik bitirmez).")]
+        [Min(0f)] public float coverMinSeconds = 0.6f;
+
+        [Tooltip("Parmak son sayılan yerden bu kadar uzaklaşmadan sürme süresi işlemez (tasarım alanı pikseli).")]
+        [Min(1f)] public float coverMoveStep = 24f;
+
+        [Tooltip("İki adım arasında en çok bu kadar saniye sayılır (parmak pastada bekletilirse süre işlemez).")]
+        [Min(0.01f)] public float coverMaxStepSeconds = 0.3f;
+
+        [Tooltip("Bitmeden hemen önce kremanın en yüksek belirginliği (0–1); bitince tam görünür.")]
+        [Range(0.1f, 1f)] public float coverPaintMaxAlpha = 0.65f;
 
         [Tooltip("Spatula çiziminin tasarım alanındaki ölçeği (çizim pikseli × bu).")]
         [Min(0.01f)] public float spatulaScale = 0.4f;

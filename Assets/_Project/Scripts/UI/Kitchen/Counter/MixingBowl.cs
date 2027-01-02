@@ -13,7 +13,8 @@ namespace CutiePie.UI
     /// Adım 1: malzemelerin bırakma alanıdır (ContainsScreenPoint). Malzeme düşünce kasede küçük simgesi belirir, hamur seviyesi
     /// yükselir, hamur kısa süre malzemenin rengine kayar ve kase hafifçe zıplar. Üstte "Kase · 3 / 6" yazar.
     /// Adım 2: BeginMixing'den sonra kasenin üstünde parmakla daire çizilir. Kase merkezine göre açı değişimi biriktirilir;
-    /// yön serbesttir (ileri-geri de sayılır), merkeze çok yakın ya da tek olayda çok büyük (sıçrayan) hareketler sayılmaz.
+    /// yön serbesttir. Sağa sola düz karıştırma da sayılır: alınan yol açıya çevrilir, açı ve yoldan büyük olan eklenir.
+    /// minMixStep'ten küçük (titreyen parmak) ve tek olayda çok büyük (sıçrayan) hareketler sayılmaz.
     /// Biriken açı mixTurns x 360°'ye ulaşınca MixCompleted yayınlanır. İlerleme halkası dolar, hamur rengi koyulaşır,
     /// kasedeki malzeme simgeleri karıştıkça kaybolur, kaşık parmağı izler.
     /// Animasyonlar gerçek zamanla akar (Time.unscaledDeltaTime).
@@ -102,8 +103,10 @@ namespace CutiePie.UI
         private float flashTime;
         private float popTime;
         private float accumulatedDegrees;
-        private float lastAngle;
-        private bool hasLastAngle;
+
+        // Son sayılan parmak yeri (kase merkezine göre); parmak buradan minMixStep uzaklaşınca hareket eklenir.
+        private Vector2 mixAnchor;
+        private bool hasMixAnchor;
 
         public bool IsMixing { get; private set; }
 
@@ -167,7 +170,7 @@ namespace CutiePie.UI
             flashTime = 0f;
             popTime = 0f;
             accumulatedDegrees = 0f;
-            hasLastAngle = false;
+            hasMixAnchor = false;
             IsMixing = false;
             IsMixed = false;
             pourDragging = false;
@@ -294,7 +297,7 @@ namespace CutiePie.UI
             IsMixing = true;
             IsMixed = false;
             accumulatedDegrees = 0f;
-            hasLastAngle = false;
+            hasMixAnchor = false;
             KitchenUIUtil.SetActive(progressTrack, true);
             KitchenUIUtil.SetActive(progressRing, true);
             KitchenUIUtil.SetActive(spoon, true);
@@ -329,7 +332,7 @@ namespace CutiePie.UI
 
         public void OnBeginDrag(PointerEventData eventData)
         {
-            hasLastAngle = false;
+            hasMixAnchor = false;
             if (IsMixing)
             {
                 TrackPointer(eventData);
@@ -355,7 +358,7 @@ namespace CutiePie.UI
 
         public void OnEndDrag(PointerEventData eventData)
         {
-            hasLastAngle = false;
+            hasMixAnchor = false;
             if (pourDragging)
             {
                 pourDragging = false;
@@ -436,40 +439,58 @@ namespace CutiePie.UI
                 spoon.anchoredPosition = SpoonPosition(offset);
             }
 
-            // Merkeze çok yakınken açı anlamsızdır; bir sonraki geçerli noktadan yeniden başlanır.
-            if (offset.magnitude < settings.minMixRadius)
+            if (!hasMixAnchor)
             {
-                hasLastAngle = false;
+                mixAnchor = offset;
+                hasMixAnchor = true;
                 return;
             }
 
-            float angle = Mathf.Atan2(offset.y, offset.x) * Mathf.Rad2Deg;
-            if (hasLastAngle)
+            float distance = Vector2.Distance(mixAnchor, offset);
+            if (distance < settings.minMixStep)
             {
-                float delta = Mathf.Abs(Mathf.DeltaAngle(lastAngle, angle));
-
-                // Sıçrama (ör. parmağın kasenin karşı tarafına atlaması) sayılmaz.
-                if (delta <= settings.maxMixStepDegrees)
-                {
-                    accumulatedDegrees += delta;
-                    ApplyMixProgress();
-                    if (MixProgress >= 1f)
-                    {
-                        FinishMixing();
-                        return;
-                    }
-                }
+                return;
             }
 
-            lastAngle = angle;
-            hasLastAngle = true;
+            float degrees = MixDegrees(mixAnchor, offset, distance);
+            mixAnchor = offset;
+            if (degrees <= 0f)
+            {
+                return;
+            }
+
+            accumulatedDegrees += degrees;
+            ApplyMixProgress();
+            if (MixProgress >= 1f)
+            {
+                FinishMixing();
+            }
+        }
+
+        // Hareketin karıştırma payı (derece): merkezin etrafındaki açı ile alınan yolun karşılığından büyük olan.
+        // Sıçrama sayılmaz; merkeze çok yakınken açı anlamsızdır, yalnızca yol sayılır.
+        private float MixDegrees(Vector2 from, Vector2 to, float distance)
+        {
+            if (distance > settings.maxMixStepDistance)
+            {
+                return 0f;
+            }
+
+            float linear = distance / Mathf.Max(1f, settings.mixLinearRadius) * Mathf.Rad2Deg;
+            if (from.magnitude < settings.minMixRadius || to.magnitude < settings.minMixRadius)
+            {
+                return linear;
+            }
+
+            float angle = Vector2.Angle(from, to);
+            return angle <= settings.maxMixStepDegrees ? Mathf.Max(angle, linear) : linear;
         }
 
         private void FinishMixing()
         {
             IsMixing = false;
             IsMixed = true;
-            hasLastAngle = false;
+            hasMixAnchor = false;
             KitchenUIUtil.SetActive(progressRing, false);
             KitchenUIUtil.SetActive(progressTrack, false);
             KitchenUIUtil.SetActive(spoon, false);

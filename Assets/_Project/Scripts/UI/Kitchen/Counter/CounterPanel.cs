@@ -57,6 +57,8 @@ namespace CutiePie.UI
         private const string KeyProgressIngredients = "kitchen.counter.progress.ingredients";
         private const string KeyProgressMix = "kitchen.counter.progress.mix";
         private const string KeyHintMix = "kitchen.counter.hint.mix";
+        private const string KeyIdleIngredients = "kitchen.idle.ingredients";
+        private const string KeyIdleMix = "kitchen.idle.mix";
         private const string KeyHintPour = "kitchen.counter.hint.pour";
         private const string KeyHintOven = "kitchen.counter.hint.oven";
         private const string KeyHintOvensFull = "kitchen.counter.hint.ovens_full";
@@ -144,6 +146,10 @@ namespace CutiePie.UI
         [Tooltip("İlerleme dolgusu; genişliği anchorMax.x ile (0–1) sürülür.")]
         [SerializeField] private RectTransform hintProgressFill;
 
+        [Header("Adım bitişi")]
+        [Tooltip("\"Oldu!\" kutlaması (StepCelebrationUIBuilder kurar).")]
+        [SerializeField] private StepCelebration celebration;
+
         [Header("Bırakma onayı")]
         [SerializeField] private GameObject leaveDialog;
         [SerializeField] private Button leaveYesButton;
@@ -184,6 +190,7 @@ namespace CutiePie.UI
         private Vector2 bowlHomePosition;
         private bool hasBowlHome;
         private bool shownOvensFull;
+        private readonly KitchenIdleHint idleHint = new KitchenIdleHint();
 
         public bool IsVisible => screen != null && screen.activeSelf;
 
@@ -307,7 +314,13 @@ namespace CutiePie.UI
         // ek fırın) de bir karede görünür. Geri sayım da buradan akar.
         private void Update()
         {
-            if (!IsVisible || !InBakeStep)
+            if (!IsVisible)
+            {
+                return;
+            }
+
+            UpdateIdleHint();
+            if (!InBakeStep)
             {
                 return;
             }
@@ -318,6 +331,39 @@ namespace CutiePie.UI
             if (stage == Stage.PanFilled && shownOvensFull == HasEmptyOven())
             {
                 RefreshAll();
+            }
+        }
+
+        // Malzeme ve karıştırma adımında bir süre ilerleme olmazsa aşçı ne yapılacağını kısaca söyler.
+        private void UpdateIdleHint()
+        {
+            if ((stage != Stage.Ingredients && stage != Stage.Mixing) || celebration == null || IsDialogOpen)
+            {
+                return;
+            }
+
+            if (idleHint.Tick(Time.unscaledDeltaTime, celebration.IdleHintDelay))
+            {
+                KitchenUIUtil.SetKey(chefBubbleText, stage == Stage.Mixing ? KeyIdleMix : KeyIdleIngredients);
+            }
+        }
+
+        // Adım bitti: kısa kutlama; hiçbir dokunuşu kesmez.
+        private void Celebrate()
+        {
+            idleHint.Reset();
+            if (celebration != null && bowl != null)
+            {
+                celebration.Play(bowl.transform, bowl.transform);
+            }
+        }
+
+        private void StopCelebration()
+        {
+            idleHint.Reset();
+            if (celebration != null)
+            {
+                celebration.Stop();
             }
         }
 
@@ -348,6 +394,11 @@ namespace CutiePie.UI
             CancelDrag();
             ClearCards();
             RestoreLayout();
+            StopCelebration();
+            if (celebration != null)
+            {
+                celebration.Prepare();
+            }
 
             recipeId = newRecipeId;
             steps = data;
@@ -703,6 +754,7 @@ namespace CutiePie.UI
 
         private void AddToBowl(IngredientCard card)
         {
+            idleHint.Reset();
             card.MarkAdded();
             if (bowl != null)
             {
@@ -790,6 +842,7 @@ namespace CutiePie.UI
                 bowl.BeginMixing();
             }
 
+            Celebrate();
             RefreshAll();
         }
 
@@ -797,6 +850,7 @@ namespace CutiePie.UI
         {
             if (stage == Stage.Mixing)
             {
+                idleHint.Reset();
                 RefreshAll();
             }
         }
@@ -810,6 +864,7 @@ namespace CutiePie.UI
 
             stage = Stage.Ready;
             KitchenUIUtil.SetActive(readyBanner, true);
+            Celebrate();
             layoutRoutine = StartCoroutine(EnterBakeLayout());
             RefreshAll();
             BatterReady?.Invoke(recipeId);
@@ -1201,6 +1256,7 @@ namespace CutiePie.UI
         private void ResetToIdle()
         {
             StopRoutines();
+            StopCelebration();
             KitchenUIUtil.SetActive(leaveDialog, false);
             CancelDrag();
             ClearCards();

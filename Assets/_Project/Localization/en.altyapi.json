@@ -57,6 +57,19 @@
     { "key": "round_end.title_sold_out", "value": "Sold out!" },
     { "key": "round_end.no_cake_one", "value": "{0} customer couldn't get cake" },
     { "key": "round_end.no_cake_many", "value": "{0} customers couldn't get cake" },
-    { "key": "round_end.bake_first", "value": "Bake cakes first" }
+    { "key": "round_end.bake_first", "value": "Bake cakes first" },
+    { "key": "kitchen.step.done", "value": "Done!" },
+    { "key": "kitchen.finish.progress.cream", "value": "Frosting {0}%" },
+    { "key": "order.builder.step_counter_progress", "value": "Step {0}/{1} · {2}%" },
+    { "key": "kitchen.finish.bar.do.decorate_steps", "value": "Frosting » cover the top (piping is optional) » toppings" },
+    { "key": "kitchen.decorate.hint.roses_done", "value": "The swirls look great! Now pick \"Cover the top\"." },
+    { "key": "kitchen.idle.ingredients", "value": "Drag the glowing ingredient into the bowl!" },
+    { "key": "kitchen.idle.mix", "value": "Draw big circles in the bowl with your finger!" },
+    { "key": "kitchen.idle.pick_cream", "value": "Tap one of the frostings!" },
+    { "key": "kitchen.idle.cover", "value": "Slide your finger over the top of the cake!" },
+    { "key": "kitchen.idle.cover_more", "value": "Spread over the empty spots too!" },
+    { "key": "kitchen.idle.pipe", "value": "Pick \"Cover the top\", then spread the frosting!" },
+    { "key": "kitchen.idle.drag", "value": "Grab a topping and drop it on the cake!" },
+    { "key": "kitchen.idle.slice", "value": "Swipe from one end of a line to the other!" }
   ]
 }

@@ -21,12 +21,14 @@ namespace CutiePie.Core.Editor
     /// İmza bilgileri yalnızca ortam değişkenlerinden okunur; şifre komut satırına veya log'a yazılmaz.
     /// Batchmode: -buildTarget Android -executeMethod CutiePie.Core.Editor.AndroidBuilder.BuildAab (ya da BuildDebugApk).
     /// İmzalı AAB için önerilen yol: Tools/build-aab.ps1.
+    /// Debug APK ayrı bir uygulamadır ("Cutie Pie Dev", com.cutiepiegame.app.dev): telefonda Play sürümünün yanına kurulur.
+    /// Ad ve paket yalnızca build sürerken değişir, sonra ProjectSettings.asset eski hâline döner (WithDebugIdentity).
     /// </summary>
     public static class AndroidBuilder
     {
         private const string Root = "Cutie Pie/Build/";
         private const string AabPath = Root + "AAB (imzalı)";
-        private const string ApkPath = Root + "APK (test, debug imza)";
+        private const string ApkPath = Root + "APK (test, debug imza, Cutie Pie Dev)";
         private const string VersionPath = Root + "versionCode +1";
 
         private const string KeystoreVariable = "CUTIEPIE_KEYSTORE";
@@ -36,6 +38,19 @@ namespace CutiePie.Core.Editor
 
         private const string OutputFolder = @"C:\Builds";
         private const string ProductFileName = "cutiepie";
+
+        // Play'deki uygulamanın kimliği: paket adı yayından sonra değiştirilemez, AAB yalnızca bununla üretilir.
+        public const string ReleaseApplicationId = "com.cutiepiegame.app";
+        public const string ReleaseProductName = "Cutie Pie";
+
+        // Debug APK'nın kimliği.
+        public const string DebugApplicationId = ReleaseApplicationId + ".dev";
+        public const string DebugProductName = ReleaseProductName + " Dev";
+
+        private const string SettingsPath = "ProjectSettings/ProjectSettings.asset";
+
+        /// <summary>Debug build sürerken ayarların yedeği; Unity yarıda kapanırsa sonraki açılışta geri yüklenir.</summary>
+        public const string SettingsBackupPath = "Library/AndroidBuilder/ProjectSettings.asset.yedek";
 
         // İmzası doğrulanmamış AAB yalnızca burada durur; her durumda silinir (Tools/build-aab.ps1'deki yolla aynı olmalı).
         private const string TempFolder = OutputFolder + @"\_aab-gecici";
@@ -97,6 +112,7 @@ namespace CutiePie.Core.Editor
         public static void BuildAab()
         {
             CheckPlayerSettings();
+            CheckReleaseIdentity();
             SigningInfo signing = SigningInfo.FromEnvironment();
 
             // Gradle gibi alt süreçler şifreyi ortamdan miras almasın.
@@ -143,13 +159,68 @@ namespace CutiePie.Core.Editor
             }
         }
 
-        /// <summary>Cihazda denemek için debug imzalı APK üretir; keystore gerekmez.</summary>
+        /// <summary>
+        /// Cihazda denemek için debug imzalı APK üretir; keystore gerekmez. Play sürümünden ayrı uygulamadır (Cutie Pie Dev).
+        /// </summary>
         public static void BuildDebugApk()
         {
             CheckPlayerSettings();
-            string output = OutputPath("-debug.apk");
-            Build(output, false);
-            Debug.Log($"[AndroidBuilder] Build hazır: {output}");
+            CheckReleaseIdentity();
+            string output = OutputPath("-dev-debug.apk");
+            WithDebugIdentity(() => Build(output, false));
+            Debug.Log($"[AndroidBuilder] Build hazır: {output} ({DebugProductName}, {DebugApplicationId})");
+        }
+
+        /// <summary>
+        /// build sürerken uygulamanın adını ve paketini debug kimliğine çevirir. Bitince, hata olsa da, ayarlar geri yüklenir ve
+        /// ProjectSettings.asset bayt bayt eski hâline döner.
+        /// </summary>
+        public static void WithDebugIdentity(Action build)
+        {
+            // Editörde bekleyen ayar değişiklikleri varsa önce diske yazılsın; yedek onları da içersin.
+            AssetDatabase.SaveAssets();
+            byte[] original = File.ReadAllBytes(SettingsPath);
+            string applicationId = PlayerSettings.GetApplicationIdentifier(NamedBuildTarget.Android);
+            string productName = PlayerSettings.productName;
+            Directory.CreateDirectory(Path.GetDirectoryName(SettingsBackupPath));
+            File.WriteAllBytes(SettingsBackupPath, original);
+
+            try
+            {
+                PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, DebugApplicationId);
+                PlayerSettings.productName = DebugProductName;
+                build();
+            }
+            finally
+            {
+                RestoreSettings(original, applicationId, productName);
+            }
+        }
+
+        private static void RestoreSettings(byte[] original, string applicationId, string productName)
+        {
+            PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, applicationId);
+            PlayerSettings.productName = productName;
+            AssetDatabase.SaveAssets();
+            if (!File.ReadAllBytes(SettingsPath).SequenceEqual(original))
+            {
+                File.WriteAllBytes(SettingsPath, original);
+            }
+
+            File.Delete(SettingsBackupPath);
+        }
+
+        // Debug build sırasında Unity kapanmış ya da çökmüşse ayarlar debug kimliğiyle kalabilir; yedekten döner.
+        [InitializeOnLoadMethod]
+        private static void RestoreAfterCrash()
+        {
+            if (BuildPipeline.isBuildingPlayer || !File.Exists(SettingsBackupPath))
+            {
+                return;
+            }
+
+            RestoreSettings(File.ReadAllBytes(SettingsBackupPath), ReleaseApplicationId, ReleaseProductName);
+            Debug.LogWarning("[AndroidBuilder] Debug build yarıda kalmış; ProjectSettings.asset yedekten geri yüklendi.");
         }
 
         // Her iki build de debug anahtarıyla üretilir; gerçek keystore Unity'ye verilmez.
@@ -219,6 +290,24 @@ namespace CutiePie.Core.Editor
             if ((int)PlayerSettings.Android.targetSdkVersion < RequiredTargetSdk)
             {
                 errors.Add($"Target API Level en az {RequiredTargetSdk} olmalı.");
+            }
+
+            ThrowIfAny(errors);
+        }
+
+        /// <summary>Uygulama adı ya da paketi Play'dekinden farklıysa build başlamaz (ör. debug kimliği geri dönmediyse).</summary>
+        public static void CheckReleaseIdentity()
+        {
+            var errors = new List<string>();
+            string applicationId = PlayerSettings.GetApplicationIdentifier(NamedBuildTarget.Android);
+            if (applicationId != ReleaseApplicationId)
+            {
+                errors.Add($"Paket adı {ReleaseApplicationId} olmalı, şu an {applicationId}.");
+            }
+
+            if (PlayerSettings.productName != ReleaseProductName)
+            {
+                errors.Add($"Uygulama adı \"{ReleaseProductName}\" olmalı, şu an \"{PlayerSettings.productName}\".");
             }
 
             ThrowIfAny(errors);
