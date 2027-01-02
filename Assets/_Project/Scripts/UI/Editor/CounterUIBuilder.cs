@@ -47,7 +47,7 @@ namespace CutiePie.UI.Editor
         private static readonly string[] ContentChildren =
         {
             "TopBar", "StepTracker", "Chef", "Counter", "Bubble", "Tray", "Pan", "Bowl", "Ovens", "HintBar", "DragLayer",
-            "LeaveDialog"
+            StepCelebrationUIBuilder.LayerName, "LeaveDialog"
         };
 
         // ---- Adım 3 (G24): kalıp kasenin (adım 3'teki yeri: CounterSettings.bakeBowlPosition) sağında, fırınlar en sağda.
@@ -604,6 +604,7 @@ namespace CutiePie.UI.Editor
             (RectTransform dragLayer, Image ghost) = EnsureDragLayer(content, sp, ref changed);
             (GameObject dialog, Button yes, Button no) = EnsureLeaveDialog(content, s, sp, ref changed);
 
+            StepCelebrationUIBuilder.Ensure(panel, content, s, ref changed);
             UIBuilderShapes.EnsureSiblingOrder(content, ref changed, ContentChildren);
 
             var so = new SerializedObject(panel);

@@ -21,7 +21,7 @@ namespace CutiePie.UI
         public IngredientEntry[] ingredients;
 
         [Tooltip("Karıştırma için kasede çizilmesi gereken tam tur sayısı (yön serbest).")]
-        [Min(1)] public int mixTurns = 3;
+        [Min(1)] public int mixTurns = 2;
 
         [Tooltip("Karıştırma başlarken hamurun rengi.")]
         public Color batterStartColor = new Color(0.95f, 0.9f, 0.82f, 1f);

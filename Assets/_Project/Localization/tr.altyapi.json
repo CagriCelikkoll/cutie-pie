@@ -57,6 +57,19 @@
     { "key": "round_end.title_sold_out", "value": "Pastalar bitti!" },
     { "key": "round_end.no_cake_one", "value": "{0} müşteri pasta bulamadı" },
     { "key": "round_end.no_cake_many", "value": "{0} müşteri pasta bulamadı" },
-    { "key": "round_end.bake_first", "value": "Önce pasta yap" }
+    { "key": "round_end.bake_first", "value": "Önce pasta yap" },
+    { "key": "kitchen.step.done", "value": "Oldu!" },
+    { "key": "kitchen.finish.progress.cream", "value": "Krema %{0}" },
+    { "key": "order.builder.step_counter_progress", "value": "Adım {0}/{1} · %{2}" },
+    { "key": "kitchen.finish.bar.do.decorate_steps", "value": "Krema seç » üstünü kapla (istersen torbayla süsle) » süs koy" },
+    { "key": "kitchen.decorate.hint.roses_done", "value": "Güller hazır! Şimdi \"Üstünü kapla\"yı seç." },
+    { "key": "kitchen.idle.ingredients", "value": "Parlayan malzemeyi kaseye sürükle!" },
+    { "key": "kitchen.idle.mix", "value": "Parmağını kasede kocaman daireler çizerek gezdir!" },
+    { "key": "kitchen.idle.pick_cream", "value": "Kremalardan birine dokun!" },
+    { "key": "kitchen.idle.cover", "value": "Parmağını pastanın üstünde gezdir!" },
+    { "key": "kitchen.idle.cover_more", "value": "Boş yerlere de sür!" },
+    { "key": "kitchen.idle.pipe", "value": "Önce \"Üstünü kapla\"yı seç, sonra krema sür!" },
+    { "key": "kitchen.idle.drag", "value": "Bir süsü tut, pastanın üstüne bırak!" },
+    { "key": "kitchen.idle.slice", "value": "Çizginin bir ucundan öbür ucuna kaydır!" }
   ]
 }

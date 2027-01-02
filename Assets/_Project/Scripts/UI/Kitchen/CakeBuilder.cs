@@ -53,6 +53,13 @@ namespace CutiePie.UI
         private const string KeyHintDrag = "kitchen.decorate.hint.drag";
         private const string KeyHintFull = "kitchen.decorate.hint.full";
         private const string KeyHintReady = "order.decorate.ready";
+        private const string KeyHintRosesDone = "kitchen.decorate.hint.roses_done";
+        private const string KeyStepCounterProgress = "order.builder.step_counter_progress";
+        private const string KeyIdlePickCream = "kitchen.idle.pick_cream";
+        private const string KeyIdleCover = "kitchen.idle.cover";
+        private const string KeyIdleCoverMore = "kitchen.idle.cover_more";
+        private const string KeyIdlePipe = "kitchen.idle.pipe";
+        private const string KeyIdleDrag = "kitchen.idle.drag";
 
         [SerializeField] private OrderUISettings settings;
 
@@ -96,6 +103,10 @@ namespace CutiePie.UI
         [SerializeField] private Image nextButtonImage;
         [SerializeField] private LocalizedText nextLabel;
 
+        [Header("Adım bitişi")]
+        [Tooltip("\"Oldu!\" kutlaması ve İleri'nin nabzı (StepCelebrationUIBuilder kurar).")]
+        [SerializeField] private StepCelebration celebration;
+
         [Header("Sonuç")]
         [SerializeField] private OrderResultView resultView;
 
@@ -123,6 +134,11 @@ namespace CutiePie.UI
 
         // Onayla'ya basıldı: Complete fişi panodan kaldırır; bu arada gelen pano olayı ekranı kapatmasın.
         private bool completing;
+
+        // Son yenilemede üst kaplı mıydı / süsleme bitmiş miydi: kutlama yalnızca yeni bitince oynar.
+        private bool wasCovered;
+        private bool wasDecorated;
+        private readonly KitchenIdleHint idleHint = new KitchenIdleHint();
 
         public bool IsOpen => content != null && content.activeSelf;
 
@@ -152,6 +168,7 @@ namespace CutiePie.UI
             if (decorateController != null)
             {
                 decorateController.Changed += HandleDecorChanged;
+                decorateController.CoverProgressChanged += HandleCoverProgress;
                 decorateController.CakeFull += HandleCakeFull;
             }
 
@@ -171,6 +188,7 @@ namespace CutiePie.UI
             if (decorateController != null)
             {
                 decorateController.Changed -= HandleDecorChanged;
+                decorateController.CoverProgressChanged -= HandleCoverProgress;
                 decorateController.CakeFull -= HandleCakeFull;
             }
 
@@ -193,6 +211,40 @@ namespace CutiePie.UI
             StopDecorating();
         }
 
+        // Süsle adımında bir süre ilerleme olmazsa başlık ne yapılacağını kısaca söyler.
+        private void Update()
+        {
+            if (!decorateActive || celebration == null || IsDecorated)
+            {
+                return;
+            }
+
+            if (idleHint.Tick(Time.unscaledDeltaTime, celebration.IdleHintDelay))
+            {
+                KitchenUIUtil.SetKey(stepTitleText, IdleHintKey);
+            }
+        }
+
+        private string IdleHintKey
+        {
+            get
+            {
+                if (decorateController.State.IsCovered)
+                {
+                    return KeyIdleDrag;
+                }
+
+                if (decorateController.SelectedCream == null)
+                {
+                    return KeyIdlePickCream;
+                }
+
+                return decorateController.Tool == DecorateTool.Pipe ? KeyIdlePipe
+                    : decorateController.CoverProgress > 0f ? KeyIdleCoverMore
+                    : KeyIdleCover;
+            }
+        }
+
         // ------------------------------------------------------------------ Aç / kapat
 
         /// <summary>Fişin yapım ekranını açar; fişin taslağı varsa seçimler korunur. İlk adımdan başlar.</summary>
@@ -213,6 +265,11 @@ namespace CutiePie.UI
             }
 
             content.SetActive(true);
+            if (celebration != null)
+            {
+                celebration.Prepare();
+            }
+
             if (resultView != null)
             {
                 resultView.Hide();
@@ -245,6 +302,7 @@ namespace CutiePie.UI
         private void HideImmediate()
         {
             StopDecorating();
+            StopCelebration();
             if (resultView != null)
             {
                 resultView.Hide();
@@ -266,9 +324,8 @@ namespace CutiePie.UI
         private void ShowStep(Step newStep)
         {
             StopDecorating();
+            StopCelebration();
             step = newStep;
-
-            KitchenUIUtil.SetKey(stepCounterText, KeyStepCounter, (int)step + 1, StepCount);
 
             bool decorate = step == Step.Decorate;
             KitchenUIUtil.SetActive(optionBar, !decorate);
@@ -283,6 +340,8 @@ namespace CutiePie.UI
                 // Grup açıldıktan sonra (kontrollerin Awake'i çalışmış olur).
                 decorateController.Begin(Kitchen, draft.baseId, draft.decor);
                 decorateActive = true;
+                wasCovered = draft.decor.IsCovered;
+                wasDecorated = IsDecorated;
             }
 
             BuildOptions();
@@ -302,6 +361,58 @@ namespace CutiePie.UI
             if (decorateController != null)
             {
                 decorateController.End();
+            }
+        }
+
+        private void StopCelebration()
+        {
+            idleHint.Reset();
+            if (celebration != null)
+            {
+                celebration.Stop();
+                celebration.SetPulse(null);
+            }
+        }
+
+        // "Adım 2/3"; krema sürülürken "Adım 2/3 · %45".
+        private void RefreshStepCounter()
+        {
+            float cover = decorateActive && decorateController != null && !decorateController.State.IsCovered
+                ? decorateController.CoverProgress
+                : 0f;
+            int percent = Mathf.FloorToInt(cover * 100f);
+            if (percent > 0)
+            {
+                KitchenUIUtil.SetKey(stepCounterText, KeyStepCounterProgress, (int)step + 1, StepCount, percent);
+            }
+            else
+            {
+                KitchenUIUtil.SetKey(stepCounterText, KeyStepCounter, (int)step + 1, StepCount);
+            }
+        }
+
+        // Kaplama ya da süsleme yeni bittiyse kısa kutlama; geri alınınca adım yeniden bitmemiş olur.
+        private void UpdateCelebration()
+        {
+            bool covered = decorateController != null && decorateController.State.IsCovered;
+            bool decorated = IsDecorated;
+            bool finished = (covered && !wasCovered) || (decorated && !wasDecorated);
+            bool undone = (wasCovered && !covered) || (wasDecorated && !decorated);
+            wasCovered = covered;
+            wasDecorated = decorated;
+            if (celebration == null)
+            {
+                return;
+            }
+
+            if (undone)
+            {
+                celebration.Stop();
+            }
+
+            if (finished && buildCake != null)
+            {
+                celebration.Play(buildCake.transform, buildCake.transform);
             }
         }
 
@@ -404,6 +515,17 @@ namespace CutiePie.UI
 
             bool canGoOn = decorate ? IsDecorated : !string.IsNullOrEmpty(selectedId);
             KitchenUIUtil.SetInteractable(nextButton, !completing && canGoOn);
+            RefreshStepCounter();
+            if (decorateActive)
+            {
+                UpdateCelebration();
+            }
+
+            if (celebration != null)
+            {
+                celebration.SetPulse(nextButton != null && !completing && canGoOn ? nextButton.transform : null);
+            }
+
             KitchenUIUtil.SetInteractable(backButton, !completing);
         }
 
@@ -441,7 +563,15 @@ namespace CutiePie.UI
             }
             else
             {
-                string key = decorateController.Tool == DecorateTool.Pipe ? KeyHintPipe : KeyHintCover;
+                bool pipe = decorateController.Tool == DecorateTool.Pipe;
+                if (pipe && decorateController.RosesFull)
+                {
+                    // Güller bitti ama üst açık: İleri için kaplama da gerekir.
+                    KitchenUIUtil.SetKey(stepTitleText, KeyHintRosesDone);
+                    return;
+                }
+
+                string key = pipe ? KeyHintPipe : KeyHintCover;
                 KitchenUIUtil.SetKey(stepTitleText, key, new LocalizedKeyArg(art != null ? art.CreamNameKey(cream) : cream.nameKey));
             }
         }
@@ -476,8 +606,25 @@ namespace CutiePie.UI
                 return;
             }
 
+            idleHint.Reset();
             SaveDecor();
             RefreshAll();
+        }
+
+        // Krema sürülüyor: yalnızca yüzde yenilenir (ipucu çıkmışsa başlık asıl sözüne döner).
+        private void HandleCoverProgress()
+        {
+            if (!decorateActive)
+            {
+                return;
+            }
+
+            if (idleHint.Reset())
+            {
+                RefreshDecorateTitle();
+            }
+
+            RefreshStepCounter();
         }
 
         // Pasta dolu: başlık bir sonraki değişikliğe kadar "Pasta doldu!" der.

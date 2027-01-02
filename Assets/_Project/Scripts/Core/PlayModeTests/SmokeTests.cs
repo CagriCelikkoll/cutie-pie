@@ -199,6 +199,24 @@ namespace CutiePie.PlayModeTests
         [UnityTest]
         public IEnumerator SalonSadArtFallsBackToImpatient() => Run(nameof(SalonSadArtFallsBackToImpatient));
 
+        [UnityTest]
+        public IEnumerator KitchenMixStraightStrokes() => Run(nameof(KitchenMixStraightStrokes));
+
+        [UnityTest]
+        public IEnumerator FinishCoverFeelsDone() => Run(nameof(FinishCoverFeelsDone));
+
+        [UnityTest]
+        public IEnumerator LastCutCelebrates() => Run(nameof(LastCutCelebrates));
+
+        [UnityTest]
+        public IEnumerator RosesSurviveCover() => Run(nameof(RosesSurviveCover));
+
+        [UnityTest]
+        public IEnumerator KitchenIdleHints() => Run(nameof(KitchenIdleHints));
+
+        [UnityTest]
+        public IEnumerator OrderDecorateFeelsDone() => Run(nameof(OrderDecorateFeelsDone));
+
         private static IEnumerator Run(string scenario) => (IEnumerator)Invoke("Run", scenario);
 
         // Yansımanın tek noktası. İstisna sarmalanmadan dışarı verilir (Assert hataları okunur kalsın).

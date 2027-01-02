@@ -13,7 +13,9 @@ namespace CutiePie.UI
     /// üzerinde birleştirir. Süsle/Dilimle ekranı (CakeFinishPanel) kullanır; özel sipariş ekranı (CakeBuilder, Süsle adımı) da aynısını kullanır.
     /// - Krema satırına dokunmak yalnızca kremayı seçer (alet o kremayla çalışır).
     /// - Üstünü kapla: spatula parmağı takip eder; üst elipsin DecorateArtSettings.coverThreshold kadarı sürülünce üst o kremayla
-    ///   kaplanır (sürülürken krema giderek belirir). Yarım kalan sürme aynı kremayla sonraki dokunuşta sürer.
+    ///   kaplanır. Parmak hep aynı yerde dolansa da krema yayılır ve en geç coverSpreadSeconds'ta biter; coverMinSeconds'tan
+    ///   kısa sürme (tek dokunuş, tek çizik) bitirmez. Sürülürken krema yarı saydamdır (coverPaintMaxAlpha), bitince tam
+    ///   görünür. Yarım kalan sürme aynı kremayla sonraki dokunuşta sürer. Daha önce sıkılan güller kaplamanın üstünde kalır.
     /// - Torbayla sık: torba basılıyken parmağı takip eder, bırakınca solar. Parmak bir gül yuvasının (roseSlots) yakınında
     ///   hareket ettikçe o yuvadaki gül azar azar büyür (roseGrowDistance yol = tam boy); parmak dururken büyüme durur, torba
     ///   gevşer. Yarım gül o boyda kalır, sonra üstünden geçince büyümeye devam eder (kendi tadıyla); parmak kalkınca
@@ -54,6 +56,12 @@ namespace CutiePie.UI
         private Vector2 lastPaintPoint;
         private bool hasLastPaintPoint;
 
+        // Sürme süresi yalnızca parmak gerçekten gezerken işler: son sayılan yer (dokunma alanının biriminde) ve anı.
+        private float paintSeconds;
+        private Vector2 paintAnchor;
+        private float paintAnchorTime;
+        private bool hasPaintAnchor;
+
         // Torbayla sık: hareket başındaki hâl (tek geri alma kaydı), parmağın son yeri (dokunma alanının biriminde) ve gülün
         // son büyüdüğü an (torba ezilmesi buna göre gevşer).
         private CakeDecorState strokeBefore;
@@ -88,6 +96,9 @@ namespace CutiePie.UI
         /// <summary>Hâl, krema seçimi ya da alet değişti (ekran aşçı balonunu ve Tamam'ı yeniler).</summary>
         public event Action Changed;
 
+        /// <summary>Kaplama sürülürken ilerledi (CoverProgress değişti; kaplama bitince Changed yayınlanır).</summary>
+        public event Action CoverProgressChanged;
+
         /// <summary>Pasta dolu (maxDecorations): yeni süs konamadı. Ekran aşçıya "Pasta doldu!" dedirtir.</summary>
         public event Action CakeFull;
 
@@ -96,6 +107,13 @@ namespace CutiePie.UI
         public CakePartData SelectedCream => selectedCream;
 
         public DecorateTool Tool => decorator != null ? decorator.Tool : DecorateTool.Cover;
+
+        /// <summary>Kaplamanın ilerlemesi (0–1); üst kaplıysa 1.</summary>
+        public float CoverProgress => state.IsCovered ? 1f : PaintProgress;
+
+        /// <summary>Bütün gül yuvaları dolu mu.</summary>
+        public bool RosesFull => art != null && art.roseSlots != null && art.roseSlots.Length > 0 &&
+                                 state.RoseCount >= art.roseSlots.Length;
 
         /// <summary>Pastada en az bir süs var mı.</summary>
         public bool HasDecoration => state.decorations.Count > 0;
@@ -368,6 +386,8 @@ namespace CutiePie.UI
             {
                 hasLastPaintPoint = false;
                 Paint(point);
+                hasPaintAnchor = paintArea != null && paintArea.TryGetLocalPoint(screenPoint, camera, out paintAnchor);
+                paintAnchorTime = Time.unscaledTime;
             }
         }
 
@@ -398,6 +418,7 @@ namespace CutiePie.UI
             }
             else
             {
+                TrackPaintTime(screenPoint, camera, point);
                 Paint(point);
             }
         }
@@ -479,15 +500,16 @@ namespace CutiePie.UI
             lastPaintPoint = point;
             hasLastPaintPoint = true;
 
-            float needed = paintableCount * art.coverThreshold;
-            float progress = needed > 0f ? paintedCount / needed : 1f;
+            SpreadCells(point);
+            float progress = PaintProgress;
             if (progress < 1f)
             {
                 if (cakeView != null)
                 {
-                    cakeView.SetCreamPaint(selectedCream, progress);
+                    cakeView.SetCreamPaint(selectedCream, progress * art.coverPaintMaxAlpha);
                 }
 
+                CoverProgressChanged?.Invoke();
                 return;
             }
 
@@ -498,6 +520,79 @@ namespace CutiePie.UI
             ResetPaint(null);
             Render();
             NotifyChanged();
+        }
+
+        private float NeededCells => art != null ? paintableCount * art.coverThreshold : 0f;
+
+        // Sürülen alan ve sürme süresinden geride olanı.
+        private float PaintProgress
+        {
+            get
+            {
+                if (paintCreamId == null || art == null)
+                {
+                    return 0f;
+                }
+
+                float area = NeededCells > 0f ? paintedCount / NeededCells : 1f;
+                float time = art.coverMinSeconds > 0f ? paintSeconds / art.coverMinSeconds : 1f;
+                return Mathf.Clamp01(Mathf.Min(area, time));
+            }
+        }
+
+        // Parmak pastanın üstünde coverMoveStep kadar gezdikçe geçen süre eklenir; duran ya da titreyen parmak saymaz.
+        private void TrackPaintTime(Vector2 screenPoint, Camera camera, Vector2 point)
+        {
+            if (art == null || paintArea == null || !paintArea.TryGetLocalPoint(screenPoint, camera, out Vector2 local))
+            {
+                return;
+            }
+
+            float now = Time.unscaledTime;
+            if (hasPaintAnchor && Vector2.Distance(paintAnchor, local) < art.coverMoveStep)
+            {
+                return;
+            }
+
+            if (hasPaintAnchor && point.magnitude <= 1f + art.coverBrushRadius)
+            {
+                paintSeconds += Mathf.Min(now - paintAnchorTime, art.coverMaxStepSeconds);
+            }
+
+            paintAnchor = local;
+            paintAnchorTime = now;
+            hasPaintAnchor = true;
+        }
+
+        // Aynı yerde sürülen krema boş yerlere yayılır: süreye düşen hücre sayısına kadar parmağa en yakın boşlar dolar.
+        private void SpreadCells(Vector2 point)
+        {
+            float share = Mathf.Clamp01(paintSeconds / Mathf.Max(0.1f, art.coverSpreadSeconds));
+            int target = Mathf.Min(paintableCount, Mathf.CeilToInt(NeededCells * share));
+            Vector2Int grid = CoverGrid;
+            while (paintedCount < target)
+            {
+                int best = NoSlot;
+                float bestDistance = float.MaxValue;
+                for (int i = 0; i < paintedCells.Length; i++)
+                {
+                    Vector2 center = CellCenter(i % grid.x, i / grid.x, grid);
+                    float distance = (center - point).sqrMagnitude;
+                    if (!paintedCells[i] && center.sqrMagnitude <= 1f && distance < bestDistance)
+                    {
+                        best = i;
+                        bestDistance = distance;
+                    }
+                }
+
+                if (best == NoSlot)
+                {
+                    return;
+                }
+
+                paintedCells[best] = true;
+                paintedCount++;
+            }
         }
 
         private void MarkCells(Vector2 point)
@@ -529,6 +624,8 @@ namespace CutiePie.UI
         {
             paintCreamId = creamId;
             paintedCount = 0;
+            paintSeconds = 0f;
+            hasPaintAnchor = false;
             hasLastPaintPoint = false;
 
             Vector2Int grid = CoverGrid;

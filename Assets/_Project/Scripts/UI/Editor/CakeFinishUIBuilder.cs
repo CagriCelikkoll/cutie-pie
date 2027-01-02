@@ -41,7 +41,7 @@ namespace CutiePie.UI.Editor
         private static readonly string[] ContentChildren =
         {
             "TopBar", "StepTracker", "Chef", "Counter", "Bubble", "Cake", "Decorate", "Slice", "Summary", "HintBar", "FlyLayer",
-            "LeaveDialog"
+            StepCelebrationUIBuilder.LayerName, "LeaveDialog"
         };
 
         // ---- Pasta (G28, yandan): stand ortada; tuval 1520x1384 × 0,4 (tasarımdaki stand genişliği).
@@ -332,6 +332,7 @@ namespace CutiePie.UI.Editor
             SliceFlyAnimator fly = EnsureFlyLayer(content, oven, sp, ref changed);
             (GameObject dialog, Button yes, Button no) = CounterUIBuilder.EnsureLeaveDialog(content, s, sp, ref changed, KeyLeaveQuestion);
 
+            StepCelebrationUIBuilder.Ensure(panel, content, s, ref changed);
             UIBuilderShapes.EnsureSiblingOrder(content, ref changed, ContentChildren);
 
             var so = new SerializedObject(panel);

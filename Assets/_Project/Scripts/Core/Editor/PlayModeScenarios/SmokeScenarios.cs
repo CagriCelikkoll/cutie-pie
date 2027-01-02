@@ -2999,6 +2999,361 @@ namespace CutiePie.Core.Editor.PlayModeScenarios
             return card;
         }
 
+        // ------------------------------------------------------------------ Mutfakta "oldu" hissi: ilerleme, kutlama, ipucu
+
+        // Bütün LateUpdate'lerden sonraki ölçek: oyuncunun o karede gördüğü boy.
+        [DefaultExecutionOrder(10000)]
+        private sealed class ScaleProbe : MonoBehaviour
+        {
+            public float Scale { get; private set; } = 1f;
+
+            private void LateUpdate() => Scale = transform.localScale.x;
+        }
+
+        // Basılı parmak, t (0–1) ilerledikçe path'in verdiği noktalardan geçer. until true olursa erken bırakır.
+        private static IEnumerator Stroke(FakeMouse mouse, Func<float, Vector2> path, float seconds, Func<bool> until = null)
+        {
+            mouse.Position = path(0f);
+            yield return null;
+            mouse.Held = true;
+            yield return Frames(2);
+            float start = Time.realtimeSinceStartup;
+            for (float t = 0f; t < 1f && (until == null || !until());)
+            {
+                yield return null;
+                t = Mathf.Clamp01((Time.realtimeSinceStartup - start) / seconds);
+                mouse.Position = path(t);
+            }
+
+            yield return null;
+            mouse.Held = false;
+            yield return Frames(2);
+        }
+
+        // Hedefin üstünde iki nokta arasında gidip gelen parmak.
+        private static Func<float, Vector2> BackAndForth(Component target, Vector2 from, Vector2 to, int passes) => t =>
+        {
+            Vector2 point = Vector2.Lerp(from, to, Mathf.PingPong(t * passes, 1f));
+            return ScreenPoint(target, point.x, point.y);
+        };
+
+        // Üst elipsin içindeki nokta (merkez 0, kenar 1) → ekran.
+        private static Vector2 CakePoint(CakeDecorateController decorate, float x, float y)
+        {
+            var cake = SmokeTestContext.Ref<CakeView>(decorate, "cakeView");
+            return RectTransformUtility.WorldToScreenPoint(null, cake.Surface.TransformPoint(
+                Rect.NormalizedToPoint(cake.Surface.rect, new Vector2(0.5f + x * 0.5f, 0.5f + y * 0.5f))));
+        }
+
+        private static IEnumerator OpenCounter()
+        {
+            yield return OpenKitchen();
+            SmokeTestContext.Click(Card(SmokeTestContext.Recipe(0).id), "button");
+            SmokeTestContext.Click(SmokeTestContext.Find<CakeCabinetPanel>(), "makeButton");
+            yield return null;
+        }
+
+        private static IEnumerator OpenFinish()
+        {
+            yield return OpenKitchen();
+            yield return BakeReady(SmokeTestContext.Recipe(0));
+            SmokeTestContext.Click(SmokeTestContext.Ref<CabinetOvenStrip>(SmokeTestContext.Find<CakeCabinetPanel>(), "ovenStrip"),
+                "collectButton");
+            yield return Frames(2);
+            Assert.IsTrue(SmokeTestContext.Find<CakeFinishPanel>().IsVisible);
+        }
+
+        private static void PickFirstCream(Component panel) =>
+            SmokeTestContext.Click(panel.GetComponentsInChildren<CreamListItem>().First(), "button");
+
+        // İlk süs kartını pastanın üstündeki noktaya sürükler.
+        private static IEnumerator DropDecoration(FakeMouse mouse, CakeDecorateController decorate, float x)
+        {
+            var decorator = SmokeTestContext.Ref<CakeDecorator>(decorate, "decorator");
+            Vector2 from = ScreenPoint(decorator.DecorationTiles[0], 0.5f, 0.5f);
+
+            // Süs parmağın üstünde durur (dragLift); parmak o kadar aşağıda bırakılır.
+            var ghost = SmokeTestContext.Ref<Image>(decorate, "dragGhost").rectTransform;
+            var art = SmokeTestContext.Ref<DecorateArtSettings>(decorate, "art");
+            Vector2 to = CakePoint(decorate, x, 0f) - (Vector2)ghost.parent.TransformVector(new Vector3(0f, art.dragLift));
+            yield return Stroke(mouse, t => Vector2.Lerp(from, to, t), 0.3f);
+        }
+
+        // Kutlama açıldı, en çok 1 saniye sürdü, zıplayan nesne kendi boyuna döndü ve yeni nesne üretmedi.
+        private static IEnumerator AssertCelebration(StepCelebration celebration, Transform bounced, string step)
+        {
+            Assert.IsTrue(celebration.IsPlaying, step + ": kutlama başlamadı.");
+            Assert.IsFalse(celebration.GetComponentsInChildren<Graphic>(true).Any(g => g.raycastTarget), step + ": kutlama dokunuşu kesiyor.");
+            int objects = celebration.GetComponentsInChildren<Transform>(true).Length;
+            float start = Time.realtimeSinceStartup;
+            yield return SmokeTestContext.Until(() => !celebration.IsPlaying, step + ": kutlama bitmedi.");
+            Assert.LessOrEqual(Time.realtimeSinceStartup - start, 1.05f, step + ": kutlama 1 saniyeyi geçti.");
+            Assert.AreEqual(Vector3.one, bounced.localScale, step);
+            Assert.AreEqual(objects, celebration.GetComponentsInChildren<Transform>(true).Length, step + ": nesne birikti.");
+        }
+
+        private static string TextOf(Object owner, string field) =>
+            SmokeTestContext.Ref<CutiePie.Core.Localization.LocalizedText>(owner, field).GetComponent<TMPro.TMP_Text>().text;
+
+        // Titreyen parmak karıştırmaz; kasenin ortasından geçen düz sağa sola hareket karıştırır ve bitince kutlama çıkar.
+        private static IEnumerator KitchenMixStraightStrokes()
+        {
+            yield return OpenCounter();
+            FakeMouse mouse = UseFakeMouse();
+            var counter = SmokeTestContext.Find<CounterPanel>();
+            var bowl = SmokeTestContext.Ref<MixingBowl>(counter, "bowl");
+            var celebration = SmokeTestContext.Ref<StepCelebration>(counter, "celebration");
+            counter.AutoCompleteIngredients();
+            yield return null;
+            Assert.IsTrue(bowl.IsMixing);
+            yield return AssertCelebration(celebration, bowl.transform, "Malzemeler");
+
+            // 420 birimlik kasede ±10 birim: saniyede 10 titreme, 3 saniye.
+            yield return Stroke(mouse, BackAndForth(bowl, new Vector2(0.64f, 0.5f), new Vector2(0.688f, 0.5f), 30), 3f);
+            Assert.Less(bowl.MixProgress, 0.05f, "Titreyen parmak karıştırdı.");
+
+            float start = Time.realtimeSinceStartup;
+            yield return Stroke(mouse, BackAndForth(bowl, new Vector2(0.15f, 0.5f), new Vector2(0.85f, 0.5f), 20), 8f, () => counter.IsBatterReady);
+            Assert.IsTrue(counter.IsBatterReady, "Sağa sola karıştırma bitmedi: " + bowl.MixProgress);
+            Assert.Greater(Time.realtimeSinceStartup - start, 1f, "Karıştırma bir anda bitti.");
+            Assert.IsTrue(celebration.IsPlaying, "Karıştırma: kutlama başlamadı.");
+        }
+
+        // Kaplama: tek dokunuş ve duran parmak bitirmez, aynı yerde sürme en geç 4 saniyede bitirir. Sürerken yüzde ve çubuk
+        // ilerler. Tamam aynı karede açılır, nabız atar, basma efektiyle çakışmaz. Geri alınca adım yeniden bitmemiş olur.
+        private static IEnumerator FinishCoverFeelsDone()
+        {
+            yield return OpenFinish();
+            FakeMouse mouse = UseFakeMouse();
+            var finish = SmokeTestContext.Find<CakeFinishPanel>();
+            var decorate = SmokeTestContext.Ref<CakeDecorateController>(finish, "decorateController");
+            var decorator = SmokeTestContext.Ref<CakeDecorator>(decorate, "decorator");
+            var celebration = SmokeTestContext.Ref<StepCelebration>(finish, "celebration");
+            var cake = SmokeTestContext.Ref<CakeView>(finish, "cakeView");
+            var done = SmokeTestContext.Ref<Button>(finish, "doneButton");
+            var bar = SmokeTestContext.Ref<RectTransform>(finish, "hintProgressFill");
+            PickFirstCream(finish);
+            yield return null;
+
+            yield return PressAt(mouse, CakePoint(decorate, 0f, 0f), 1f);
+            Assert.IsFalse(decorate.State.IsCovered, "Duran parmak kaplamayı bitirdi.");
+            Assert.Less(decorate.CoverProgress, 0.3f);
+
+            // Hep aynı küçük yerde sürme.
+            string idleText = TextOf(SmokeTestContext.Ref<StepTracker>(finish, "stepTracker").GetComponentsInChildren<StepNode>()[3], "subText");
+            Func<float, Vector2> rub = t => CakePoint(decorate, Mathf.PingPong(t * 30f, 1f) * 0.4f - 0.2f, 0f);
+            yield return Stroke(mouse, rub, 10f, () => decorate.CoverProgress > 0.4f);
+            Assert.IsFalse(decorate.State.IsCovered);
+            Assert.Greater(bar.anchorMax.x, 0.15f, "Sürerken ilerleme çubuğu kıpırdamadı.");
+            string rubText = TextOf(SmokeTestContext.Ref<StepTracker>(finish, "stepTracker").GetComponentsInChildren<StepNode>()[3], "subText");
+            Assert.AreNotEqual(idleText, rubText);
+            StringAssert.Contains("%", rubText);
+
+            // Başka krema: kaplama baştan başlar.
+            SmokeTestContext.Click(finish.GetComponentsInChildren<CreamListItem>()[1], "button");
+            float start = Time.realtimeSinceStartup;
+            yield return Stroke(mouse, rub, 10f, () => decorate.State.IsCovered);
+            float seconds = Time.realtimeSinceStartup - start;
+            Debug.Log($"[Olcum] aynı yerde kaplama {seconds:0.00} sn");
+            Assert.IsTrue(decorate.State.IsCovered);
+            Assert.That(seconds, Is.InRange(1f, 4f), "Aynı yerde sürme süresi");
+            Assert.IsFalse(done.IsInteractable(), "Süs yokken Tamam açık.");
+            yield return AssertCelebration(celebration, cake.transform, "Kaplama");
+
+            // Ortadan tek geçiş de yeter.
+            SmokeTestContext.Click(decorator, "undoButton");
+            Assert.IsFalse(decorate.State.IsCovered);
+            PickFirstCream(finish);
+            yield return Stroke(mouse, t => CakePoint(decorate, Mathf.Lerp(-0.95f, 0.95f, t), 0f), 1f);
+            Assert.IsTrue(decorate.State.IsCovered, "Ortadan tek geçiş kaplamadı: " + decorate.CoverProgress);
+
+            yield return DropDecoration(mouse, decorate, 0f);
+            Assert.IsTrue(decorate.HasDecoration, "Süs konmadı.");
+            Assert.IsTrue(done.IsInteractable(), "Tamam hemen açılmadı.");
+            Assert.AreSame(done.transform, celebration.PulseTarget);
+            Assert.IsTrue(celebration.IsPlaying, "Süsleme bitince kutlama çıkmadı.");
+
+            // Nabız sürerken basış: düğme küçülür, bırakınca nabız boyuna döner (birikmez).
+            var probe = done.gameObject.AddComponent<ScaleProbe>();
+            mouse.Position = ScreenPoint(done, 0.1f, 0.9f);
+            yield return null;
+            Button.ButtonClickedEvent original = done.onClick;
+            int clicks = 0;
+            done.onClick = new Button.ButtonClickedEvent();
+            done.onClick.AddListener(() => clicks++);
+            mouse.Held = true;
+            yield return WaitReal(0.3f);
+            Assert.Less(probe.Scale, 1f, "Basılıyken düğme küçülmedi.");
+            mouse.Held = false;
+            yield return WaitReal(0.5f);
+            Assert.AreEqual(1, clicks, "Nabız atan düğmenin köşesine basış tıklama sayılmadı.");
+            for (int i = 0; i < 40; i++)
+            {
+                yield return null;
+                Assert.That(probe.Scale, Is.InRange(0.999f, 1.07f), "Nabız boyu kaydı.");
+            }
+
+            done.onClick = original;
+
+            SmokeTestContext.Click(decorator, "undoButton");
+            Assert.IsFalse(done.IsInteractable(), "Geri alınca Tamam açık kaldı.");
+            Assert.IsNull(celebration.PulseTarget);
+            Assert.AreEqual(Vector3.one, done.transform.localScale);
+            yield return DropDecoration(mouse, decorate, 0.1f);
+            Assert.IsTrue(celebration.IsPlaying, "Yeniden bitince kutlama çıkmadı.");
+            SmokeTestContext.Click(decorator, "clearButton");
+            Assert.IsFalse(done.IsInteractable());
+            Assert.IsFalse(celebration.IsPlaying, "Temizlenen adımın kutlaması sürdü.");
+            Assert.AreEqual(Vector3.one, cake.transform.localScale);
+        }
+
+        // Kesilmemiş çizgiler gerçek kaydırmayla kesilir; son kesimde kutlama çıkar, toplama onu beklemez.
+        private static IEnumerator SwipeAllCuts(FakeMouse mouse, CakeFinishPanel finish)
+        {
+            foreach (CutLine line in finish.GetComponentsInChildren<CutLine>())
+            {
+                Vector3 half = line.transform.TransformVector(new Vector3(line.Length * 0.5f, 0f));
+                Vector2 from = RectTransformUtility.WorldToScreenPoint(null, line.transform.position - half);
+                Vector2 to = RectTransformUtility.WorldToScreenPoint(null, line.transform.position + half);
+                int cuts = finish.CutCount;
+                yield return Stroke(mouse, t => Vector2.Lerp(from, to, t), 0.2f);
+                Assert.AreEqual(cuts + 1, finish.CutCount, line.name + " kesilmedi.");
+                if (finish.StageName == "Slice" && finish.CutCount < 4)
+                {
+                    yield return WaitReal(0.5f); // sallanma
+                }
+            }
+        }
+
+        private static IEnumerator LastCutCelebrates()
+        {
+            yield return OpenFinish();
+            RecipeData recipe = SmokeTestContext.Recipe(0);
+            SetStock(recipe.product.id, 0);
+            FakeMouse mouse = UseFakeMouse();
+            var finish = SmokeTestContext.Find<CakeFinishPanel>();
+            var celebration = SmokeTestContext.Ref<StepCelebration>(finish, "celebration");
+            finish.AutoDecoratePerfect();
+            yield return Frames(2);
+            SmokeTestContext.Click(finish, "doneButton");
+            yield return Frames(2);
+            Assert.IsFalse(celebration.IsPlaying, "Tamam'a basınca kutlama sürdü.");
+            Assert.IsNull(celebration.PulseTarget);
+            yield return SwipeAllCuts(mouse, finish);
+            Assert.IsTrue(celebration.IsPlaying, "Son kesimde kutlama çıkmadı.");
+            yield return SmokeTestContext.Until(() => finish.StageName != "Slice", "Toplama başlamadı.", 1f);
+            Assert.AreEqual(9, Game.Stock.Get(recipe.product.id), "Tarif bonusu bozuldu.");
+            yield return SmokeTestContext.Until(() => !finish.IsBusy, "Süsle/Dilimle kapanmadı.");
+            Assert.IsFalse(celebration.IsPlaying);
+        }
+
+        // Önce torbayla gül, sonra kaplama: güller durur ve kremanın üstünde çizilir. Güller dolunca aşçı kaplamayı söyler.
+        private static IEnumerator RosesSurviveCover()
+        {
+            yield return OpenFinish();
+            FakeMouse mouse = UseFakeMouse();
+            var finish = SmokeTestContext.Find<CakeFinishPanel>();
+            var decorate = SmokeTestContext.Ref<CakeDecorateController>(finish, "decorateController");
+            var decorator = SmokeTestContext.Ref<CakeDecorator>(decorate, "decorator");
+            PickFirstCream(finish);
+            SmokeTestContext.Click(decorator, "pipeButton");
+            string pipeHint = TextOf(finish, "chefBubbleText");
+            // Torba pastanın kenarında üç tur döner.
+            yield return Stroke(mouse, t => CakePoint(decorate, Mathf.Cos(t * 19f) * 0.86f, Mathf.Sin(t * 19f) * 0.86f), 4f);
+
+            Assert.IsTrue(decorate.RosesFull, "Güller dolmadı: " + decorate.State.RoseCount);
+            Assert.AreNotEqual(pipeHint, TextOf(finish, "chefBubbleText"), "Güller dolunca aşçı kaplamayı söylemedi.");
+            string[] roses = decorate.State.roses.ToArray();
+
+            SmokeTestContext.Click(decorator, "coverButton");
+            yield return Stroke(mouse, t => CakePoint(decorate, Mathf.Lerp(-0.95f, 0.95f, t), 0f), 1f);
+            Assert.IsTrue(decorate.State.IsCovered);
+            CollectionAssert.AreEqual(roses, decorate.State.roses, "Kaplama gülleri sildi.");
+            Transform cake = SmokeTestContext.Ref<CakeView>(finish, "cakeView").transform;
+            Transform roseLayer = cake.GetComponentsInChildren<Transform>().First(t => t.name == "Roses");
+            Assert.Greater(roseLayer.GetSiblingIndex(), roseLayer.parent.Find("Cream").GetSiblingIndex(), "Güller kremanın altında.");
+            Assert.AreEqual(roses.Count(r => !string.IsNullOrEmpty(r)),
+                roseLayer.GetComponentsInChildren<Image>().Count(i => i.enabled && i.color.a > 0.9f), "Güller görünmüyor.");
+        }
+
+        // Bir süre ilerleme olmazsa aşçı kısa ipucu verir; ilerleyince asıl sözüne döner.
+        private static IEnumerator KitchenIdleHints()
+        {
+            var settings = UnityEditor.AssetDatabase.LoadAssetAtPath<CounterSettings>("Assets/_Project/Data/Tezgah/CounterSettings.asset");
+            float delay = settings.idleHintDelay;
+            Assert.That(delay, Is.InRange(3f, 8f));
+            settings.idleHintDelay = 0.5f;
+            _cleanup += () => settings.idleHintDelay = delay;
+
+            yield return OpenCounter();
+            var counter = SmokeTestContext.Find<CounterPanel>();
+            string text = TextOf(counter, "chefBubbleText");
+            yield return WaitReal(0.8f);
+            Assert.AreNotEqual(text, TextOf(counter, "chefBubbleText"), "Malzemede ipucu çıkmadı.");
+            counter.AutoCompleteIngredients();
+            text = TextOf(counter, "chefBubbleText");
+            yield return WaitReal(0.8f);
+            Assert.AreNotEqual(text, TextOf(counter, "chefBubbleText"), "Karıştırmada ipucu çıkmadı.");
+
+            yield return SmokeTestContext.Shutdown();
+            yield return OpenFinish();
+            FakeMouse mouse = UseFakeMouse();
+            var finish = SmokeTestContext.Find<CakeFinishPanel>();
+            var decorate = SmokeTestContext.Ref<CakeDecorateController>(finish, "decorateController");
+            yield return WaitReal(0.8f);
+            string pick = TextOf(finish, "chefBubbleText");
+            PickFirstCream(finish);
+            string cover = TextOf(finish, "chefBubbleText");
+            yield return Stroke(mouse, t => CakePoint(decorate, t * 0.4f, 0f), 0.4f);
+            Assert.IsFalse(decorate.State.IsCovered);
+            yield return WaitReal(0.8f);
+            string more = TextOf(finish, "chefBubbleText");
+            CollectionAssert.AllItemsAreUnique(new[] { pick, cover, more });
+            yield return Stroke(mouse, t => CakePoint(decorate, t * 0.2f, 0f), 0.15f);
+            Assert.AreEqual(cover, TextOf(finish, "chefBubbleText"), "İlerleyince ipucu kalkmadı.");
+        }
+
+        // Özel sipariş: sürerken sayaçta yüzde, bitince kutlama, İleri aynı karede açılır ve nabız atar; geri alınca kapanır.
+        private static IEnumerator OrderDecorateFeelsDone()
+        {
+            yield return OpenKitchen();
+            FakeMouse mouse = UseFakeMouse();
+            var builder = SmokeTestContext.Find<CakeBuilder>();
+            SmokeTestContext.Click(Screen, "ordersButton");
+            yield return null;
+            SmokeTestContext.Click(OrderCardFor(Game.Orders.Board[0].id), "button");
+            yield return null;
+            SmokeTestContext.Click(builder.GetComponentsInChildren<PartOption>().First(o => o.IsAvailable), "button");
+            SmokeTestContext.Click(builder, "nextButton");
+            yield return Frames(2);
+            Assert.AreEqual(CakeBuilder.Step.Decorate, builder.CurrentStep);
+
+            var decorate = SmokeTestContext.Ref<CakeDecorateController>(builder, "decorateController");
+            var decorator = SmokeTestContext.Ref<CakeDecorator>(decorate, "decorator");
+            var celebration = SmokeTestContext.Ref<StepCelebration>(builder, "celebration");
+            var next = SmokeTestContext.Ref<Button>(builder, "nextButton");
+            Assert.IsNull(celebration.PulseTarget);
+            string counter = TextOf(builder, "stepCounterText");
+            PickFirstCream(builder);
+            Func<float, Vector2> rub = t => CakePoint(decorate, Mathf.PingPong(t * 30f, 1f) * 0.4f - 0.2f, 0f);
+            yield return Stroke(mouse, rub, 10f, () => decorate.CoverProgress > 0.4f);
+            StringAssert.Contains("%", TextOf(builder, "stepCounterText"));
+            yield return Stroke(mouse, rub, 10f, () => decorate.State.IsCovered);
+            Assert.AreEqual(counter, TextOf(builder, "stepCounterText"));
+            yield return AssertCelebration(celebration, SmokeTestContext.Ref<CakeView>(builder, "buildCake").transform, "Sipariş kaplama");
+            yield return DropDecoration(mouse, decorate, 0f);
+            Assert.IsTrue(next.IsInteractable());
+            Assert.AreSame(next.transform, celebration.PulseTarget);
+            SmokeTestContext.Click(decorator, "undoButton");
+            Assert.IsFalse(next.IsInteractable());
+            Assert.IsNull(celebration.PulseTarget);
+            yield return DropDecoration(mouse, decorate, 0f);
+            SmokeTestContext.Click(builder, "nextButton");
+            yield return null;
+            Assert.AreEqual(CakeBuilder.Step.Box, builder.CurrentStep);
+            Assert.IsFalse(celebration.IsPlaying);
+        }
+
         // Fiş baştan sona yapılır: Taban ve Kutu'da fişteki parça seçilir; Süsle'de üstü fişin kremasıyla kaplanıp fişin
         // ilk süsü konur (İleri "üst kaplı + en az bir süs" ister). Son adımda İleri = Onayla → sonuç kartı.
         private static IEnumerator BuildOrderToResult(CakeBuilder builder, OrderResultView resultView, CustomOrder order)

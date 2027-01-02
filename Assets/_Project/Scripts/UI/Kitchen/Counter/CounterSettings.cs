@@ -118,6 +118,15 @@ namespace CutiePie.UI
         [Tooltip("Tek sürükleme olayında bundan büyük açı değişimi 'sıçrama' sayılır ve eklenmez.")]
         [Range(1f, 180f)] public float maxMixStepDegrees = 60f;
 
+        [Tooltip("Parmak son sayılan yerden bu kadar uzaklaşmadan hareket sayılmaz (piksel): titreyen parmak karıştırmaz.")]
+        [Min(1f)] public float minMixStep = 30f;
+
+        [Tooltip("Düz (sağa sola) karıştırma: alınan yol, bu yarıçaptaki dairenin yayı gibi açıya çevrilir (piksel).")]
+        [Min(1f)] public float mixLinearRadius = 200f;
+
+        [Tooltip("Tek sürükleme olayında bundan uzun yol 'sıçrama' sayılır ve eklenmez (piksel).")]
+        [Min(1f)] public float maxMixStepDistance = 200f;
+
         [Tooltip("Kaşığı süren parmak uzaklığı en fazla bu kadar sayılır.")]
         [Min(0f)] public float spoonMaxRadius = 140f;
 
@@ -145,7 +154,34 @@ namespace CutiePie.UI
         [Min(0.01f)] public float layerDropDuration = 0.25f;
 
         [Tooltip("Karıştırmanın ilk kaç turunda katmanlar solarak hamura dönüşür (tarifin tur sayısından fazlası sayılmaz).")]
-        [Min(0.01f)] public float layerFadeTurns = 1f;
+        [Min(0.01f)] public float layerFadeTurns = 2f;
+
+        [Header("Adım bitince kutlama (StepCelebration)")]
+        [Tooltip("Kutlamanın toplam süresi (saniye); oyuncu bu sırada beklemez.")]
+        [Range(0.1f, 1f)] public float celebrationDuration = 0.9f;
+
+        [Tooltip("\"Oldu!\" yazısının belirme süresi, taşma ölçeği ve sondaki solma süresi.")]
+        [Min(0.01f)] public float celebrationPopDuration = 0.12f;
+
+        [Min(1f)] public float celebrationPopScale = 1.15f;
+
+        [Min(0.01f)] public float celebrationFadeDuration = 0.25f;
+
+        [Tooltip("Pastanın / kasenin zıplama ölçeği ve süresi.")]
+        [Min(1f)] public float celebrationBounceScale = 1.05f;
+
+        [Min(0.01f)] public float celebrationBounceDuration = 0.3f;
+
+        [Tooltip("Parıltı sayısı (StepSparkleSettings havuzunu aşmamalı).")]
+        [Min(0)] public int celebrationSparkles = 16;
+
+        [Tooltip("Hazır olan İleri / Tamam düğmesinin nabzı: en büyük ölçek ve saniyedeki atış.")]
+        [Range(1f, 1.3f)] public float nextPulseScale = 1.06f;
+
+        [Min(0f)] public float nextPulsesPerSecond = 1.2f;
+
+        [Tooltip("Adımda bu kadar saniye ilerleme olmazsa kısa ipucu çıkar (0 = ipucu yok).")]
+        [Min(0f)] public float idleHintDelay = 5f;
 
         [Header("Adım 3: kalıp ve fırın (G24)")]
         [Tooltip("Hamur hazır olunca kasenin kayacağı yer (tasarım alanında, Content merkezine göre). Tepsi gizlenir.")]
